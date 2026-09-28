@@ -1,0 +1,10 @@
+# 公開リポジトリ：実名・単価・点検記録を入れない
+*.json
+!manifest.json
+*.csv
+*.xlsx
+*.xlsm
+*.xls
+*.pdf
+Thumbs.db
+desktop.ini
