@@ -164,6 +164,9 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent-w);border
   .psign div p{margin:0;height:48px;display:flex;align-items:center;justify-content:center}
   .psign img{max-width:112px;max-height:44px}
 }
+
+/* 日付欄は字の幅より狭くしない（幅を決め打ちすると BIZ UDPゴシック等で 2026/12/14 の末尾が切れる・2026-11-28） */
+input[type=date],input[type=month],input[type=time],input[type=datetime-local],input[type=week]{min-width:max-content!important;}
 </style>
 <style id="pagestyle">@page{size:A4 portrait;margin:12mm}</style>
 </head>
