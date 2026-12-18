@@ -105,7 +105,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent-w);border
 .signimg{width:150px;height:60px;border:1px dashed var(--line);border-radius:6px;background:#fafafa;display:flex;align-items:center;justify-content:center;color:var(--sub);font-size:12px;cursor:pointer;flex:none}
 .signimg img{max-width:100%;max-height:100%}
 .stickybar{position:sticky;bottom:calc(64px + env(safe-area-inset-bottom));background:rgba(244,245,247,.95);padding:8px 0;display:flex;gap:8px;z-index:10}
-.stickybar .btn{flex:1}
+.stickybar .btn{flex:1;padding:9px 4px;white-space:nowrap}
 .formhead{display:flex;align-items:flex-start;gap:8px;margin-bottom:10px}
 .formhead h2{font-size:17px;margin:0}
 .progress{font-size:12px;color:var(--sub)}
@@ -129,6 +129,15 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent-w);border
 /* 署名モーダル */
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100;display:none;align-items:center;justify-content:center;padding:12px}
 .modal.on{display:flex}
+/* ほかの日にも入れる（一括） */
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:8px 0}
+.cal .w{font-size:12px;text-align:center;color:var(--na)}
+.cal button{position:relative;height:42px;border:1px solid var(--line);background:#fff;border-radius:8px;font-size:15px;font-family:inherit;color:var(--ink);padding:0}
+.cal button.sel{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.cal button:disabled{background:#f3f4f6;color:#c0c4cc}
+.cal button.base{border:2px solid var(--accent);color:var(--accent);font-weight:700}
+.cal button.has::after{content:'';position:absolute;right:4px;top:4px;width:6px;height:6px;border-radius:50%;background:var(--warn)}
+.cal button.sel.has::after{background:#fff}
 .modal .box{background:#fff;border-radius:12px;padding:14px;width:100%;max-width:560px}
 #signpad{width:100%;height:220px;border:1px solid var(--line);border-radius:8px;touch-action:none;background:#fff;display:block}
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#222;color:#fff;padding:9px 16px;border-radius:8px;font-size:14px;opacity:0;transition:.2s;pointer-events:none;z-index:200;max-width:90%}
@@ -318,6 +327,18 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
     <button class="btn" id="sign-cancel" style="margin-left:auto">やめる</button>
     <button class="btn pri" id="sign-ok">決定</button>
   </div>
+</div></div>
+
+<div class="modal" id="copymodal"><div class="box" style="max-height:92vh;overflow:auto">
+  <b>ほかの日にも同じ内容を入れる</b>
+  <div class="muted" style="font-size:13px;margin-top:4px">入れたい日を押して選んでください（何日でも）。<span style="color:var(--warn)">●</span>＝もう記録がある日、青い枠＝いま開いている日。明日より先の日は選べません。</div>
+  <div style="display:flex;align-items:center;gap:8px;margin-top:8px"><button class="btn sm" id="cp-prev">◀</button><b id="cp-ym" style="flex:1;text-align:center"></b><button class="btn sm" id="cp-next">▶</button></div>
+  <div class="cal" id="cp-cal"></div>
+  <div class="btns" style="margin-bottom:6px"><button class="btn sm" id="cp-weekday">この月の平日をすべて</button><button class="btn sm" id="cp-clear">選択を外す</button></div>
+  <label style="display:flex;gap:6px;align-items:center;font-size:14px"><input type="checkbox" id="cp-sign" style="width:auto">署名の画像もコピーする</label>
+  <label style="display:flex;gap:6px;align-items:center;font-size:14px;margin-top:4px"><input type="checkbox" id="cp-over" style="width:auto">記録がある日は上書きする（外すとその日は飛ばす）</label>
+  <div class="muted" style="font-size:12px;margin-top:6px">コピーするもの：点検結果（○×－）・不具合の内容・特記事項・点検時刻・点検者／確認者の名前・方式。<br>コピーしないもの：天候・ガスの測定値（日ごとに測る）。WBGT はその日のデータで入れ直します。</div>
+  <div class="btns" style="margin-top:10px"><button class="btn" id="cp-cancel" style="margin-left:auto">やめる</button><button class="btn pri" id="cp-ok">入れる</button></div>
 </div></div>
 
 <div id="print"></div>
@@ -946,7 +967,7 @@ function renderForm(){
   h += '</div>';
 
   h += '<div class="stickybar"><button class="btn" id="f-back">戻る</button>'
-    + (r.id ? '<button class="btn" id="f-pdf">PDF</button><button class="btn danger" id="f-del">削除</button>' : '')
+    + (r.id ? '<button class="btn" id="f-copy">ほかの日</button><button class="btn" id="f-pdf">PDF</button><button class="btn danger" id="f-del">削除</button>' : '')
     + '<button class="btn pri" id="f-save">保存</button></div>';
   $('#v-form').innerHTML = h;
   if(s.measure) renderMeasure();
@@ -1081,6 +1102,7 @@ $('#v-form').addEventListener('click', e => {
   if(t.id==='f-addrow'){ const last = cur.rows[cur.rows.length-1]; const nr = blankRow(); if(last) nr.place = last.place; cur.rows.push(nr); dirty = true; renderMeasure(); return; }
   if(t.id==='f-back'){ if(dirty && !confirm('保存していない入力があります。破棄して戻りますか？')) return; dirty = false; show('home'); return; }
   if(t.id==='f-save'){ saveRecord(); return; }
+  if(t.id==='f-copy'){ if(dirty) saveRecord(true); openCopy(); return; }
   if(t.id==='f-pdf'){ if(dirty) saveRecord(true); printRecords([cur]); return; }
   if(t.id==='f-del'){ if(!confirm('この点検記録を削除しますか？')) return; db.records = db.records.filter(x => x.id!==cur.id); save(); dirty = false; toast('削除しました'); show('home'); return; }
 });
@@ -1113,6 +1135,66 @@ $('#v-form').addEventListener('change', e => {
   if(wh && e.target.value){ const p = wbgtPick(cur.date, cur.shift, e.target.value==='max' ? 0 : +e.target.value);
     if(p){ cur.numSrc = cur.numSrc || {}; cur.nums[wh] = String(p.v); cur.numSrc[wh] = wbgtSrcText(cur.date, p); dirty = true; refreshWbgtItems(); } }
 });
+
+/* ============================================================
+   ほかの日にも同じ内容を入れる（一括・2026-12-18 追加）
+   開いている記録（保存済み）を元に、選んだ日の記録を作る。キーは 現場×日付×昼夜×点検表（×対象）。
+   ============================================================ */
+let cp = null;
+function sameKey(r, b, date){ return r.tplId===b.tplId && r.site===b.site && r.shift===b.shift && (r.target||'')===(b.target||'') && r.date===date; }
+function openCopy(){
+  cp = { ym: cur.date.slice(0,7), sel: new Set() };
+  $('#cp-sign').checked = false; $('#cp-over').checked = false;
+  renderCopy(); $('#copymodal').classList.add('on');
+}
+function renderCopy(){
+  const [y, m] = cp.ym.split('-').map(Number), days = new Date(y, m, 0).getDate(), first = new Date(y, m-1, 1).getDay(), today = todayStr();
+  $('#cp-ym').textContent = y+'年'+m+'月';
+  let h = '日月火水木金土'.split('').map(w => '<div class="w">'+w+'</div>').join('');
+  for(let i=0;i<first;i++) h += '<div></div>';
+  for(let d=1; d<=days; d++){
+    const ds = cp.ym+'-'+pad2(d), isBase = ds===cur.date, has = !isBase && db.records.some(r => r.id!==cur.id && sameKey(r, cur, ds));
+    const cls = [cp.sel.has(ds)?'sel':'', has?'has':'', isBase?'base':''].filter(Boolean).join(' ');
+    h += '<button data-cpd="'+ds+'"'+(cls?' class="'+cls+'"':'')+(isBase || ds>today ? ' disabled' : '')+'>'+d+'</button>';
+  }
+  $('#cp-cal').innerHTML = h;
+  $('#cp-ok').textContent = cp.sel.size ? cp.sel.size+'日に入れる' : '入れる';
+}
+function shiftYm(ym, n){ const [y, m] = ym.split('-').map(Number), d = new Date(y, m-1+n, 1); return d.getFullYear()+'-'+pad2(d.getMonth()+1); }
+$('#cp-prev').onclick = () => { cp.ym = shiftYm(cp.ym, -1); renderCopy(); };
+$('#cp-next').onclick = () => { cp.ym = shiftYm(cp.ym, 1); renderCopy(); };
+$('#cp-cal').onclick = e => { const b = e.target.closest('[data-cpd]'); if(!b || b.disabled) return; const d = b.dataset.cpd; cp.sel.has(d) ? cp.sel.delete(d) : cp.sel.add(d); renderCopy(); };
+$('#cp-weekday').onclick = () => {
+  $('#cp-cal').querySelectorAll('[data-cpd]').forEach(b => { if(b.disabled) return; const w = new Date(b.dataset.cpd+'T00:00').getDay(); if(w>0 && w<6) cp.sel.add(b.dataset.cpd); });
+  renderCopy();
+};
+$('#cp-clear').onclick = () => { cp.sel.clear(); renderCopy(); };
+$('#cp-cancel').onclick = () => $('#copymodal').classList.remove('on');
+$('#cp-ok').onclick = () => {
+  if(!cp.sel.size){ toast('日を選んでください'); return; }
+  const base = clone(db.records.find(x => x.id===cur.id) || cur), withSign = $('#cp-sign').checked, over = $('#cp-over').checked;
+  const dates = [...cp.sel].sort(), skipped = [];
+  const now = new Date(), stamp = now.getFullYear()+'-'+pad2(now.getMonth()+1)+'-'+pad2(now.getDate())+' '+pad2(now.getHours())+':'+pad2(now.getMinutes())+':'+pad2(now.getSeconds());
+  const keep = cur; let made = 0, upd = 0;
+  dates.forEach(ds => {
+    const ex = db.records.find(r => r.id!==base.id && sameKey(r, base, ds));
+    if(ex && !over){ skipped.push(ds); return; }
+    const r = clone(base);
+    r.id = ex ? ex.id : newId(); r.created = ex ? ex.created : stamp; r.updated = stamp; r.date = ds; r.copiedFrom = base.id;
+    r.time = recTime(base); r.weather = '';
+    r.heatOn = base.heatManual ? base.heatOn : heatDefault(ds);
+    r.rows = [];                                   /* ガスの測定値は日ごとに測るのでコピーしない */
+    r.signs = (r.signs||[]).map(sg => ({ role:sg.role, name:sg.name, img: withSign ? sg.img : '' }));
+    r.numSrc = r.numSrc || {};
+    allItems(r.snap).filter(isWbgt).forEach(it => { delete r.nums[it.id]; delete r.numSrc[it.id]; });   /* WBGT はその日のデータで */
+    cur = r; autoWbgt(); cur = keep;
+    if(ex){ db.records[db.records.indexOf(ex)] = r; upd++; } else { db.records.push(r); made++; }
+  });
+  if(!save()) return;
+  $('#copymodal').classList.remove('on');
+  const md = d => d.slice(5).replace('-','/');
+  toast((made ? made+'日に入れました' : '') + (upd ? (made?'・':'')+upd+'日を上書き' : '') + (skipped.length ? '（記録がある '+skipped.map(md).join('・')+' は飛ばしました）' : '') || '入れた日はありません');
+};
 
 function saveRecord(silent){
   const r = cur, s = recStatus(r);
