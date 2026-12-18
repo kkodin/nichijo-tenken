@@ -340,6 +340,8 @@ const clone = o => JSON.parse(JSON.stringify(o));
 const pad2 = n => String(n).padStart(2,'0');
 const todayStr = () => { const d=new Date(); return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate()); };
 const nowHM = () => { const d=new Date(); return pad2(d.getHours())+':'+pad2(d.getMinutes()); };
+/* 点検時刻（2026-12-18 追加）：新規は今の時刻、手で直せる。項目が無い旧記録は最初に保存した時刻 */
+const recTime = r => r.time || (r.created||r.updated||'').slice(11,16);
 let idSeq = 0;
 const newId = p => (p||'r') + Date.now().toString(36) + (idSeq++).toString(36) + Math.random().toString(36).slice(2,5);
 function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('on'); clearTimeout(toast.h); toast.h=setTimeout(()=>t.classList.remove('on'),2200); }
@@ -821,7 +823,10 @@ function renderHome(){
     const rs = recsToday.filter(r => r.tplId===t.id);
     const on = !plan.off.includes(t.id);
     let st = on ? '<span class="badge b-none">未点検</span>' : '<span class="badge b-off">対象外</span>';
-    if(rs.length){ const ss = rs.map(recStatus); st = badge(ss.find(s=>s.st==='ng') || ss.find(s=>s.st==='inc') || ss.find(s=>s.warn) || ss[0]); if(rs.length>1) st += ' <span class="muted">'+rs.length+'件</span>'; }
+    if(rs.length){
+      /* 現場全体の点検表で記録が2件以上あるとき（以前の版で増えた分）は、いちばん新しい記録の状態を出す */
+      const latest = (t.target||'none')==='none' && rs.length>1 ? [rs.slice().sort((a,b) => (a.updated||'').localeCompare(b.updated||'')).pop()] : rs;
+      const ss = latest.map(recStatus); st = badge(ss.find(s=>s.st==='ng') || ss.find(s=>s.st==='inc') || ss.find(s=>s.warn) || ss[0]); if(rs.length>1) st += ' <span class="muted">'+rs.length+'件</span>'; }
     let extra = '';
     const eq = targetChips(t, np, nd);
     if(eq.length){
@@ -834,7 +839,7 @@ function renderHome(){
       + '<div><div class="nm">'+esc(t.name)+'</div>'
       + (sug ? '<div class="sug">日誌より：'+esc(sug)+'</div>' : '') + '<div class="law">'+esc(t.law||'')+'</div></div><div class="st">'+st+'</div></div>';
     if(extra && on) h += '<div class="recs">'+extra+'</div>';
-    if(rs.length) h += '<div class="recs">'+rs.map(r => '<a href="#" data-open="'+r.id+'">'+esc(r.target||'記録')+'（'+esc(r.updated.slice(11,16))+'）を開く</a>').join('')+'</div>';
+    if(rs.length) h += '<div class="recs">'+rs.map(r => '<a href="#" data-open="'+r.id+'">'+esc(r.target||'記録')+'（'+esc(recTime(r))+'）を開く</a>').join('')+'</div>';
   });
   $('#h-list').innerHTML = h;
 }
@@ -851,6 +856,20 @@ $('#h-list').onclick = e => {
   const n = e.target.closest('[data-newtpl]'); if(!n) return;
   const c = ctx();
   if(!c.site){ toast('先に現場を入れてください'); $('#h-site').focus(); return; }
+  /* 現場全体の点検表（対象を持たない）は1日（現場×日付×昼夜）1件。
+     もう記録があれば新しく作らず、いちばん新しい記録を開いて続きを書く（2026-12-18 ユーザー指摘：開き直すたびに記録が増えた） */
+  const t = tplById(n.dataset.newtpl);
+  if(t && (t.target||'none')==='none'){
+    const ex = db.records.filter(r => r.tplId===t.id && r.date===c.date && r.site===c.site && r.shift===c.shift)
+      .sort((a,b) => (a.updated||'').localeCompare(b.updated||'')).pop();
+    if(ex){ openRecord(ex.id); return; }
+  }
+  /* 機械・場所の点検表でも、同じ対象（機械ボタン）の記録があればそれを開く */
+  if(n.dataset.target){
+    const ex = db.records.filter(r => r.tplId===n.dataset.newtpl && r.date===c.date && r.site===c.site && r.shift===c.shift && r.target===n.dataset.target)
+      .sort((a,b) => (a.updated||'').localeCompare(b.updated||'')).pop();
+    if(ex){ openRecord(ex.id); return; }
+  }
   newRecord(n.dataset.newtpl, n.dataset.target||'');
 };
 
@@ -868,7 +887,7 @@ function newRecord(tplId, target){
     variant = nisshiVariant(t, nisshiFor(c.date, c.site, c.shift)) || (prev ? prev.variant : '');   /* 日誌に書いてあればそれ、無ければ前回 */
     snap.sections = sectionsFor(snap, variant);
   }
-  cur = { id:null, tplId, tplName:t.name, date:c.date, shift:c.shift, site:c.site, weather:c.weather, target:target||'', meter:'', variant,
+  cur = { id:null, tplId, tplName:t.name, date:c.date, time:nowHM(), shift:c.shift, site:c.site, weather:c.weather, target:target||'', meter:'', variant,
           heatOn: heatDefault(c.date), heatManual:false, ans:{}, nums:{}, numSrc:{}, rows:[], remarks:'', signs:snap.signers.map((role,i) => ({ role, name: i===0 ? c.insp : '', img:'' })), snap };
   if(snap.measure) cur.rows.push(blankRow());
   autoWbgt();
@@ -887,6 +906,7 @@ function renderForm(){
   h += '<div class="card"><div class="grid">';
   h += '<div><label>日付</label><input type="date" data-f="date" value="'+esc(r.date)+'"></div>';
   h += '<div><label>昼夜</label><select data-f="shift">'+['昼','夜'].map(v => '<option'+(r.shift===v?' selected':'')+'>'+v+'</option>').join('')+'</select></div>';
+  h += '<div><label>点検時刻</label><input type="time" data-f="time" value="'+esc(recTime(r))+'"></div>';
   if(s.target==='machine'){
     h += '<div style="grid-column:1/-1"><label>機械（名称・規格）</label><input data-f="target" list="dl-equip" value="'+esc(r.target)+'" placeholder="例：バックホウ 0.25m3"></div>';
     h += '<div><label>管理番号・リース№</label><input data-f="lno" value="'+esc(r.lno||'')+'"></div>';
@@ -1164,7 +1184,7 @@ function renderList(){
   const rs = db.records.filter(r => (!m || r.date.startsWith(m)) && (!site || r.site===site) && (!tp || r.tplId===tp))
     .map(r => ({ r, s:recStatus(r) })).filter(o => !st || o.s.st===st)
     .sort((a,b) => (b.r.date+b.r.shift+b.r.updated).localeCompare(a.r.date+a.r.shift+a.r.updated));
-  $('#l-body').innerHTML = rs.length ? rs.map(({r,s}) => '<div class="r" data-open="'+r.id+'"><div class="d">'+esc(r.date.slice(5).replace('-','/'))+' '+esc(r.shift)+'</div>'
+  $('#l-body').innerHTML = rs.length ? rs.map(({r,s}) => '<div class="r" data-open="'+r.id+'"><div class="d">'+esc(r.date.slice(5).replace('-','/'))+' '+esc(r.shift)+'<br>'+esc(recTime(r))+'</div>'
       + '<div class="t"><div><b>'+esc(r.tplName)+'</b>'+(r.target?'　'+esc(r.target):'')+'</div><div class="muted">'+esc(r.site)+'　'+esc((r.signs[0]||{}).name||'')+'</div></div>'+badge(s)+'</div>').join('')
     : '<p class="muted">この条件の記録はありません。</p>';
 }
@@ -1303,7 +1323,7 @@ function doPrint(orient){
 function recordPrintHtml(r){
   const s = r.snap;
   let h = '<div class="pg"><div class="ph">'+esc(s.name)+'</div><div class="plaw">'+esc(s.law||'')+'</div>';
-  h += '<table class="pt"><tr><th style="width:14%">現場</th><td>'+esc(r.site)+'</td><th style="width:14%">日付</th><td>'+esc(r.date)+'（'+esc(r.shift)+'）</td><th style="width:10%">天候</th><td style="width:10%">'+esc(r.weather||'')+'</td></tr>';
+  h += '<table class="pt"><tr><th style="width:14%">現場</th><td>'+esc(r.site)+'</td><th style="width:14%">日付</th><td>'+esc(r.date)+'（'+esc(r.shift)+'）'+(recTime(r)?'　'+esc(recTime(r)):'')+'</td><th style="width:10%">天候</th><td style="width:10%">'+esc(r.weather||'')+'</td></tr>';
   if(s.variants && s.variants.length) h += '<tr><th>'+esc(s.variantLabel||'方式')+'</th><td colspan="5">'+esc(r.variant||'')+'</td></tr>';
   if(s.target!=='none') h += '<tr><th>'+esc(targetLabel(s))+'</th><td colspan="3">'+esc(r.target)+(r.lno?'　№'+esc(r.lno):'')+'</td><th>'+(s.target==='machine'?'アワメーター':'')+'</th><td>'+(s.target==='machine'?esc(r.meter||'')+(r.meter?' h':''):'')+'</td></tr>';
   h += '</table>';
@@ -1680,10 +1700,10 @@ $('#s-import').onchange = e => readJsonFile(e.target, d => {
 });
 $('#s-csv').onclick = () => {
   const q = v => '"'+String(v==null?'':v).replace(/"/g,'""')+'"';
-  const lines = [['日付','昼夜','現場','点検表','対象','状態','異常数','未記入数','点検者','確認者','特記事項','保存日時'].map(q).join(',')];
+  const lines = [['日付','昼夜','点検時刻','現場','点検表','対象','状態','異常数','未記入数','点検者','確認者','特記事項','保存日時'].map(q).join(',')];
   db.records.slice().sort((a,b) => (a.date+a.shift).localeCompare(b.date+b.shift)).forEach(r => {
     const s = recStatus(r);
-    lines.push([r.date, r.shift, r.site, r.tplName, r.target, {ng:'異常あり',inc:'未完了',ok:'異常なし'}[s.st], s.ng, s.blank, (r.signs[0]||{}).name, (r.signs[1]||{}).name, r.remarks, r.updated].map(q).join(','));
+    lines.push([r.date, r.shift, recTime(r), r.site, r.tplName, r.target, {ng:'異常あり',inc:'未完了',ok:'異常なし'}[s.st], s.ng, s.blank, (r.signs[0]||{}).name, (r.signs[1]||{}).name, r.remarks, r.updated].map(q).join(','));
   });
   download('日常点検一覧_'+todayStr()+'.csv', new Blob(['﻿'+lines.join('\r\n')], { type:'text/csv' }));
 };
