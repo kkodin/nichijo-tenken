@@ -132,6 +132,12 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent-w);border
 .cloudbar{font-size:14px;background:var(--accent-w);border:1px solid #c9dcf3;border-radius:8px;padding:6px 10px;margin-bottom:10px}
 .cloudoffer{font-size:14px;background:var(--warn-w);border:1px solid #f3d19c;border-radius:8px;padding:8px 10px;margin-bottom:10px}
 .cl-site{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--line);padding:8px 0;flex-wrap:wrap}
+/* 現場の一覧（共有） */
+.spop{width:min(420px,calc(100vw - 50px));max-height:60vh;overflow-y:auto}
+.sopt{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;text-align:left;font:inherit;font-size:16px;padding:11px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);cursor:pointer;margin-bottom:6px}
+.sopt.sel{background:var(--accent-w);border-color:var(--accent);font-weight:700}
+.sopt .muted{flex:none}
+#h-site[readonly]{cursor:pointer}
 /* ほかの日にも入れる（一括） */
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:8px 0}
 .cal .w{font-size:12px;text-align:center;color:var(--na)}
@@ -141,6 +147,15 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent-w);border
 .cal button.base{border:2px solid var(--accent);color:var(--accent);font-weight:700}
 .cal button.has::after{content:'';position:absolute;right:4px;top:4px;width:6px;height:6px;border-radius:50%;background:var(--warn)}
 .cal button.sel.has::after{background:#fff}
+/* ホームの日付：点検が終わった日に〇が付くカレンダー */
+.dwrap{position:relative}
+.datebtn{font:inherit;font-size:16px;padding:8px 9px;border:1px solid var(--line);border-radius:7px;background:#fff;width:100%;color:var(--ink);text-align:left;cursor:pointer;white-space:nowrap}
+.dpop{position:absolute;left:0;top:100%;margin-top:4px;z-index:25;width:min(340px,calc(100vw - 50px));background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.2);padding:10px}
+.dhead,.dfoot{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#h-dcal button.today{border-color:var(--ink)}
+#h-dcal button.sel{background:var(--accent-w);color:var(--accent)}
+#h-dcal button.sel.has::after{background:var(--warn)}
+#h-dcal button.fin::before{content:'';position:absolute;left:50%;top:50%;width:32px;height:32px;margin:-16px 0 0 -16px;border:2.5px solid var(--ok);border-radius:50%}
 .modal .box{background:#fff;border-radius:12px;padding:14px;width:100%;max-width:560px}
 #signpad{width:100%;height:220px;border:1px solid var(--line);border-radius:8px;touch-action:none;background:#fff;display:block}
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#222;color:#fff;padding:9px 16px;border-radius:8px;font-size:14px;opacity:0;transition:.2s;pointer-events:none;z-index:200;max-width:90%}
@@ -193,12 +208,18 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <section id="v-home">
   <div class="card">
     <div class="grid">
-      <div><label>日付</label><input type="date" id="h-date"></div>
+      <div class="dwrap"><label>日付</label><input type="hidden" id="h-date"><button type="button" class="datebtn" id="h-datebtn" aria-haspopup="dialog" aria-expanded="false"></button>
+        <div class="dpop hide" id="h-dpop" role="dialog" aria-label="日付を選ぶ">
+          <div class="dhead"><button type="button" class="btn sm" data-dm="-1" aria-label="前の月">◀</button><b id="h-dym"></b><button type="button" class="btn sm" data-dm="1" aria-label="次の月">▶</button></div>
+          <div class="cal" id="h-dcal"></div>
+          <div class="dfoot"><span class="muted" id="h-dnote"></span><button type="button" class="btn sm" data-dtoday="1">今日</button></div>
+        </div></div>
       <div><label>昼夜</label><select id="h-shift"><option>昼</option><option>夜</option></select></div>
       <div><label>天候</label><select id="h-weather"><option></option><option>晴</option><option>曇</option><option>雨</option><option>雪</option><option>強風</option></select></div>
     </div>
     <div class="grid" style="margin-top:10px">
-      <div><label>現場</label><input id="h-site" list="dl-site" placeholder="現場名"></div>
+      <div class="dwrap" id="h-sitewrap"><label>現場</label><input id="h-site" list="dl-site" placeholder="現場名">
+        <div class="dpop spop hide" id="h-spop" role="dialog" aria-label="現場を選ぶ"></div></div>
       <div><label>点検者</label><input id="h-insp" list="dl-worker" placeholder="氏名"></div>
     </div>
     <div class="chips" id="h-workerchips"></div>
@@ -254,14 +275,23 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
     <p id="s-cloud" class="muted"></p>
     <div class="btns"><button class="btn" id="s-cl-in">サインイン</button><button class="btn" id="s-cl-out">サインアウト</button><button class="btn pri" id="s-cl-sync">今すぐ同期</button></div>
     <div id="s-cl-sites" style="margin-top:8px"></div>
-    <details style="margin-top:8px"><summary><b>現場をつなぐ（管理する人）</b></summary>
-      <div class="grid" style="margin-top:8px">
+    <details style="margin-top:8px"><summary><b>受け取ったURLでつなぐ</b></summary>
+      <div style="margin-top:8px"><label>共有用URL（社員用・現場用のどちらでも）</label><input id="s-cl-url" placeholder="https://〜/nichijo-tenken/#〜"></div>
+      <div class="btns" style="margin-top:8px"><button class="btn pri" id="s-cl-join">つなぐ</button></div>
+      <p class="muted">LINE やメールで届いた URL を開くだけでもつながります。iPhone でホーム画面に置いたアプリを使うときは、アプリを開いてここに貼り付けてください。</p>
+    </details>
+    <details style="margin-top:6px"><summary><b>共有の準備（管理する人）</b></summary>
+      <p style="margin:10px 0 4px"><b>社員用：会社のフォルダをつなぐ</b></p>
+      <label>会社のフォルダの共有リンク（中に現場ごとのフォルダを置く）</label><input id="s-cl-rootlink" placeholder="https://〜.sharepoint.com/〜">
+      <div class="btns" style="margin-top:8px"><button class="btn pri" id="s-cl-rootadd">会社のフォルダをつなぐ</button></div>
+      <p class="muted">会社のフォルダは社員だけに「編集可能」で共有します。協力業者（ゲスト）には共有しないでください（全部の現場が見えます）。</p>
+      <p style="margin:14px 0 4px"><b>現場を1つだけつなぐ</b></p>
+      <div class="grid">
         <div><label>現場名</label><input id="s-cl-site" list="dl-site" placeholder="例：○○町一丁目"></div>
-        <div style="grid-column:1/-1"><label>OneDrive フォルダの共有リンク</label><input id="s-cl-link" placeholder="https://〜.sharepoint.com/〜"></div>
+        <div style="grid-column:1/-1"><label>現場のフォルダの共有リンク</label><input id="s-cl-link" placeholder="https://〜.sharepoint.com/〜"></div>
       </div>
-      <div class="btns" style="margin-top:8px"><button class="btn pri" id="s-cl-add">この現場をつなぐ</button></div>
-      <p class="muted">現場ごとに OneDrive のフォルダを1つ作り、その現場の人（社員・協力業者）だけに「編集可」で共有してから、そのリンクをここに入れます。
-        つないだら「共有用URLをコピー」で URL を送ってください。受け取った人はその URL を開いて「つなぐ」→ サインインするだけです（現場名は入れなくてよい）。</p>
+      <div class="btns" style="margin-top:8px"><button class="btn" id="s-cl-add">この現場をつなぐ</button></div>
+      <p class="muted">協力業者には、OneDrive でその現場のフォルダだけを「編集可能」で共有してから、上の一覧の「ゲスト用URL」を送ります。</p>
     </details>
     <details style="margin-top:6px"><summary>接続の設定（テナントID・クライアントID）</summary>
       <div class="grid" style="margin-top:8px"><div style="grid-column:1/-1"><label>テナントID</label><input id="s-cl-tenant"></div><div style="grid-column:1/-1"><label>クライアントID</label><input id="s-cl-client"></div></div>
@@ -269,7 +299,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
       <p class="muted">空欄なら推進管在庫と同じアプリ登録を使います。</p>
     </details>
     <p class="muted">共有している現場の記録は、保存すると自動で OneDrive に送られ、アプリを開いたときに他の人の記録を受け取ります。圏外で保存した記録は、つながったときに送ります。
-      同じ記録を2人が直したときは、あとから保存した方が残ります。点検表のひな形（項目の追加・削除）は共有しません（記録には保存したときの項目が入っています）。</p>
+      同じ記録を2人が直したときは、あとから保存した方が残ります。点検表のチェックの選び方（その日に点検するもの）も共有します。点検表のひな形（項目の追加・削除）は共有しません（記録には保存したときの項目が入っています）。</p>
   </div>
   <div class="card">
     <h2>マスタ（現場・作業員・機械）</h2>
@@ -373,7 +403,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <script src="vendor/msal-browser-4.30.0.min.js"></script>
 <script>
 'use strict';
-const APP_VER = 'Vr004';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
+const APP_VER = 'Vr005';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
 /* build.py が 共通マスタ（現場・作業員・機械）で置き換える。公開用にビルドすると null */
 const EMBED = null;
 /* 公開用ビルドだけ true（ホーム画面に追加・オフライン起動）。build.py --public が置き換える */
@@ -831,17 +861,86 @@ function setPlan(date, site, shift, tplId, on){
   if(!on) cur.push(tplId);
   db.plan = db.plan || {}; db.plan[site] = db.plan[site] || {};
   db.plan[site][planKey(date, shift)] = cur;
-  save();
+  db.planAt = db.planAt || {}; (db.planAt[site] = db.planAt[site] || {})[planKey(date, shift)] = stampNow();
+  planTouched(site); save(); cloudSoon();
 }
 
 /* ============================================================
    ホーム：今日の点検
    ============================================================ */
+/* 現場全体の点検表で記録が2件以上あるとき（以前の版で増えた分）は、いちばん新しい記録だけを見る */
+function latestRecs(t, rs){ return (t.target||'none')==='none' && rs.length>1 ? [rs.slice().sort((a,b) => (a.updated||'').localeCompare(b.updated||'')).pop()] : rs; }
+/* その日の点検の進み：'fin'＝点検する点検表がすべて記入済み（異常ありでも記入が済んでいれば終わり）／'has'＝途中／''＝記録なし */
+function dayState(date, site, shift){
+  const rs = db.records.filter(r => r.date===date && r.site===site && r.shift===shift);
+  if(!site || !rs.length) return '';
+  const off = planFor(date, site, shift).off, need = db.tpls.filter(t => !off.includes(t.id));
+  const fin = need.length && need.every(t => { const x = latestRecs(t, rs.filter(r => r.tplId===t.id)); return x.length && x.every(r => !recStatus(r).blank); });
+  return fin ? 'fin' : 'has';
+}
+let dpYm = '';
+function dpOpen(){ return !$('#h-dpop').classList.contains('hide'); }
+function renderDateBtn(){
+  const c = ctx(), d = new Date(c.date+'T00:00');
+  $('#h-datebtn').textContent = c.date.replace(/-/g,'/')+'（'+'日月火水木金土'[d.getDay()]+'）▾';
+  if(dpOpen()) renderDatePop();
+}
+function renderDatePop(){
+  const c = ctx(), [y, m] = dpYm.split('-').map(Number), days = new Date(y, m, 0).getDate(), first = new Date(y, m-1, 1).getDay(), today = todayStr();
+  $('#h-dym').textContent = y+'年'+m+'月';
+  let h = '日月火水木金土'.split('').map(w => '<div class="w">'+w+'</div>').join('') + '<div></div>'.repeat(first);
+  for(let d=1; d<=days; d++){
+    const ds = dpYm+'-'+pad2(d), s = dayState(ds, c.site, c.shift);
+    h += '<button type="button" data-dd="'+ds+'" class="'+[s, ds===c.date?'sel':'', ds===today?'today':''].filter(Boolean).join(' ')+'" aria-label="'+m+'月'+d+'日'+(s==='fin'?' 点検完了':s==='has'?' 途中':'')+'">'+d+'</button>';
+  }
+  $('#h-dcal').innerHTML = h;
+  $('#h-dnote').textContent = c.site ? c.shift+'の点検　〇 完了　● 途中' : '現場を選ぶと〇が出ます';
+}
+function dpShow(on){
+  if(on){ dpYm = ctx().date.slice(0,7); renderDatePop(); }
+  $('#h-dpop').classList.toggle('hide', !on); $('#h-datebtn').setAttribute('aria-expanded', on);
+}
+$('#h-datebtn').onclick = () => dpShow(!dpOpen());
+$('#h-dpop').onclick = e => {
+  const m = e.target.closest('[data-dm]'); if(m){ dpYm = shiftYm(dpYm, +m.dataset.dm); renderDatePop(); return; }
+  const b = e.target.closest('[data-dd],[data-dtoday]'); if(!b) return;
+  $('#h-date').value = b.dataset.dd || todayStr(); dpShow(false); $('#h-datebtn').focus(); $('#h-date').dispatchEvent(new Event('change'));
+};
+document.addEventListener('pointerdown', e => { if(dpOpen() && !e.target.closest('.dwrap')) dpShow(false); });
+document.addEventListener('keydown', e => { if(e.key==='Escape' && dpOpen()){ dpShow(false); $('#h-datebtn').focus(); } });
+/* 現場の欄。共有につながっているときは、打たずに一覧から選ぶ（スマホのキーボードが候補を隠すため） */
+let siteTyping = false;
+function siteChoices(){
+  const c = cloudCfg(), out = [], add = (name, mark) => { if(name && !out.some(x => x.name===name)) out.push({ name, mark }); };
+  (c.list||[]).forEach(x => add(x.name, '共有'));
+  cloudSites().forEach(n => add(n, '共有'));
+  activeSites().concat(db.records.map(r => r.site)).forEach(n => add(n, 'この端末だけ'));
+  return out;
+}
+function siteByList(){ return !siteTyping && !!(cloudCfg().root || cloudSites().length); }
+function spOpen(){ return !$('#h-spop').classList.contains('hide'); }
+function renderSiteField(){ const i = $('#h-site'), l = siteByList(); i.readOnly = l; i.placeholder = l ? '押して現場を選ぶ ▾' : '現場名'; if(l) i.removeAttribute('list'); else i.setAttribute('list','dl-site'); if(!l && spOpen()) spShow(false); if(spOpen()) renderSitePop(); }
+function renderSitePop(){
+  const now = ctx().site;
+  $('#h-spop').innerHTML = (siteChoices().map(x => '<button type="button" class="sopt'+(x.name===now?' sel':'')+'" data-site="'+esc(x.name)+'"><span>'+esc(x.name)+'</span><span class="muted">'+x.mark+'</span></button>').join('') || '<p class="muted">共有の現場がまだありません。</p>')
+    + '<button type="button" class="btn sm" data-sitetype="1">一覧に無い現場名を打つ</button>';
+}
+function spShow(on){ if(on) renderSitePop(); $('#h-spop').classList.toggle('hide', !on); }
+$('#h-site').addEventListener('click', () => { if(siteByList()) spShow(!spOpen()); });
+$('#h-site').addEventListener('keydown', e => { if(siteByList() && (e.key==='Enter' || e.key===' ' || e.key==='ArrowDown')){ e.preventDefault(); spShow(true); } });
+$('#h-spop').onclick = e => {
+  if(e.target.closest('[data-sitetype]')){ siteTyping = true; spShow(false); renderSiteField(); $('#h-site').value = ''; $('#h-site').focus(); return; }
+  const b = e.target.closest('[data-site]'); if(!b) return;
+  $('#h-site').value = b.dataset.site; spShow(false); $('#h-site').dispatchEvent(new Event('change'));
+};
+$('#h-site').addEventListener('change', () => { siteTyping = false; siteChosen(ctx().site); });
+document.addEventListener('pointerdown', e => { if(spOpen() && !e.target.closest('#h-sitewrap')) spShow(false); });
+document.addEventListener('keydown', e => { if(e.key==='Escape' && spOpen()) spShow(false); });
 let weatherAuto = false;   /* 天候を日誌から自動で入れたか */
 $('#h-weather').addEventListener('change', () => { weatherAuto = false; });
 function renderHome(){
   fillDatalists();
-  const c = ctx(); renderCtx();
+  const c = ctx(); renderCtx(); renderDateBtn(); renderSiteField();
   const np = c.site ? nippouFor(c.date, c.site, c.shift) : null;
   const wk = np ? (np.workers||[]).map(w => w.name).filter(Boolean) : [];
   $('#h-workerchips').innerHTML = wk.map(n => '<button class="chip" data-w="'+esc(n)+'">'+esc(n)+'</button>').join('');
@@ -872,9 +971,7 @@ function renderHome(){
     const on = !plan.off.includes(t.id);
     let st = on ? '<span class="badge b-none">未点検</span>' : '<span class="badge b-off">対象外</span>';
     if(rs.length){
-      /* 現場全体の点検表で記録が2件以上あるとき（以前の版で増えた分）は、いちばん新しい記録の状態を出す */
-      const latest = (t.target||'none')==='none' && rs.length>1 ? [rs.slice().sort((a,b) => (a.updated||'').localeCompare(b.updated||'')).pop()] : rs;
-      const ss = latest.map(recStatus); st = badge(ss.find(s=>s.st==='ng') || ss.find(s=>s.st==='inc') || ss.find(s=>s.warn) || ss[0]); if(rs.length>1) st += ' <span class="muted">'+rs.length+'件</span>'; }
+      const ss = latestRecs(t, rs).map(recStatus); st = badge(ss.find(s=>s.st==='ng') || ss.find(s=>s.st==='inc') || ss.find(s=>s.warn) || ss[0]); if(rs.length>1) st += ' <span class="muted">'+rs.length+'件</span>'; }
     let extra = '';
     const eq = targetChips(t, np, nd);
     if(eq.length){
@@ -1813,7 +1910,7 @@ $('#s-import').onchange = e => readJsonFile(e.target, d => {
   let tadd = 0;
   (d.tpls||[]).forEach(t => { if(!db.tpls.some(x => x.id===t.id)){ db.tpls.push(t); tadd++; } });
   /* その日に点検する点検表の選び方：この端末で選んでいない日だけ入れる */
-  Object.entries(d.plan||{}).forEach(([site, days]) => { db.plan = db.plan || {}; db.plan[site] = Object.assign({}, days, db.plan[site]||{}); });
+  Object.entries(d.plan||{}).forEach(([site, days]) => { db.plan = db.plan || {}; db.plan[site] = Object.assign({}, days, db.plan[site]||{}); planTouched(site); });
   save(); cloudSoon(); renderSet(); toast('追加 '+add+'件・更新 '+upd+'件'+(tadd?'・点検表 '+tadd+'種':''));
 });
 $('#s-csv').onclick = () => {
@@ -1833,9 +1930,12 @@ $('#s-wipe').onclick = () => {
 };
 
 /* ============================================================
-   OneDrive 共有（Vr004・2026-12-18）
+   OneDrive 共有（Vr004・2026-12-18、Vr005・2026-12-19 に社員用の一覧を追加）
    現場ごとに OneDrive のフォルダを1つ共有し、点検記録を 1件1ファイル（tenken-<id>.json）で置く。
-   - フォルダの中の site.json に現場名。業者は「共有用URL」を開くだけでつながる（現場名は site.json から）。
+   - 社員：会社のフォルダ（cloud.root。中に現場ごとのフォルダ）に1回つなぐと、現場の一覧（cloud.list）から選ぶだけ。
+     選んだ現場（cloud.want → cloud.sites）だけを同期する。
+   - フォルダの中の site.json に現場名。業者は「ゲスト用URL」を開くだけでつながる（現場名は site.json から）。
+   - plan.json に、その日に点検する点検表の選び方（日・昼夜ごとに新しい方が残る）。
    - 見られるのはフォルダを共有された人だけ（社員も業者も同じ。会社アカウントが無い人はゲスト招待）。
    - 同じ記録は updated が新しい方が残る（JSON の合流と同じ決まり）。消した記録は「消した印」を置いて他の端末でも消す。
    - サインインは Microsoft（MSAL・リダイレクト。iPhone のホーム画面アプリでも戻ってこられるように）。
@@ -1843,15 +1943,17 @@ $('#s-wipe').onclick = () => {
 const CLOUD_PRESET = { tenant:'acd238cd-b6aa-4b5a-8056-44ed0177515f', client:'2eac4f50-fcd6-4534-b5b7-0e40ba18fe0a' };
 const GRAPH = 'https://graph.microsoft.com/v1.0';
 const SCOPES = ['https://graph.microsoft.com/Files.ReadWrite.All'];
-let msalApp = null, msalKey = '', msalAcc = null, cloudBusy = false, cloudMsg = '', cloudTimer = 0, shareOffer = '';
-function cloudCfg(){ db.cloud = db.cloud || {}; db.cloud.sites = db.cloud.sites || {}; db.dirty = db.dirty || {}; db.deleted = db.deleted || {}; return db.cloud; }
+let msalApp = null, msalKey = '', msalAcc = null, cloudBusy = false, cloudMsg = '', cloudTimer = 0, shareOffer = null, cloudAgain = false;
+function cloudCfg(){ db.cloud = db.cloud || {}; db.cloud.sites = db.cloud.sites || {}; db.cloud.want = db.cloud.want || {}; db.cloud.planDirty = db.cloud.planDirty || {}; db.dirty = db.dirty || {}; db.deleted = db.deleted || {}; return db.cloud; }
 function cloudIds(){ const c = cloudCfg(); return { tenant:c.tenant || CLOUD_PRESET.tenant, client:c.client || CLOUD_PRESET.client }; }
 function cloudUser(){ return cloudCfg().user || ''; }
 function cloudSites(){ return Object.keys(cloudCfg().sites); }
 const stampNow = () => { const n = new Date(); return n.getFullYear()+'-'+pad2(n.getMonth()+1)+'-'+pad2(n.getDate())+' '+pad2(n.getHours())+':'+pad2(n.getMinutes())+':'+pad2(n.getSeconds()); };
 /* 保存・コピー・取り込み・削除のあとに呼ぶ：共有している現場なら上げる印を付けて、少し後に同期 */
+function planTouched(site){ cloudCfg().planDirty[site] = 1; }
+function cloudOn(){ return !!(cloudSites().length || cloudCfg().root); }
 function markDirty(id, site){ cloudCfg(); db.dirty[id] = site; }
-function cloudSoon(){ if(!cloudSites().length || !msalAcc) return; clearTimeout(cloudTimer); cloudTimer = setTimeout(() => syncAll(true), 1200); }
+function cloudSoon(){ if(!cloudOn() || !msalAcc) return; clearTimeout(cloudTimer); cloudTimer = setTimeout(() => syncAll(true), 1200); }
 
 async function msalInit(){
   if(!window.msal || !window.msal.PublicClientApplication) throw Error('Microsoft の認証ライブラリを読み込めません（電波を確かめて開き直してください）');
@@ -1892,7 +1994,8 @@ async function graph(path, opt){
     const res = await fetch(path.startsWith('http') ? path : GRAPH+path, Object.assign({}, opt, { cache:'no-store', headers:Object.assign({ Authorization:'Bearer '+t }, opt.headers||{}) }));
     if(res.status===401 && !i) continue;
     if(!res.ok){ let m = ''; try{ m = (await res.json()).error.message; }catch(e){}
-      throw Error(res.status===403 || res.status===404 ? 'このフォルダを見る権限がありません（共有に招待されているか、サインインしたアカウントを確かめてください）' : 'Microsoft '+res.status+(m ? '：'+m : '')); }
+      const er = Error(res.status===403 || res.status===404 ? 'このフォルダを見る権限がありません（共有に招待されているか、サインインしたアカウントを確かめてください）' : 'Microsoft '+res.status+(m ? '：'+m : ''));
+      er.status = res.status; throw er; }
     return res.status===204 ? null : res.json();
   }
 }
@@ -1901,16 +2004,27 @@ const fpath = f => '/drives/'+encodeURIComponent(f.drive)+'/items/'+encodeURICom
 async function resolveLink(link){
   let u; try{ u = new URL(link); }catch(e){ throw Error('共有リンクの形ではありません'); }
   if(u.protocol!=='https:' || !/\.sharepoint\.com$/i.test(u.hostname)) throw Error('会社の OneDrive／SharePoint の共有リンク（https://…sharepoint.com/…）を入れてください');
-  const it = await graph('/shares/u!'+b64u(link)+'/driveItem');
+  /* 「特定のユーザー」のリンクは、最初に開いたときに受け取り（redeem）を済ませないと、あとでフォルダを読めない */
+  const it = await graph('/shares/u!'+b64u(link)+'/driveItem', { headers:{ Prefer:'redeemSharingLink' } });
   const item = it.remoteItem || it;
   if(!item.folder) throw Error('ファイルではなく、フォルダの共有リンクを入れてください');
-  return { drive:item.parentReference.driveId, id:item.id };
+  return { drive:item.parentReference.driveId, id:item.id, url:item.webUrl || '' };
 }
-async function listChildren(f){
-  let p = fpath(f)+'/children?$top=200&$select=id,name,cTag,file', out = [];
-  while(p){ const pg = await graph(p); out.push(...pg.value.filter(x => x.file)); p = pg['@odata.nextLink'] || ''; }
+/* URL に入れたフォルダの番号から。リンクで開けないときの控え */
+async function resolveRef(ref){
+  try{ return await resolveLink(ref.link); }
+  catch(e){
+    if(!ref.drive || !ref.id || e instanceof TypeError) throw e;
+    const it = await graph(fpath(ref)+'?$select=id,webUrl,folder'); if(!it.folder) throw e;
+    return { drive:ref.drive, id:it.id, url:it.webUrl || '' };
+  }
+}
+async function listAll(f){
+  let p = fpath(f)+'/children?$top=200&$select=id,name,cTag,eTag,file,folder,webUrl', out = [];
+  while(p){ const pg = await graph(p); out.push(...pg.value); p = pg['@odata.nextLink'] || ''; }
   return out;
 }
+async function listChildren(f){ return (await listAll(f)).filter(x => x.file); }
 /* ファイルの中身（JSON）を読む。ゲストでも読めるように、ダウンロード用URL → だめなら $batch の順で試す（推進管在庫と同じ） */
 async function readItem(f, itemId){
   const ip = '/drives/'+encodeURIComponent(f.drive)+'/items/'+encodeURIComponent(itemId);
@@ -1927,14 +2041,31 @@ async function readItem(f, itemId){
   if(!res.ok) throw Error('共有のファイルを読めませんでした（HTTP '+res.status+'）');
   return res.json();
 }
-async function putJson(f, name, obj, failIfExists){
+async function putJson(f, name, obj, failIfExists, etag){
   return graph(fpath(f)+':/'+encodeURIComponent(name)+':/content'+(failIfExists ? '?@microsoft.graph.conflictBehavior=fail' : ''),
-    { method:'PUT', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(obj) });
+    { method:'PUT', headers:Object.assign({ 'Content-Type':'application/json' }, etag ? { 'If-Match':etag } : {}), body:JSON.stringify(obj) });
 }
-/* 現場をつなぐ。siteName が空（業者が共有用URLから）なら、フォルダの site.json の現場名を使う */
-async function connectSite(link, siteName){
-  const f = await resolveLink(link);
-  const sj = (await listChildren(f)).find(k => k.name==='site.json');
+/* 現場とフォルダを結び、この端末の記録・選び方も上げる印を付ける */
+function bindSite(name, f){
+  cloudCfg().sites[name] = { link:f.link || '', url:f.url || '', drive:f.drive, id:f.id, tags:{}, last:'' };
+  db.records.filter(r => r.site===name).forEach(r => markDirty(r.id, name));
+  if((db.plan||{})[name]) planTouched(name);
+  delete cloudCfg().want[name]; save();
+}
+/* site.json を置く。ほかの人が先に置いていたら、そちらの現場名を返す */
+async function writeSiteJson(f, name){
+  try{ await putJson(f, 'site.json', { format:'tenken-site-v1', site:name, by:cloudUser(), at:stampNow() }, true); return name; }
+  catch(e){ if(e.status!==409) throw e; return (await readSiteName(f)) || name; }
+}
+async function readSiteName(f){
+  let m; try{ m = await graph(fpath(f)+':/site.json:?$select=id'); }catch(e){ if(e.status===404) return ''; throw e; }
+  return ((await readItem(f, m.id)) || {}).site || '';
+}
+/* 現場を1つつなぐ。siteName が空（業者がゲスト用URLから）なら、フォルダの site.json の現場名を使う */
+async function connectSite(ref, siteName){
+  const f = await resolveRef(ref), root = cloudCfg().root;
+  if(root && root.id===f.id) throw Error('これは会社のフォルダです。現場のフォルダの共有リンクを入れてください');
+  const kids = await listAll(f), sj = kids.find(k => k.file && k.name==='site.json');
   let name = (siteName||'').trim();
   if(sj){
     const d = await readItem(f, sj.id);
@@ -1942,17 +2073,93 @@ async function connectSite(link, siteName){
     name = d.site || name;
   } else {
     if(!name) throw Error('このフォルダはまだ現場とつながっていません。先に管理する人が、現場名を入れてつないでください');
+    if(kids.some(k => k.folder)) throw Error('このフォルダの中にはフォルダがあります。会社のフォルダなら「会社のフォルダをつなぐ」の方に入れてください');
     if(!confirm('このフォルダを「'+name+'」の共有フォルダにします。よろしいですか？')) return '';
-    await putJson(f, 'site.json', { format:'tenken-site-v1', site:name, by:cloudUser(), at:stampNow() }, true);
+    name = await writeSiteJson(f, name);
   }
-  cloudCfg().sites[name] = { link, drive:f.drive, id:f.id, tags:{}, last:'' };
-  db.records.filter(r => r.site===name).forEach(r => markDirty(r.id, name));   /* この端末の記録も共有に上げる */
+  const old = cloudCfg().sites[name];
+  if(old && old.id!==f.id && !confirm('「'+name+'」は別のフォルダにつながっています。つなぐ先を替えますか？（前のフォルダの記録は消えません）')) return '';
+  bindSite(name, Object.assign(f, { link:ref.link }));
+  if(root) cloudCfg().sites[name].keep = 1;   /* 自分で選んでつないだので、会社のフォルダの方へ替えるかは聞かない */
   save();
   return name;
 }
+
+/* ---------- 会社のフォルダ（社員用）：中の現場フォルダを一覧にする ---------- */
+async function connectRoot(ref){
+  const f = await resolveRef(ref);
+  if((await listChildren(f)).some(k => k.name==='site.json')) throw Error('これは現場のフォルダです。会社のフォルダ（中に現場ごとのフォルダがある方）のリンクを入れてください');
+  const c = cloudCfg(); c.root = { link:ref.link, url:f.url, drive:f.drive, id:f.id, at:0 }; c.list = []; save();
+  await refreshRoot(true);
+}
+async function refreshRoot(force){
+  const c = cloudCfg(), root = c.root; if(!root) return;
+  if(!force && Date.now()-(root.at||0) < 5*60*1000) return;
+  const dirs = (await listAll(root)).filter(k => k.folder && !/^[_.]/.test(k.name)), old = new Map((c.list||[]).map(x => [x.id, x])), out = [];
+  for(let g=0; g<dirs.length; g+=6)
+    out.push(...await Promise.all(dirs.slice(g, g+6).map(async k => {
+      const o = old.get(k.id); if(o && o.json) return Object.assign(o, { url:k.webUrl || '' });
+      const n = await readSiteName({ drive:root.drive, id:k.id });   /* site.json が無ければフォルダ名を現場名にする（選んだときに site.json を置く） */
+      return { id:k.id, name:n || k.name.trim(), json:!!n, url:k.webUrl || '' };
+    })));
+  if(c.root!==root) return;   /* 読んでいる間に外された */
+  out.sort((a,b) => a.name.localeCompare(b.name, 'ja'));
+  c.list = out; root.at = Date.now(); save();
+}
+/* ホームで現場を選んだとき：会社の一覧にある現場なら、つないで同期する */
+function siteChosen(name){
+  const c = cloudCfg(), e = c.root && (c.list||[]).find(x => x.name===name); if(!e) return;
+  const s = c.sites[name];
+  if(s && (s.id===e.id || s.keep)) return;
+  if(s){
+    if(!confirm('「'+name+'」は、いま別のフォルダにつながっています。会社のフォルダの方へ替えますか？\n（この端末の記録は会社のフォルダにも送ります。前のフォルダの記録は消えません）')){ s.keep = 1; save(); return; }
+    delete c.sites[name];
+  }
+  c.want[name] = 1; save(); renderCloudBar(); cloudSoon();
+}
+async function connectWanted(){
+  const c = cloudCfg();
+  for(const name of Object.keys(c.want)){
+    const e = (c.list||[]).find(x => x.name===name);
+    if(!e || !c.root){ delete c.want[name]; continue; }
+    const f = { drive:c.root.drive, id:e.id, url:e.url };
+    if(!e.json){ const n = await writeSiteJson(f, name); e.json = true; if(n!==name){ e.name = n; delete c.want[name]; save(); continue; } }
+    bindSite(name, f);
+  }
+}
+/* 会社のフォルダに現場を足す（フォルダと site.json を作る） */
+async function addRootSite(name){
+  const c = cloudCfg(); await refreshRoot(true);
+  if(c.list.some(x => x.name===name)) throw Error('「'+name+'」はもう一覧にあります');
+  const dir = name.replace(/[\\/:*?"<>|#%]/g, '_').replace(/^[_.\s]+|[.\s]+$/g, '') || '現場';
+  let d; try{ d = await graph(fpath(c.root)+'/children', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ name:dir, folder:{}, '@microsoft.graph.conflictBehavior':'fail' }) }); }
+  catch(e){ if(e.status===409) throw Error('「'+dir+'」というフォルダがもうあります'); throw e; }
+  await writeSiteJson({ drive:c.root.drive, id:d.id }, name);
+  await refreshRoot(true);
+}
+/* その日に点検する点検表の選び方（plan.json）を合流する。日・昼夜ごとに新しい方が残る */
+async function syncPlan(name, s, item){
+  const c = cloudCfg();
+  for(let i=0; i<4; i++){
+    if(i) item = (await listChildren(s)).find(k => k.name==='plan.json');
+    if(!c.planDirty[name] && (!item || s.tags['plan.json']===item.cTag)) return;
+    const days = ((item ? await readItem(s, item.id) : null) || {}).days || {};
+    db.plan = db.plan || {}; db.planAt = db.planAt || {};
+    const mine = db.plan[name] = db.plan[name] || {}, at = db.planAt[name] = db.planAt[name] || {};
+    let changed = false;
+    Object.entries(days).forEach(([k, v]) => { if(v && Array.isArray(v.off) && (!mine[k] || (v.at||'') >= (at[k]||''))){ mine[k] = v.off; at[k] = v.at||''; } });
+    Object.keys(mine).forEach(k => { if(!days[k] || (at[k]||'') > (days[k].at||'')){ days[k] = { off:mine[k], at:at[k]||'', by:cloudUser() }; changed = true; } });
+    delete c.planDirty[name];
+    if(!changed){ if(item) s.tags['plan.json'] = item.cTag; return; }
+    try{ const res = await putJson(s, 'plan.json', { format:'tenken-plan-v1', days }, !item, item && item.eTag); if(res && res.cTag) s.tags['plan.json'] = res.cTag; return; }
+    catch(e){ c.planDirty[name] = 1; if(e.status!==409 && e.status!==412) throw e; }   /* ほかの人が先に書いた → 読み直して合流 */
+  }
+}
 async function syncSite(name){
   const s = cloudCfg().sites[name]; s.tags = s.tags || {};
-  const kids = (await listChildren(s)).filter(k => /^tenken-[\w-]+\.json$/.test(k.name) && s.tags[k.name]!==k.cTag);
+  const files = await listChildren(s);
+  await syncPlan(name, s, files.find(k => k.name==='plan.json'));
+  const kids = files.filter(k => /^tenken-[\w-]+\.json$/.test(k.name) && s.tags[k.name]!==k.cTag);
   let down = 0, up = 0;
   for(let g=0; g<kids.length; g+=6){
     const got = await Promise.all(kids.slice(g, g+6).map(async k => ({ k, r: await readItem(s, k.id) })));
@@ -1976,35 +2183,48 @@ async function syncSite(name){
   for(const id of Object.keys(db.dirty).filter(id => db.dirty[id]===name)){
     const r = db.records.find(x => x.id===id);
     if(!r && !db.deleted[id]){ delete db.dirty[id]; continue; }
-    const body = r || { id, deleted:true, updated:db.deleted[id], site:name, by:cloudUser() };
+    const body = r || { id, deleted:true, updated:db.deleted[id], site:name, by:cloudUser() }; const sent = body.updated;
     const res = await putJson(s, 'tenken-'+id+'.json', body);
     if(res && res.cTag) s.tags['tenken-'+id+'.json'] = res.cTag;
-    delete db.dirty[id]; up++;
+    const now = db.records.find(x => x.id===id);   /* 送っている間に直した・消したときは、印を残してもう一度送る */
+    if((now ? now.updated : db.deleted[id])===sent) delete db.dirty[id]; else cloudAgain = true;
+    up++;
   }
   s.last = stampNow(); save();
   return { down, up };
 }
 async function syncAll(quiet){
-  if(cloudBusy || !cloudSites().length) return;
-  cloudBusy = true; cloudMsg = '同期中…'; renderCloudBar();
+  if(!cloudOn()) return;
+  if(cloudBusy){ cloudAgain = true; return; }
+  cloudBusy = true; cloudAgain = false; cloudMsg = '同期中…'; renderCloudBar();
   let down = 0, up = 0, errs = [];
+  if(cloudCfg().root) try{ await refreshRoot(!quiet); await connectWanted(); }catch(e){ errs.push('会社のフォルダ：'+(e instanceof TypeError ? '電波がありません' : e.message)); }
   for(const n of cloudSites()){
     try{ const r = await syncSite(n); down += r.down; up += r.up; }catch(e){ errs.push(n+'：'+(e instanceof TypeError ? '電波がありません（つながったら送ります）' : e.message)); }
   }
   cloudBusy = false;
   cloudMsg = errs.length ? '同期できませんでした　'+errs.join('／') : '同期 '+stampNow().slice(11,16)+(down||up ? '（受け取り '+down+'件・送り '+up+'件）' : '');
   if(!quiet && !errs.length) toast('同期しました'+(down||up ? '（受け取り '+down+'件・送り '+up+'件）' : ''));
+  save();
   if(view==='home') renderHome(); else renderCloudBar();
   if(view==='list') renderList();
-  if(view==='set') renderSet();
+  if(view==='set' && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||'')) renderSet(); else if(view==='set') renderCloudSet();
+  if(cloudAgain && !errs.length) cloudSoon();
 }
-function shareUrl(link){ return location.origin+location.pathname+'#share='+encodeURIComponent(link); }
+/* 送る URL：#root=（社員用・会社のフォルダ）／ #share=（ゲスト用・現場1つ）。d・i はフォルダの番号（リンクで開けないときの控え） */
+function joinUrl(kind, f){ return location.origin+location.pathname+'#'+kind+'='+encodeURIComponent(f.link || f.url)+'&d='+encodeURIComponent(f.drive)+'&i='+encodeURIComponent(f.id); }
+function parseJoin(s){
+  const m = String(s).match(/#(root|share)=([^&\s]+)(?:&d=([^&\s]+)&i=([^&\s]+))?/);
+  try{ return m ? { kind:m[1], link:decodeURIComponent(m[2]), drive:decodeURIComponent(m[3]||''), id:decodeURIComponent(m[4]||'') } : null; }catch(e){ return null; }
+}
 /* ホームの上の1行：共有の状態 */
 function renderCloudBar(){
   const el = $('#h-cloud'); if(!el) return;
   const site = ctx().site, cs = cloudCfg().sites;
   let h = '';
-  if(shareOffer) h += '<div class="cloudoffer">共有フォルダのURLから開きました。<button class="btn pri sm" id="hc-join">つなぐ</button> <button class="btn sm" id="hc-nojoin">やめる</button></div>';
+  if(shareOffer) h += '<div class="cloudoffer">'+(shareOffer.kind==='root' ? '社員用の共有URL（会社の現場すべて）' : '現場の共有URL')+'から開きました。<button class="btn pri sm" id="hc-join">つなぐ</button> <button class="btn sm" id="hc-nojoin">やめる</button></div>';
+  if(cloudCfg().root && !msalAcc && !cs[site]) h += '<div class="cloudbar">☁ 会社の現場の一覧を使うには、サインインしてください。 <button class="btn sm" id="hc-sync">サインイン</button></div>';
+  else if(cloudCfg().want[site]) h += '<div class="cloudbar">☁ 共有の現場につないでいます…　<span class="muted">'+esc(cloudMsg)+'</span> <button class="btn sm" id="hc-sync">同期</button></div>';
   if(cs[site]){
     const n = Object.values(db.dirty).filter(v => v===site).length;
     h += '<div class="cloudbar">☁ 共有中'+(msalAcc ? '' : '（サインインしていません）')+'　<span class="muted">'+esc(cloudMsg || (cs[site].last ? '同期 '+cs[site].last.slice(5,16).replace('-','/') : '未同期'))+(n ? '　未送信 '+n+'件' : '')+'</span>'
@@ -2015,14 +2235,20 @@ function renderCloudBar(){
 $('#h-cloud').onclick = async e => {
   const id = e.target.id;
   if(id==='hc-sync'){ if(!msalAcc){ try{ await signIn(false); }catch(err){ alert(err.message); } return; } syncAll(); return; }
-  if(id==='hc-nojoin'){ shareOffer = ''; renderCloudBar(); return; }
-  if(id==='hc-join'){ const link = shareOffer; shareOffer = ''; await joinShare(link, ''); }
+  if(id==='hc-nojoin'){ shareOffer = null; renderCloudBar(); return; }
+  if(id==='hc-join'){ const ref = shareOffer; shareOffer = null; await joinShare(ref, ''); }
 };
-async function joinShare(link, site){
+async function joinShare(ref, site){
   try{
     await msalInit();
-    if(!msalAcc){ await signIn(true, { link, site }); return; }   /* サインインのあと、戻ってきてから続ける */
-    const name = await connectSite(link, site);
+    if(!msalAcc){ await signIn(true, { ref, site }); return; }   /* サインインのあと、戻ってきてから続ける */
+    if(ref.kind==='root'){
+      await connectRoot(ref);
+      toast('会社のフォルダにつなぎました（現場 '+cloudCfg().list.length+'件）');
+      if(view==='set') renderSet(); else { renderHome(); if(!ctx().site) spShow(true); }
+      siteChosen(ctx().site); await syncAll(true); return;
+    }
+    const name = await connectSite(ref, site);
     if(!name){ renderCloudBar(); return; }
     toast('「'+name+'」を共有でつなぎました');
     $('#h-site').value = name; $('#h-site').dispatchEvent(new Event('change'));
@@ -2034,11 +2260,16 @@ function renderCloudSet(){
   const c = cloudCfg(), ids = cloudIds();
   $('#s-cloud').innerHTML = (msalAcc ? 'サインイン中：<b>'+esc(c.user||'')+'</b>　'+esc(c.mail||'') : 'サインインしていません') + (cloudMsg ? '<br>'+esc(cloudMsg) : '');
   $('#s-cl-in').textContent = msalAcc ? '別のアカウントで' : 'サインイン';
-  $('#s-cl-sites').innerHTML = cloudSites().length ? cloudSites().map(n => {
+  const root = c.root ? '<div class="cl-site"><div><b>会社のフォルダ（社員用）</b><div class="muted">現場 '+(c.list||[]).length+'件が一覧に出ます</div></div>'
+    + '<div class="btns"><button class="btn sm" data-clroot="url">社員用URLをコピー</button><button class="btn sm danger" data-clroot="off">外す</button></div></div>'
+    + '<div class="cl-site"><input id="s-cl-new" placeholder="新しい現場名" style="flex:1;min-width:150px"><button class="btn sm" data-clroot="new">現場を足す</button></div>' : '';
+  const typed = ($('#s-cl-new')||{}).value || '';
+  $('#s-cl-sites').innerHTML = root + (cloudSites().length ? cloudSites().map(n => {
     const s = c.sites[n], m = Object.values(db.dirty).filter(v => v===n).length;
     return '<div class="cl-site"><div><b>'+esc(n)+'</b><div class="muted">'+(s.last ? '同期 '+esc(s.last.slice(0,16)) : '未同期')+(m ? '・未送信 '+m+'件' : '')+'</div></div>'
-      + '<div class="btns"><button class="btn sm" data-clurl="'+esc(n)+'">共有用URLをコピー</button><button class="btn sm danger" data-cloff="'+esc(n)+'">外す</button></div></div>';
-  }).join('') : '<p class="muted">まだつないでいる現場はありません。</p>';
+      + '<div class="btns"><button class="btn sm" data-clurl="'+esc(n)+'">ゲスト用URLをコピー</button><button class="btn sm danger" data-cloff="'+esc(n)+'">外す</button></div></div>';
+  }).join('') : '<p class="muted">'+(c.root ? '点検タブで現場を選ぶと、ここに出ます。' : 'まだつないでいる現場はありません。')+'</p>');
+  if(typed && $('#s-cl-new')) $('#s-cl-new').value = typed;
   $('#s-cl-tenant').value = c.tenant || ''; $('#s-cl-client').value = c.client || '';
   $('#s-cl-tenant').placeholder = CLOUD_PRESET.tenant; $('#s-cl-client').placeholder = CLOUD_PRESET.client;
   if(!$('#s-cl-site').value) $('#s-cl-site').value = ctx().site;
@@ -2050,12 +2281,32 @@ $('#s-cl-add').onclick = () => {
   const site = $('#s-cl-site').value.trim(), link = $('#s-cl-link').value.trim();
   if(!site){ toast('現場名を入れてください'); return; }
   if(!link){ toast('OneDrive フォルダの共有リンクを入れてください'); return; }
-  joinShare(link, site);
+  joinShare({ kind:'share', link }, site);
 };
+$('#s-cl-rootadd').onclick = () => {
+  const link = $('#s-cl-rootlink').value.trim();
+  if(!link){ toast('会社のフォルダの共有リンクを入れてください'); return; }
+  joinShare({ kind:'root', link }, '');
+};
+$('#s-cl-join').onclick = () => {
+  const ref = parseJoin($('#s-cl-url').value);
+  if(!ref){ toast('受け取った共有用URLを、そのまま貼り付けてください'); return; }
+  $('#s-cl-url').value = ''; joinShare(ref, '');
+};
+async function copyUrl(url, msg){ try{ await navigator.clipboard.writeText(url); toast(msg); }catch(err){ prompt('この URL を送ってください', url); } }
 $('#s-cl-sites').onclick = async e => {
-  const u = e.target.closest('[data-clurl]'), o = e.target.closest('[data-cloff]');
-  if(u){ const url = shareUrl(cloudCfg().sites[u.dataset.clurl].link);
-    try{ await navigator.clipboard.writeText(url); toast('共有用URLをコピーしました（LINE やメールで送れます）'); }catch(err){ prompt('この URL を送ってください', url); } }
+  const u = e.target.closest('[data-clurl]'), o = e.target.closest('[data-cloff]'), w = e.target.closest('[data-clroot]');
+  if(u) copyUrl(joinUrl('share', cloudCfg().sites[u.dataset.clurl]), 'ゲスト用URLをコピーしました（先に OneDrive でこの現場のフォルダを相手に共有してください）');
+  if(w && w.dataset.clroot==='url') copyUrl(joinUrl('root', cloudCfg().root), '社員用URLをコピーしました（社員だけに送ってください）');
+  if(w && w.dataset.clroot==='off'){
+    if(!confirm('会社のフォルダを外しますか？（つないだ現場と記録はそのまま残ります。一覧からは選べなくなります）')) return;
+    const c = cloudCfg(); delete c.root; c.list = []; c.want = {}; save(); renderSet(); renderCloudBar(); }
+  if(w && w.dataset.clroot==='new'){
+    const name = $('#s-cl-new').value.trim(); if(!name){ toast('現場名を入れてください'); return; }
+    if(!confirm('会社のフォルダに「'+name+'」を足します。よろしいですか？')) return;
+    w.disabled = true;
+    try{ await addRootSite(name); $('#s-cl-new').value = ''; toast('「'+name+'」を足しました。点検タブの一覧に出ます'); }catch(err){ alert('足せませんでした：'+err.message); }
+    renderSet(); }
   if(o){ const n = o.dataset.cloff;
     if(!confirm('「'+n+'」の共有を外しますか？（この端末の記録も、OneDrive の記録も消えません。外したあとは同期しません）')) return;
     delete cloudCfg().sites[n]; Object.keys(db.dirty).forEach(id => { if(db.dirty[id]===n) delete db.dirty[id]; }); save(); renderSet(); renderCloudBar(); }
@@ -2064,19 +2315,20 @@ $('#s-cl-ids').onclick = () => { cloudCfg().tenant = $('#s-cl-tenant').value.tri
 /* 起動時：サインインから戻ってきたか・共有用URLから開いたか・自動で同期 */
 async function cloudBoot(){
   cloudCfg();
-  const m = location.hash.match(/^#share=(.+)$/);
-  if(m){ const link = decodeURIComponent(m[1]); history.replaceState(null, '', location.pathname+location.search);
-    if(!Object.values(cloudCfg().sites).some(s => s.link===link)) shareOffer = link; }
-  const needMsal = cloudSites().length || db.cloudPending || cloudCfg().account || /[#&?](code|error)=/.test(location.hash+location.search);
+  const ref = parseJoin(location.hash);
+  if(ref){ history.replaceState(null, '', location.pathname+location.search);
+    const c = cloudCfg(), same = x => x && (x.link===ref.link || (ref.id && x.id===ref.id));
+    if(!(ref.kind==='root' ? same(c.root) : Object.values(c.sites).some(same))) shareOffer = ref; }
+  const needMsal = cloudOn() || db.cloudPending || cloudCfg().account || /[#&?](code|error)=/.test(location.hash+location.search);
   if(needMsal && PWA){
     try{ await msalInit(); }catch(e){ cloudMsg = e.message; }
-    if(db.cloudPending && msalAcc){ const p = db.cloudPending; delete db.cloudPending; save(); await joinShare(p.link, p.site); return; }
+    if(db.cloudPending && msalAcc){ const p = db.cloudPending; delete db.cloudPending; save(); await joinShare(p.ref || { kind:'share', link:p.link }, p.site); return; }
     if(db.cloudPending && !msalAcc){ delete db.cloudPending; save(); }
   }
   renderCloudBar();
-  if(msalAcc && cloudSites().length) syncAll(true);
+  if(msalAcc && cloudOn()) syncAll(true);
 }
-document.addEventListener('visibilitychange', () => { if(document.visibilityState==='visible' && msalAcc && cloudSites().length && !(view==='form' && dirty)) syncAll(true); });
+document.addEventListener('visibilitychange', () => { if(document.visibilityState==='visible' && msalAcc && cloudOn() && !(view==='form' && dirty)) syncAll(true); });
 window.addEventListener('online', () => cloudSoon());
 
 /* ============================================================

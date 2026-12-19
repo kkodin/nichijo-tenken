@@ -1,5 +1,5 @@
 // 日常点検 Service Worker（build.py が生成。直接編集しない）
-const CACHE = 'tenken-Vr004';
+const CACHE = 'tenken-Vr005';
 const FILES = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './vendor/msal-browser-4.30.0.min.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
