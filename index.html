@@ -104,6 +104,28 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent-w);border
 .signbox .nm{flex:1;min-width:150px}
 .signimg{width:150px;height:60px;border:1px dashed var(--line);border-radius:6px;background:#fafafa;display:flex;align-items:center;justify-content:center;color:var(--sub);font-size:12px;cursor:pointer;flex:none}
 .signimg img{max-width:100%;max-height:100%}
+.smtabs{display:flex;margin-bottom:10px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.smtabs button{flex:1;border:0;background:#fff;padding:11px;font-size:15px;font-family:inherit;cursor:pointer}
+.smtabs button.on{background:var(--accent);color:#fff;font-weight:700}
+#stamp-view{height:170px;display:flex;align-items:center;justify-content:center;background:#fff;border:1px solid var(--line);border-radius:10px;margin-bottom:10px}
+#stamp-view img{width:140px;height:140px}
+/* 測定記録の月1枚の表 */
+.mfw{display:flex;align-items:flex-start}
+.mf{border-collapse:collapse;flex:1 1 auto;font-size:12px;background:#fff}
+.mf th,.mf td{border:1px solid #555;text-align:center;padding:1px 3px;font-weight:400}
+.mf th{background:#eef0f3;font-size:11px;line-height:1.2} .mf td{height:20px} .mf .d1{border-top:2px solid #333} .mf .nil{background:#f7f7f7}
+.mfp.view .mfw{overflow-x:auto}
+.mf .pc{min-width:92px} .mf .tm{min-width:44px} .mf .vl{min-width:42px} .mf .wh{min-width:52px} .mf .dy{min-width:38px}
+.mf .ps{display:inline-block} .mf td.x{color:var(--ng);font-weight:700} .mf .sun{color:var(--ng)} .mf .sat{color:var(--accent)}
+.mfst{width:34px;height:34px;display:block;margin:auto;mix-blend-mode:multiply}
+.mft{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:13px} .mft b{font-size:17px} .mfk{margin:4px 0 6px;font-size:13px}
+.mfn{display:flex;justify-content:space-between;gap:12px;font-size:11px;margin-top:4px} .mfi{font-size:12px;margin-top:6px}
+.mfw.ed{flex-wrap:wrap;gap:14px 0}
+.mfw.ed .mf{border-collapse:separate;border-spacing:0;font-size:15px;min-width:560px}
+.mfw.ed .mf th,.mfw.ed .mf td{border-width:0 1px 1px 0;border-color:#b9c0ca} .mfw.ed .mf td{height:30px;background:#fff} .mfw.ed .mf .d1{border-top:2px solid #7b8594}
+.mfw.ed .mf thead{position:sticky;top:0;z-index:3}
+.mfw.ed .mf td.fut{background:#f3f4f6;color:#b5bac3} .mfw.ed td[data-mk]{cursor:pointer} .mfw.ed .mf td.dy{background:#f6f8fa;position:sticky;left:0;z-index:2} .mfw.ed .mf th.dy{position:sticky;left:0}
+.mfw.ed .mf td.gsel{background:#dbe9fb} .mfw.ed .mf td.gact{position:relative;background:#fff;box-shadow:inset 0 0 0 2px #1a7f4b}
 .stickybar{position:sticky;bottom:calc(64px + env(safe-area-inset-bottom));background:rgba(244,245,247,.95);padding:8px 0;display:flex;gap:8px;z-index:10}
 .stickybar .btn{flex:1;padding:9px 4px;white-space:nowrap}
 .formhead{display:flex;align-items:flex-start;gap:8px;margin-bottom:10px}
@@ -260,6 +282,12 @@ body:has(.modal.on),body:has(#m-ed.on){overflow:hidden}
   .psign div span{display:block;border-bottom:1px solid #000;background:#eee}
   .psign div p{margin:0;height:48px;display:flex;align-items:center;justify-content:center}
   .psign img{max-width:112px;max-height:44px}
+  .mfp.print .mf{table-layout:fixed;width:100%;font-size:7.5pt}
+  .mfp.print .mf th{font-size:6.5pt;padding:0;min-width:0}
+  .mfp.print .mf td{height:var(--rh);padding:0 1px;line-height:1.05;min-width:0;overflow-wrap:anywhere}
+  .mfp.print .dy{width:4.3%} .mfp.print .pc{width:12%} .mfp.print .tm{width:5.5%} .mfp.print .wh{width:6.5%}
+  .mfp.print .mfst{width:9.5mm;height:9.5mm} .mfp.print .mft b{font-size:13pt} .mfp.print .mfn{font-size:7.5pt} .mfp.print .mfi{font-size:8pt}
+  .mf th,.mfst,.psign img{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 
 /* 日付欄は字の幅より狭くしない（幅を決め打ちすると BIZ UDPゴシック等で 2026/12/14 の末尾が切れる・2026-11-28） */
@@ -452,7 +480,9 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 
 <div class="modal" id="signmodal"><div class="box fw">
   <div class="fwh"><b class="fwt" id="sign-title">署名</b><span class="fwb"><button class="btn sm" id="sign-clear">書き直す</button><button class="btn sm" id="sign-cancel">やめる</button><button class="btn sm pri" id="sign-ok">決定</button></span></div>
-  <div class="fwc"><div class="muted" style="margin-bottom:6px">枠の中に指で書いてください</div><canvas id="signpad"></canvas></div>
+  <div class="fwc"><div class="smtabs" id="sign-tabs"><button type="button" data-sm="pen">手書き</button><button type="button" data-sm="stamp">印鑑</button></div>
+  <div id="sign-pen"><div class="muted" style="margin-bottom:6px">枠の中に指で書いてください</div><canvas id="signpad"></canvas></div>
+  <div id="sign-stamp" class="hide"><div id="stamp-view"></div><label>印の文字</label><input id="stamp-text" lang="ja" style="ime-mode:active" maxlength="8" placeholder="名字など"></div></div>
 </div></div>
 
 <div class="modal" id="copymodal"><div class="box fw">
@@ -473,7 +503,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <script src="vendor/msal-browser-4.30.0.min.js"></script>
 <script>
 'use strict';
-const APP_VER = 'Vr007';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
+const APP_VER = 'Vr008';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
 /* build.py が 共通マスタ（現場・作業員・機械）で置き換える。公開用にビルドすると null */
 const EMBED = null;
 /* 公開用ビルドだけ true（ホーム画面に追加・オフライン起動）。build.py --public が置き換える */
@@ -569,7 +599,6 @@ const STD_TPLS = [
       {key:'co',  label:'一酸化炭素', unit:'ppm', max:50,   warnMax:25},
       {key:'lel', label:'可燃性ガス', unit:'%LEL', max:30,   warnMax:10}
     ]} }, [
-    ['測定前の確認', ['測定器の校正・作動確認（バンプテスト）','換気設備（送風機）の稼働・ダクトの損傷','空気呼吸器・安全帯・救出用具の準備','監視人の配置・連絡方法','立入禁止・注意の表示']]
   ]),
   T('juki', '重機・車両 始業前点検', { target:'machine', law:'安衛則 第170条（車両系建設機械）ほか　作業開始前', signers:['運転者','確認者'] }, [
     ['エンジンまわり', ['エンジンオイルの量','冷却水の量','燃料の量','作動油の量・油漏れ','ファンベルトの張り・損傷']],
@@ -640,7 +669,7 @@ function load(){
 /* 版で増やした標準の点検表・方式・区分・項目を、端末に保存済みの点検表へ足す（1回だけ。d.stdRev で覚える）。
    足すのは MERGE に書いた点検表だけ。区分は見出しで、項目は id で突き合わせ、無いものだけ足す（手で直した文言はそのまま） */
 function mergeStd(d){
-  const STD_REV = 5;   /* 関数の中に置く（load() は const の宣言より先に動くため） */
+  const STD_REV = 6;   /* 関数の中に置く（load() は const の宣言より先に動くため） */
   if((d.stdRev||0) >= STD_REV) return;
   const MERGE = { 3:['jiyama_kaisaku','jiyama_tatekou','hosou'], 4:['jiyama_tatekou'] };
   const ids = Object.keys(MERGE).filter(v => +v > (d.stdRev||0)).flatMap(v => MERGE[v]);
@@ -670,6 +699,9 @@ function mergeStd(d){
     ['variantLabel','variants','multi','noVariant','targetLabel','targetPh'].forEach(k => { k5[k] = clone(std[k]); });
     if(k5.law==='クレーン則 第36条 ほか　作業開始前') k5.law = std.law;
   }
+  /* 6：測定記録の「測定前の確認」をなくす（手で足した項目は残す） */
+  const k6 = (d.stdRev||0) < 6 && d.tpls.find(x => x.id==='gas');
+  if(k6){ k6.sections.forEach(s => { s.items = s.items.filter(it => !/^gas-[1-5]$/.test(it.id)); }); k6.sections = k6.sections.filter(s => s.items.length); }
   d.stdRev = STD_REV;
 }
 function save(){
@@ -1035,7 +1067,9 @@ function limitText(it){
   if(it.max!=null && it.max!=='') a.push(it.max+(it.unit||'')+'以下');
   return a.join('・');
 }
-const allItems = snap => snap.sections.flatMap(s => s.items);
+/* 記録に残っている昔の「測定前の確認」は出さない（Vr008 で廃止。答えは記録の中に残る） */
+const viewSecs = s => !s.measure ? s.sections : s.sections.map(x => Object.assign({}, x, { items:x.items.filter(it => !/^gas-[1-5]$/.test(it.id)) })).filter(x => x.items.length);
+const allItems = snap => viewSecs(snap).flatMap(s => s.items);
 /* ============================================================
    熱中症対策の期間（既定 4月〜10月）。期間外、またはチェックを外した記録では
    熱中症・WBGT の項目を「対象外」にする（未記入に数えない・PDF/月間表は「対象外」「／」）
@@ -1300,7 +1334,7 @@ function makeRecord(tplId, c){
 let formBack = 'home';   /* 点検画面を閉じたときに戻る所（月間表から開いたら月間表） */
 function openRecord(id, back){
   const r = db.records.find(x => x.id===id); if(!r) return;
-  cur = clone(r); dirty = false; formBack = back || 'home'; renderForm(); show('form');
+  cur = clone(r); cur.snap.sections = viewSecs(cur.snap); dirty = false; formBack = back || 'home'; renderForm(); show('form');
 }
 function blankRow(){ return { time:nowHM(), place:'', pos:'', vals:{}, g:newId('g') }; }
 /* 測定値は「表」に分かれる（Vr007）。1回の測定＝1つの表：時刻と測定場所は表で1つ、行は位置（上・中・下…）。
@@ -1484,7 +1518,7 @@ function updateProgress(){
   if(!allItems(cur.snap).length && (cur.snap.variants||[]).length && !cur.variant){ $('#f-prog').innerHTML = '<span class="badge b-none">未点検</span>'; return; }
   const s = recStatus(cur);
   const done = s.total - Math.min(s.blank, s.total);
-  $('#f-prog').innerHTML = badge(s)+'<div style="margin-top:3px;text-align:right">'+done+' / '+s.total+'</div>';
+  $('#f-prog').innerHTML = badge(s)+'<div style="margin-top:3px;text-align:right">'+(s.total ? done+' / '+s.total : '測定 '+(cur.rows||[]).filter(hasVals).length+'回')+'</div>';
 }
 function setAns(id, v){
   const a = cur.ans[id] || {}; a.v = (a.v===v) ? '' : v; cur.ans[id] = a;
@@ -1602,7 +1636,7 @@ $('#cp-ok').onclick = () => {
     r.time = recTime(base); r.weather = '';
     r.heatOn = base.heatManual ? base.heatOn : heatDefault(ds);
     r.rows = [];                                   /* ガスの測定値は日ごとに測るのでコピーしない */
-    r.signs = (r.signs||[]).map(sg => ({ role:sg.role, name:sg.name, img: withSign ? sg.img : '' }));
+    r.signs = (r.signs||[]).map(sg => Object.assign({ role:sg.role, name:sg.name, img: withSign ? sg.img : '' }, withSign && sg.kind ? { kind:sg.kind } : {}));
     r.numSrc = r.numSrc || {};
     allItems(r.snap).filter(isWbgt).forEach(it => { delete r.nums[it.id]; delete r.numSrc[it.id]; });   /* WBGT はその日のデータで */
     cur = r; autoWbgt(); cur = keep;
@@ -1645,25 +1679,83 @@ function saveRecord(silent){
 let signIdx = -1, signDrawn = false;
 const pad = $('#signpad'), pctx = pad.getContext('2d');
 function openSign(i){
-  signIdx = i; signDrawn = false;
-  $('#sign-title').textContent = cur.signs[i].role + '　' + (cur.signs[i].name || '');
+  const sg = cur.signs[i]; signIdx = i; stampSeed = Math.floor(Math.random()*1e6)+1; $('#stamp-text').value = stampText(sg.name||'');
+  $('#sign-title').textContent = sg.role + '　' + (sg.name || '');
   $('#signmodal .fw').style.transform = ''; $('#signmodal').classList.add('on');
-  const rc = pad.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  setSignMode(sg.img ? (sg.kind==='stamp' ? 'stamp' : 'pen') : db.signMode||'pen');   /* 前に使った方から始める */
+}
+function padReset(){
+  signDrawn = false; const rc = pad.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
   pad.width = rc.width * dpr; pad.height = rc.height * dpr;
   pctx.setTransform(dpr,0,0,dpr,0,0); pctx.lineWidth = 2.6; pctx.lineCap = 'round'; pctx.lineJoin = 'round'; pctx.strokeStyle = '#111';
   pctx.clearRect(0,0,rc.width,rc.height);
 }
+/* ---- 電子印鑑（Vr008）：名前を朱色の丸で囲む。傾き・かすれ・にじみを付けて、押したように見せる ---- */
+let signMode = 'pen', stampSeed = 1;
+/* 印に入れる文字：前に直した文字 ＞ 空白の前（名字）＞ 名前そのまま */
+const stampText = name => ((db.stamp||{})[name]) || surname(name);
+function rnd(seed){ let s = seed>>>0 || 1; return () => { s = (Math.imul(s, 1664525)+1013904223)>>>0; return s/4294967296; }; }
+function drawStamp(text, seed){
+  const S = 220, c = document.createElement('canvas'); c.width = c.height = S;
+  const x = c.getContext('2d'), r = rnd(seed*7919+text.length*31), ch = [...text.replace(/[\s　]/g,'')].slice(0, 8); if(!ch.length) return '';
+  x.translate(S/2, S/2); x.rotate((r()-.5)*.24);   /* 傾き ±7度 */
+  const red = 'rgba(200,38,28,', R = S/2-16;
+  /* 字：3文字までは縦1列、4文字からは縦2列（右から） */
+  const two = ch.length>3, n = two ? Math.ceil(ch.length/2) : ch.length, H = R*(n===1 ? 1.15 : two && n===2 ? 1.36 : 1.62), fh = H/n, fw = two ? R*.68 : R*(n===1 ? 1.15 : n===2 ? .86 : .74);
+  const put = (a, blur, dx, dy) => {
+    x.save(); x.translate(dx, dy); x.strokeStyle = x.fillStyle = red+a+')'; x.shadowColor = red+a+')'; x.shadowBlur = blur;
+    x.lineWidth = 8.5; x.beginPath();
+    for(let i=0;i<=72;i++){ const t = i/72*Math.PI*2, q = R+Math.sin(t*3+seed)*.7+Math.sin(t*7+seed*2)*.4; x[i ? 'lineTo' : 'moveTo'](Math.cos(t)*q, Math.sin(t)*q); }
+    x.closePath(); x.stroke();
+    x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '900 100px "HGP行書体","HG行書体","Yu Mincho","游明朝","Hiragino Mincho ProN","Noto Serif JP",serif';
+    ch.forEach((k, i) => {
+      const col = two ? Math.floor(i/n) : 0, row = two ? i%n : i, m = x.measureText(k).width||100;
+      x.save(); x.translate(two ? (col ? -1 : 1)*fw*.5 : 0, -H/2+fh*(row+.5)); x.scale(fw/m, fh/104); x.lineWidth = 3; x.fillText(k, 0, 4); x.strokeText(k, 0, 4); x.restore();
+    });
+    x.restore();
+  };
+  put(.16, 7, .8, .9); put(.86, 1.6, 0, 0);   /* にじみ → 本体 */
+  /* 朱肉のむら・かすれ */
+  x.globalCompositeOperation = 'destination-out'; x.shadowBlur = 0;
+  const a0 = r()*6.28;
+  for(let i=0;i<5;i++){
+    const t = a0+(r()-.5)*1.6, q = R*(.55+r()*.6), z = 26+r()*34, gx = Math.cos(t)*q, gy = Math.sin(t)*q, g = x.createRadialGradient(gx, gy, 0, gx, gy, z);
+    g.addColorStop(0, 'rgba(0,0,0,'+(.22+r()*.3)+')'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(-S, -S, S*2, S*2);
+  }
+  for(let i=0;i<620;i++){ x.fillStyle = 'rgba(0,0,0,'+(.25+r()*.6)+')'; x.beginPath(); x.arc((r()-.5)*S, (r()-.5)*S, .4+r()*r()*1.9, 0, 6.3); x.fill(); }
+  /* 保存容量を食わないよう 120×120・朱色1色・濃さ16段階に落とす（毎日の記録に残るため） */
+  const o = document.createElement('canvas'); o.width = o.height = 120; const y = o.getContext('2d'); y.imageSmoothingQuality = 'high'; y.drawImage(c, 0, 0, 120, 120);
+  const im = y.getImageData(0, 0, 120, 120), a = im.data; for(let i=0;i<a.length;i+=4){ const k = Math.round(a[i+3]/17)*17; a[i] = k ? 200 : 0; a[i+1] = k ? 38 : 0; a[i+2] = k ? 28 : 0; a[i+3] = k<34 ? 0 : k; if(k<34) a[i] = a[i+1] = a[i+2] = 0; }
+  y.putImageData(im, 0, 0); return o.toDataURL('image/png');
+}
+function setSignMode(m){
+  signMode = m; $$('#sign-tabs [data-sm]').forEach(b => b.classList.toggle('on', b.dataset.sm===m));
+  $('#sign-pen').classList.toggle('hide', m!=='pen'); $('#sign-stamp').classList.toggle('hide', m!=='stamp');
+  $('#sign-clear').textContent = m==='pen' ? '書き直す' : '押し直す'; $('#sign-ok').textContent = m==='pen' ? '決定' : '押す';
+  if(m==='pen') padReset(); else previewStamp();
+}
+function previewStamp(){ const s = drawStamp($('#stamp-text').value, stampSeed); $('#stamp-view').innerHTML = s ? '<img src="'+s+'" alt="印影">' : '<span class="muted">名前を入れてください</span>'; }
+$('#sign-tabs').onclick = e => { const b = e.target.closest('[data-sm]'); if(b) setSignMode(b.dataset.sm); };
+$('#stamp-text').addEventListener('input', previewStamp);
 let drawing = false;
 function ppos(e){ const rc = pad.getBoundingClientRect(); return [e.clientX-rc.left, e.clientY-rc.top]; }
 pad.addEventListener('pointerdown', e => { drawing = true; pad.setPointerCapture(e.pointerId); const [x,y] = ppos(e); pctx.beginPath(); pctx.moveTo(x,y); pctx.lineTo(x+0.1,y+0.1); pctx.stroke(); signDrawn = true; });
 pad.addEventListener('pointermove', e => { if(!drawing) return; const [x,y] = ppos(e); pctx.lineTo(x,y); pctx.stroke(); });
 ['pointerup','pointercancel'].forEach(ev => pad.addEventListener(ev, () => { drawing = false; }));
-$('#sign-clear').onclick = () => { const rc = pad.getBoundingClientRect(); pctx.clearRect(0,0,rc.width,rc.height); signDrawn = false; };
+$('#sign-clear').onclick = () => { if(signMode==='stamp'){ stampSeed++; previewStamp(); return; } const rc = pad.getBoundingClientRect(); pctx.clearRect(0,0,rc.width,rc.height); signDrawn = false; };
 $('#sign-cancel').onclick = () => $('#signmodal').classList.remove('on');
 $('#sign-ok').onclick = () => {
   /* 保存容量を食わないよう 300×120 に縮めて PNG にする */
-  let img = '';
-  if(signDrawn){ const c = document.createElement('canvas'); c.width = 300; c.height = 120; const x = c.getContext('2d'); x.drawImage(pad, 0, 0, 300, 120); img = c.toDataURL('image/png'); }
+  let img = ''; const sg = cur.signs[signIdx];
+  if(signMode==='stamp'){
+    const tx = $('#stamp-text').value.trim(); if(!tx){ toast('印の文字を入れてください'); return; }
+    img = drawStamp(tx, stampSeed);
+    if(sg.name){ db.stamp = db.stamp||{}; if(tx===surname(sg.name)) delete db.stamp[sg.name]; else db.stamp[sg.name] = tx; }
+    else { sg.name = tx; const f = $('#v-form [data-signname="'+signIdx+'"]'); if(f) f.value = tx; }
+    sg.kind = 'stamp';
+  } else delete sg.kind;
+  db.signMode = signMode; save();
+  if(signDrawn && signMode==='pen'){ const c = document.createElement('canvas'); c.width = 300; c.height = 120; const x = c.getContext('2d'); x.drawImage(pad, 0, 0, 300, 120); img = c.toDataURL('image/png'); }
   cur.signs[signIdx].img = img; dirty = true;
   $('#signmodal').classList.remove('on');
   const box = $('#v-form [data-sign="'+signIdx+'"]'); box.innerHTML = img ? '<img src="'+img+'">' : 'タップして署名';
@@ -1732,7 +1824,9 @@ function monthData(){
   });
   const rows = [];
   if(t.measure) recs.forEach(r => (r.rows||[]).forEach(rw => rows.push({ r, rw })));
-  return { ym, y, mo, site, shift, t, target, variant, days, byDay, items, cell, issues, rows, recs };
+  const d = { ym, y, mo, site, shift, t, target, variant, days, byDay, items, cell, issues, rows, recs };
+  if(t.measure && !items.length) d.form = measForm(d);   /* 測定だけの点検表は、月1枚の測定記録の形 */
+  return d;
 }
 let monthEdit = false, mShiftBack = '', mUndo = [], mTargets = [];   /* mTargets：編集中に足した対象（まだ記録が無いもの） */
 function renderMonth(){
@@ -1764,6 +1858,7 @@ $('#m-site').addEventListener('change', () => siteChosen($('#m-site').value));
 ['#m-month','#m-site','#m-tpl','#m-shift','#m-target','#m-variant'].forEach(s => $(s).addEventListener('change', renderMonth));
 function surname(n){ return String(n||'').split(/[\s　]/)[0]; }
 function monthHtml(d, forPrint){
+  if(d.form) return measFormHtml(d, forPrint ? 'print' : 'view');
   const cls = forPrint ? 'pt pgrid' : 'mgrid';
   let h = '';
   if(forPrint){
@@ -1809,12 +1904,96 @@ function monthHtml(d, forPrint){
   return h;
 }
 /* ============================================================
+   測定記録の月1枚の表（Vr008・お手本：酸欠測定記録.xlsx）。点検項目を持たない測定の点検表（酸素・有害ガス）で使う
+   左に1〜16日・右に17日〜。1日は4行から（測定箇所ごとに2行から）で、測るほど行が増える
+   form = { F:列 [{ k, col }], H:[左の行, 右の行], n:行数 }
+   行 = { r, day, d0, dn:その日の先頭と行数, g0, gn:箇所の先頭と行数, label, es:箇所の中の記録行, rec, ri, rw }
+   ============================================================ */
+const GAS_SHORT = { o2:'O2', h2s:'H2S', co:'CO', lel:'可燃性' };
+const rwLabel = rw => (rw.place||'')+(rw.pos ? '（'+rw.pos+'）' : '');
+const splitLabel = s => { const m = /^(.*\S)\s*（([^（）]+)）$/.exec(s.trim()); return m ? { place:m[1], pos:m[2] } : { place:s.trim(), pos:'' }; };
+function measForm(d){
+  const F = [{ k:'place' }, { k:'time' }].concat(d.t.measure.cols.map(c => ({ k:'v:'+c.key, col:c })), [{ k:'who' }]), H = [[], []];
+  for(let day=1; day<=d.days; day++){
+    const L = H[day<=16 ? 0 : 1], d0 = L.length, gr = [];
+    d.recs.filter(r => +r.date.slice(8)===day).forEach(rec => (rec.rows||[]).forEach((rw, ri) => { const label = rwLabel(rw); let g = gr.find(x => x.label===label); if(!g) gr.push(g = { label, e:[] }); g.e.push({ rec, ri, rw }); }));
+    let n = gr.reduce((a, g) => a+Math.max(2, g.e.length), 0);
+    while(n<4){ gr.push({ label:'', e:[] }); n += 2; }
+    gr.forEach(g => { const g0 = L.length, gn = Math.max(2, g.e.length); for(let i=0;i<gn;i++) L.push(Object.assign({ r:L.length, day, d0, g0, gn, label:g.label, es:g.e, rec:null, ri:-1, rw:null }, g.e[i])); });
+    for(let i=d0;i<L.length;i++) L[i].dn = L.length-d0;
+  }
+  return { F, H, n:Math.max(H[0].length, H[1].length) };
+}
+/* 月の中で使っている測定値の列だけ出す（はじめの2つ＝酸素・硫化水素はいつも）。編集では全部 */
+const formCols = (d, all) => d.form.F.filter((f, i) => !f.col || all || i<4 || d.rows.some(({ rw }) => (rw.vals[f.col.key]??'')!==''));
+/* その日の測定者。印鑑を押してあれば印影 */
+function whoHtml(d, day, stamp){
+  const s = d.recs.filter(r => +r.date.slice(8)===day).map(r => (r.signs||[])[0]).filter(x => x && (x.name||x.img));
+  return s.map(x => stamp && x.kind==='stamp' && x.img ? '<img class="mfst" src="'+x.img+'" alt="'+esc(x.name)+'">' : esc(surname(x.name))).filter((x, i, a) => a.indexOf(x)===i).join('<br>');
+}
+/* mode：view＝月間表の画面 ／ print ／ edit */
+function measFormHtml(d, mode){
+  const ed = mode==='edit', F = formCols(d, ed), nF = d.form.F.length, today = todayStr(), W = '日月火水木金土', cols = F.filter(f => f.col), n = d.form.n;
+  const h1 = '<th rowspan="2" class="dy">測定<br>年月日</th><th rowspan="2" class="pc">測定<br>箇所</th><th rowspan="2" class="tm">測定<br>時刻</th><th colspan="'+cols.length+'">測定結果</th><th rowspan="2" class="wh">測定者</th>', h2 = cols.map(f => '<th class="vl">'+esc(GAS_SHORT[f.col.key]||f.col.label)+'<br>('+esc(f.col.unit||'')+')</th>').join('');
+  const lines = (L, h) => L.map(l => {
+    const ds = d.ym+'-'+pad2(l.day), fut = ed && ds>today, on = ed && !fut, w = new Date(ds+'T00:00').getDay();
+    const at = k => ' data-ff="1" data-r="'+l.r+'" data-d="'+l.day+'" data-c="'+(h*nF+d.form.F.findIndex(f => f.k===k)+1)+'"';
+    const own = l.rw ? ' data-rec="'+esc(l.rec.id)+'" data-ri="'+l.ri+'"' : '', blank = ' data-mk="gas" data-pl="'+esc(l.label)+'"', cl = (c, x) => ' class="'+c+(fut ? ' fut' : '')+(l.r===l.d0 ? ' d1' : '')+(x||'')+'"';
+    let x = '';
+    if(l.r===l.d0) x += '<td rowspan="'+l.dn+'"'+cl('dy', w===0 ? ' sun' : w===6 ? ' sat' : '')+(on ? ' data-mk="day" data-d="'+l.day+'"' : '')+'>'+l.day+'日<br><small>'+W[w]+'</small></td>';
+    if(l.r===l.g0) x += '<td rowspan="'+l.gn+'"'+cl('pc')+(on ? at('place')+(l.rw ? ' data-mk="row"'+own : blank) : '')+'>'+esc(l.label).replace(/（[^（）]+）$/, '<span class="ps">$&</span>')+'</td>';
+    x += '<td'+cl('tm')+(on ? at('time')+(l.rw ? ' data-mk="row"'+own : blank) : '')+'>'+esc(l.rw ? (l.rw.time||'').replace(/^0/,'') : '')+'</td>';
+    cols.forEach(f => { const v = l.rw ? l.rw.vals[f.col.key]??'' : '', j = judgeNum(v, f.col); x += '<td'+cl('vl', j==='NG' ? ' x' : '')+(on ? at(f.k)+(l.rw ? ' data-mk="val:'+esc(f.col.key)+'"'+own : blank) : '')+'>'+esc(v)+'</td>'; });
+    if(l.r===l.d0) x += '<td rowspan="'+l.dn+'"'+cl('wh')+(on ? at('who')+' data-mk="s:0"' : '')+'>'+whoHtml(d, l.day, !ed)+'</td>';
+    return x;
+  });
+  const LR = d.form.H.map(lines);
+  if(ed) return '<div class="mfw ed">'+LR.map(x => '<table class="mf"><thead><tr>'+h1+'</tr><tr>'+h2+'</tr></thead><tbody><tr>'+x.join('</tr><tr>')+'</tr></tbody></table>').join('')+'</div>';
+  /* 画面と印刷は左右で1つの表（行の高さがそろう）。短い側の余りは1つの空欄 */
+  const side = (x, r) => r<x.length ? x[r] : r===x.length ? '<td class="nil" colspan="'+(cols.length+4)+'" rowspan="'+(n-r)+'"></td>' : '', tbl = '<table class="mf"><thead><tr>'+h1+h1+'</tr><tr>'+h2+h2+'</tr></thead><tbody>'+Array.from({ length:n }, (_, r) => '<tr>'+side(LR[0], r)+side(LR[1], r)+'</tr>').join('')+'</tbody></table>';
+  const conf = {}; d.recs.forEach(r => (r.signs||[]).slice(1).forEach(s => { if(s.name){ const k = s.role+'：'+s.name; (conf[k] = conf[k]||[]).push(+r.date.slice(8)); } }));
+  const era = new Date(d.y, d.mo-1, 1).toLocaleDateString('ja-JP-u-ca-japanese', { era:'long', year:'numeric', month:'long' });
+  return '<div class="mfp '+mode+'"'+(mode==='print' ? ' style="--rh:'+Math.max(2.9, Math.min(3.5, 222/n)).toFixed(2)+'mm"' : '')+'><div class="mft"><b>'+esc(d.t.name)+'表</b><span>'+esc(era)+'分'+(d.shift ? '（'+esc(d.shift)+'）' : '')+'</span></div><div class="mfk">工事名：<u>'+esc(d.site)+'</u></div>'
+    + '<div class="mfw">'+tbl+'</div>'
+    + '<div class="mfn"><span>基準：'+cols.map(f => esc(f.col.label)+' '+esc(limitText(f.col)||'なし')).join('　')+'　※ 10,000ppm = 1%</span><span>3年間保存</span></div>'
+    + (Object.keys(conf).length ? '<div class="mfn"><span>'+Object.entries(conf).map(([k, v]) => esc(k)+'（'+[...new Set(v)].join('・')+'日）').join('　')+'</span></div>' : '')
+    + (d.issues.length ? '<div class="mfi"><b>異常・特記事項</b>'+d.issues.map(x => '<div>'+esc(x[0].slice(5).replace('-','/'))+'　'+esc(x[1])+'：'+esc(x[2])+'</div>').join('')+'</div>' : '')+'</div>';
+}
+/* Excel：同じ形の1枚（A4縦1ページ） */
+function measFormSheet(d){
+  const cols = formCols(d, false).filter(f => f.col), w = cols.length+4, rows = [], merges = [], at = (r, c) => colName(c)+(r+1), mg = (r1, c1, r2, c2) => { if(r1!==r2 || c1!==c2) merges.push(at(r1, c1)+':'+at(r2, c2)); };
+  const blank = s => Array.from({ length:w*2 }, () => ({ v:'', s }));
+  rows.push([{ v:d.t.name+'表　　'+d.y+'年'+d.mo+'月分'+(d.shift ? '（'+d.shift+'）' : ''), s:3 }]); mg(0, 0, 0, w*2-1);
+  rows.push([{ v:'工事名：'+d.site }]); mg(1, 0, 1, w*2-1);
+  const h1 = blank(2), h2 = blank(2); rows.push(h1, h2);
+  [0, w].forEach(o => {
+    ['測定年月日','測定箇所','測定時刻'].forEach((x, i) => { h1[o+i].v = x; mg(2, o+i, 3, o+i); });
+    h1[o+3].v = '測定結果'; mg(2, o+3, 2, o+2+cols.length);
+    cols.forEach((f, i) => { h2[o+3+i].v = (GAS_SHORT[f.col.key]||f.col.label)+'('+(f.col.unit||'')+')'; });
+    h1[o+w-1].v = '測定者'; mg(2, o+w-1, 3, o+w-1);
+  });
+  for(let r=0; r<d.form.n; r++){
+    const x = blank(0), R = r+4; rows.push(x);
+    d.form.H.forEach((L, h) => {
+      const l = L[r], o = h*w; if(!l) return;
+      for(let i=0;i<w;i++) x[o+i].s = i===1 ? 6 : 4;
+      if(l.r===l.d0){ x[o].v = l.day+'日'; mg(R, o, R+l.dn-1, o); x[o+w-1].v = [...new Set(d.recs.filter(q => +q.date.slice(8)===l.day).map(q => surname(((q.signs||[])[0]||{}).name)).filter(Boolean))].join('・'); mg(R, o+w-1, R+l.dn-1, o+w-1); }
+      if(l.r===l.g0){ x[o+1].v = l.label; mg(R, o+1, R+l.gn-1, o+1); }
+      if(l.rw){ x[o+2].v = (l.rw.time||'').replace(/^0/,''); cols.forEach((f, i) => { const v = l.rw.vals[f.col.key]??''; x[o+3+i] = { v, s:judgeNum(v, f.col)==='NG' ? 5 : 4, num:true }; }); }
+    });
+  }
+  rows.push([{ v:'※ 10,000ppm = 1%　　3年間保存' }]);
+  d.issues.forEach(x => rows.push([{ v:x[0].slice(5).replace('-','/')+'　'+x[1]+'：'+x[2] }]));
+  const cw = [8, 16, 7].concat(cols.map(() => 8), [10]);
+  return { name:'測定記録', rows, merges, cols:cw.concat(cw), landscape:false, fit1:true };
+}
+/* ============================================================
    月間表の編集（Vr006）：全画面の表のマスを押して入れる。押すたびに、その日の記録へ保存する
    ============================================================ */
 const mdText = day => +$('#m-month').value.slice(5)+'/'+day;
 function setMonthEdit(on){
   if(on===monthEdit) return;
-  monthEdit = on; mUndo = []; gs = null; gClose();
+  monthEdit = on; mUndo = []; gs = null; gForm = null; gClose();
   if(on){   /* 昼と夜は別の記録なので、どちらかに決めて編集する */
     mShiftBack = $('#m-shift').value;
     if(!mShiftBack){ const d = monthData(), n = d ? d.recs.filter(r => r.shift==='夜').length : 0; $('#m-shift').value = d && n > d.recs.length-n ? '夜' : '昼'; }
@@ -1836,21 +2015,23 @@ function renderMonthEdit(d){
     + (need ? '<button class="btn sm" data-me="target">'+esc(d.target || targetLabel(d.t)+'を選ぶ')+' ▾</button>' : '')
     + (d.variant ? '<button class="btn sm" data-me="variant">'+esc(d.t.variantLabel||'方式')+' ▾</button>' : '')
     + '<button class="btn sm" data-me="undo"'+(mUndo.length ? '' : ' disabled style="opacity:.4"')+'>元に戻す</button><button class="btn sm pri" data-me="end">終わる</button>'
-    + '<div class="edhint">Alt+↓ 候補（〇 × －）　Shift+矢印・ドラッグ 範囲　Ctrl+クリック 飛び飛びに選ぶ　<b>Ctrl+Enter 選んだマスに同じ値</b>　Delete 空欄　O／X／- でも入る</div>';
+    + '<div class="edhint">'+(d.form ? '打てばそのまま入る（時刻は 905 → 9:05）　Enter 下・Tab 右　Alt+↓ 候補' : 'Alt+↓ 候補（〇 × －）')+'　Shift+矢印・ドラッグ 範囲　Ctrl+クリック 飛び飛びに選ぶ　<b>Ctrl+Enter 選んだマスに同じ値</b>　Delete 空欄'+(d.form ? '　日付を押すとその日の点検' : '　O／X／- でも入る')+'</div>';
   if(need && !d.target){ body.innerHTML = '<p class="muted" style="padding:16px">上の「'+esc(targetLabel(d.t))+'を選ぶ」で、点検する対象を決めてください。</p>'; gs = null; gClose(); return; }
   body.innerHTML = monthEditHtml(d);
-  const today = todayStr(), w = body.querySelector('.mgrid th.l').offsetWidth;
+  const today = todayStr(); gForm = d.form||null;
   const fresh = !!body.dataset.fresh;
   if(fresh){   /* 開いたとき：今月なら今日の列が見える所へ */
     delete body.dataset.fresh; body.scrollTop = 0; body.scrollLeft = 0;
-    if(d.ym===today.slice(0,7)){ const th = body.querySelector('th[data-d="'+(+today.slice(8))+'"]'); if(th) body.scrollLeft = Math.max(0, th.offsetLeft + th.offsetWidth*2 - body.clientWidth); }
+    if(d.ym===today.slice(0,7)){ const th = body.querySelector('th[data-d="'+(+today.slice(8))+'"]'); if(th) body.scrollLeft = Math.max(0, th.offsetLeft + th.offsetWidth*2 - body.clientWidth);
+      else if(d.form){ const x = body.querySelector('td.dy[data-d="'+(+today.slice(8))+'"]'); if(x) body.scrollTop = Math.max(0, x.getBoundingClientRect().top - body.getBoundingClientRect().top - 90); } }
   } else { body.scrollLeft = sl; body.scrollTop = st; }
   if(fresh) gStart(d); else { gPaint(); if(document.activeElement===document.body) gFocus(); }
 }
 function monthEditHtml(d){
+  if(d.form) return measFormHtml(d, 'edit');
   const today = todayStr(), dt = i => d.ym+'-'+pad2(i), fut = i => dt(i) > today, W = '日月火水木金土';
   let rn = -1;
-  const row = (label, kind, f, cls) => { rn++; let h = '<tr><td class="l'+(cls||'')+'" data-rl="'+rn+'">'+label+'</td>'; for(let i=1;i<=d.days;i++){ const c = fut(i) ? { v:'' } : f(i); h += fut(i) ? '<td class="fut"></td>' : '<td data-mk="'+kind+'" data-r="'+rn+'" data-d="'+i+'" class="'+(c.cls||'')+'"'+(c.st?' style="'+c.st+'"':'')+'>'+esc(c.v)+'</td>'; } return h+'</tr>'; };
+  const row = (label, kind, f, cls) => { rn++; let h = '<tr><td class="l'+(cls||'')+'" data-rl="'+rn+'">'+label+'</td>'; for(let i=1;i<=d.days;i++){ const c = fut(i) ? { v:'' } : f(i); h += fut(i) ? '<td class="fut"></td>' : '<td data-mk="'+kind+'" data-r="'+rn+'" data-d="'+i+'" data-c="'+i+'" class="'+(c.cls||'')+'"'+(c.st?' style="'+c.st+'"':'')+'>'+esc(c.v)+'</td>'; } return h+'</tr>'; };
   let h = '<table class="mgrid ed"><thead><tr><th class="l">点検項目</th>';
   for(let i=1;i<=d.days;i++){ const w = new Date(dt(i)+'T00:00').getDay(); h += '<th data-d="'+i+'"'+(fut(i) ? '' : ' data-mk="day"')+' class="'+(w===0?'sun':w===6?'sat':'')+(dt(i)===today?' tod':'')+(fut(i)?' fut':'')+'">'+i+'<br><small>'+W[w]+'</small></th>'; }
   h += '</tr></thead><tbody>';
@@ -1942,7 +2123,7 @@ function pickInput(title, html, value, cb){
 }
 $('#m-edbody').onclick = e => {
   const c = e.target.closest('[data-mk]'); if(!c) return;
-  if(gPtr==='mouse' && c.dataset.r!=null && !COARSE && c.dataset.mk!=='gas') return;   /* マウスは選ぶだけ（grid の処理） */
+  if(gPtr==='mouse' && c.dataset.r!=null && !COARSE && (c.dataset.ff || c.dataset.mk!=='gas')) return;   /* マウスは選ぶだけ（grid の処理） */
   gOpenWin(c);
 };
 /* マスの窓（指で触ったとき・候補で足りないとき） */
@@ -1954,7 +2135,7 @@ function gOpenWin(c){
   if(mk==='time'){ pickInput(md+'　点検時刻', '<input type="time" style="font-size:20px">', r ? recTime(r) : nowHM(), v => v ? monthApply(day, x => { x.time = v; }) : (toast('時刻を入れてください'), false)); return; }
   if(mk==='meter'){ pickInput(md+'　アワメーター（h）', '<input inputmode="decimal" style="ime-mode:disabled;font-size:20px">', r ? r.meter : '', v => { v = toHalf(v); if(v && !/^\d+(\.\d+)?$/.test(v)){ toast('数字を入れてください'); return false; } return monthApply(day, x => { x.meter = v; }); }); return; }
   if(mk==='rem'){ pickInput(md+'　特記事項・処置', '<textarea lang="ja" style="ime-mode:active;min-height:120px" placeholder="不具合の内容、処置、連絡先など"></textarea>', r ? r.remarks : '', v => monthApply(day, x => { x.remarks = v; })); return; }
-  if(mk==='gas'){ measureEdit(d, day, null, -1); return; }
+  if(mk==='gas'){ measureEdit(d, day, null, -1, c.dataset.pl); return; }
   const rec = db.records.find(x => x.id===c.dataset.rec), ri = +c.dataset.ri; if(!rec || !rec.rows[ri]) return;
   if(mk==='row'){ measureEdit(d, day, rec, ri); return; }
   if(mk.startsWith('val:')){ const col = d.t.measure.cols.find(x => x.key===mk.slice(4)), was = JSON.stringify(rec.rows[ri]);
@@ -1974,18 +2155,37 @@ let gPtr = '', gDrag = false;
 const gIn = $('#m-cin'), gList = $('#m-dd'), gBody = $('#m-edbody');
 const gRows = d => d.items.map(it => 'i:'+it.id).concat(d.t.measure ? ['gas'] : [], d.t.target==='machine' ? ['meter'] : [], ['time'], d.t.signers.map((_, i) => 's:'+i), ['rem']);
 const gMax = d => { const t = todayStr(); return d.ym < t.slice(0,7) ? d.days : d.ym===t.slice(0,7) ? +t.slice(8) : 0; };   /* 明日より先は選べない */
-const gTd = p => gBody.querySelector('td[data-r="'+p.r+'"][data-d="'+p.c+'"]');
-const gItem = (d, mk) => mk.startsWith('i:') ? d.items.find(x => x.id===mk.slice(2)) : null;
+let gForm = null;   /* 測定記録の形で編集しているときの form。マスは { r:行, c:左右を通した列番号 }。つながったマスは先頭の行で表す */
+const gLn = p => { const n = gForm.F.length; return p.c<1 || p.c>n*2 ? null : gForm.H[p.c>n ? 1 : 0][p.r]||null; };
+const gFk = p => gForm.F[(p.c-1)%gForm.F.length].k;
+const gSpan = p => { const l = gLn(p), k = gFk(p); return k==='place' ? [l.g0, l.gn] : k==='who' ? [l.d0, l.dn] : [p.r, 1]; };
+const gOwn = p => gForm && gLn(p) ? { r:gSpan(p)[0], c:p.c } : p;
+const gOk = (d, p) => { const l = gLn(p); return !!l && l.day<=gMax(d); };
+/* 範囲の端がつながったマスなら、その端まで含める */
+const gEnd = p => { if(!gForm || !gLn(p)) return p; const s = gSpan(p); return { r:p.r>=gs.o.r ? s[0]+s[1]-1 : s[0], c:p.c }; };
+const gMk = (d, p) => d.form ? 'f:'+gFk(p) : gRows(d)[p.r]||'';
+const gDim = d => d.form ? { n:d.form.n, max:d.form.F.length*2 } : { n:gRows(d).length, max:gMax(d) };
+/* 上下左右の隣。つながったマスは1つとして越える */
+const gNext = (p, dr, dc) => { if(!gForm || !dr || !gLn(p)) return { r:p.r+dr, c:p.c+dc }; const s = gSpan(p); return { r:dr>0 ? s[0]+s[1] : s[0]-1, c:p.c }; };
+/* 横に入れてきて Enter：次の行の頭へ。測定記録の形では、同じ箇所の2行目なら時刻、次の箇所なら箇所の欄 */
+const gLineHead = (a, c) => { const l = gForm && gLn({ r:a.r+1, c }); if(!l) return { r:a.r+1, c }; const k = gFk({ r:a.r, c }), b = c-(k==='time' ? 1 : 0); return k==='place' || k==='time' ? { r:a.r+1, c:l.g0===a.r+1 ? b : b+1 } : { r:a.r+1, c }; };
+const gTd = p => { p = gOwn(p); return gBody.querySelector('td[data-r="'+p.r+'"][data-c="'+p.c+'"]'); };
+const gItem = (d, mk) => mk.startsWith('f:v:') ? Object.assign({}, d.t.measure.cols.find(c => c.key===mk.slice(4)), { kind:'num' }) : mk.startsWith('i:') ? d.items.find(x => x.id===mk.slice(2)) : null;
 const gIsMark = (d, mk) => { const it = gItem(d, mk); return !!it && it.kind!=='num'; };
 const gRect = (p, q) => ({ r1:Math.min(p.r,q.r), r2:Math.max(p.r,q.r), c1:Math.min(p.c,q.c), c2:Math.max(p.c,q.c) });
 const gMain = () => gRect(gs.o, gs.e);
 function gCells(){
   const seen = new Set(), out = [];
-  gs.ex.concat(gMain()).forEach(x => { for(let r=x.r1;r<=x.r2;r++) for(let c=x.c1;c<=x.c2;c++){ const k = r+','+c; if(!seen.has(k)){ seen.add(k); out.push({ r, c }); } } });
+  gs.ex.concat(gMain()).forEach(x => { for(let r=x.r1;r<=x.r2;r++) for(let c=x.c1;c<=x.c2;c++){ if(gForm && !gLn({ r, c })) continue; const p = gOwn({ r, c }), k = p.r+','+c; if(!seen.has(k)){ seen.add(k); out.push(p); } } });
   return out;
 }
 /* マスの値（文字）。特記事項は ✎ でなく中身 */
 function gVal(d, p){
+  if(d.form){
+    const l = gLn(p), k = gFk(p); if(!l) return ''; if(k==='place') return l.label;
+    if(k==='who') return ((((d.byDay[l.day]||{}).signs||[])[0])||{}).name||'';
+    return !l.rw ? '' : k==='time' ? (l.rw.time||'').replace(/^0/,'') : String(l.rw.vals[k.slice(2)]??'');
+  }
   const mk = gRows(d)[p.r], r = d.byDay[p.c], it = gItem(d, mk);
   if(it){ const v = d.cell(it, p.c); return v==='／' ? '' : String(v); }
   if(!r) return '';
@@ -1998,7 +2198,8 @@ function gNorm(d, mk, s){
   s = String(s??''); const h = toHalf(s), it = gItem(d, mk);
   if(it && it.kind!=='num') return h==='' ? '' : /^[○〇◯oO0良]$/.test(h) ? '良' : /^[×✕✖xX否]$/.test(h) ? '否' : /^[-‐−–—―ー－]$/.test(h) ? '－' : undefined;
   if(it || mk==='meter'){ const v = h.replace(/\s*(ppm|%LEL|%|℃|h)$/i,''); return v==='' || /^-?\d+(\.\d+)?$/.test(v) || (it && BOUND.test(v)) ? v : undefined; }
-  if(mk==='time'){ const m = /^(\d{1,2})(?::?(\d{2}))?$/.exec(h); return m && +m[1]<24 && +(m[2]||0)<60 ? pad2(+m[1])+':'+(m[2]||'00') : undefined; }
+  if(mk==='f:time' && h==='') return '';
+  if(mk==='time' || mk==='f:time'){ const m = /^(\d{1,2})(?::?(\d{2}))?$/.exec(h); return m && +m[1]<24 && +(m[2]||0)<60 ? pad2(+m[1])+':'+(m[2]||'00') : undefined; }
   if(mk==='gas') return undefined;
   return s.trim();
 }
@@ -2012,10 +2213,11 @@ function gPut(d, x, mk, v){
   if(mk==='time'){ if(x.time===v) return false; x.time = v; return true; }
   if(mk==='rem'){ if((x.remarks||'')===v) return false; x.remarks = v; return true; }
   const si = +mk.slice(2); if(!x.signs[si]) x.signs[si] = { role:d.t.signers[si], name:'', img:'' };
-  if((x.signs[si].name||'')===v) return false; x.signs[si].name = v; x.signs[si].img = ''; return true;   /* 名前を替えたら、前の人の署名の画像は外す */
+  if((x.signs[si].name||'')===v) return false; x.signs[si].name = v; x.signs[si].img = ''; delete x.signs[si].kind; return true;   /* 名前を替えたら、前の人の署名の画像は外す */
 }
 /* [{ r, c, v:文字 }] をまとめて入れる。元に戻すのも1回で戻る */
 function gSet(list){
+  if(gForm) return gSetForm(list);
   const d = monthData(), rows = gRows(d), max = gMax(d), days = {}; let bad = 0, off = 0;
   list.forEach(x => {
     if(x.r<0 || x.r>=rows.length || x.c<1 || x.c>max) return;
@@ -2029,10 +2231,60 @@ function gSet(list){
   if(bad || off) toast((bad ? '入れられない値のマス '+bad+'個' : '')+(bad&&off ? '・' : '')+(off ? '対象外のマス '+off+'個' : '')+' はそのままにしました');
   return ok;
 }
+/* 測定記録の形：空いている行に入れると測定が1つ増え、中身がすべて空になった行は消える */
+function gSetForm(list){
+  const d = monthData(), jobs = {}, fresh = {}, gp = {}, act = gOwn(gs.a); let bad = 0, follow = null;
+  const job = (rec, day) => { const k = rec ? rec.id : 'new'+day; return jobs[k] = jobs[k] || { day, rec, ops:[] }; };
+  list.forEach(x => {
+    const p = gOwn(x); if(!gOk(d, p)) return;
+    const l = gLn(p), k = gFk(p), v = gNorm(d, 'f:'+k, x.v), here = p.r===act.r && p.c===act.c, cur0 = d.byDay[l.day];
+    if(v===undefined){ bad++; return; }
+    if(k==='who'){
+      if(v || cur0) job(cur0, l.day).ops.push(y => { const s = y.signs[0] = y.signs[0]||{ role:d.t.signers[0], name:'', img:'' }; if((s.name||'')===v) return false; s.name = v; s.img = ''; delete s.kind; return true; });
+      return;
+    }
+    if(k==='place' && l.es.length){   /* 箇所のマスは、つながっている行すべての場所を替える */
+      const a = splitLabel(v);
+      l.es.forEach((e, i) => job(e.rec, l.day).ops.push((y, rs) => { const w = rs[e.ri]; if(here && !i) follow = { y, w }; if(rwLabel(w)===v) return false; w.place = a.place; w.pos = a.pos; return true; }));
+      return;
+    }
+    if(l.rw){
+      job(l.rec, l.day).ops.push((y, rs) => {
+        const w = rs[l.ri]; if(here) follow = { y, w };
+        if(k==='time'){ if((w.time||'')===v) return false; w.time = v; } else { const q = k.slice(2); if((w.vals[q]??'')===v) return false; w.vals[q] = v; }
+        if(v==='') w._c = 1; return true;
+      });
+      return;
+    }
+    if(v==='') return;
+    const gk = l.day+':'+l.g0, fk = l.day+':'+p.r; if(k==='place') gp[gk] = v;
+    if(!fresh[fk]){
+      const f = fresh[fk] = { here:false, set:[] };
+      job(cur0, l.day).ops.push(y => {
+        const a = splitLabel(l.label || gp[gk] || ''), w = { time:'', place:a.place, pos:a.pos, vals:{}, g:newId('g') };
+        f.set.forEach(([q, z]) => { if(q==='time') w.time = z; else if(q!=='place') w.vals[q.slice(2)] = z; });
+        y.rows.push(w); if(f.here) follow = { y, w }; return true;
+      });
+    }
+    fresh[fk].set.push([k, v]); if(here) fresh[fk].here = true;
+  });
+  const ok = monthApplyMany(Object.values(jobs).map(j => ({ day:j.day, recId:j.rec ? j.rec.id : undefined, fn:y => {
+    y.rows = y.rows||[]; const rs = y.rows.slice(), ch = j.ops.map(f => f(y, rs)).some(Boolean);
+    y.rows = y.rows.filter(w => { const e = !w.time && !hasVals(w) && (w._c || !w.place); delete w._c; return !e; });
+    return ch;
+  } })));
+  if(bad) toast('入れられない値のマス '+bad+'個 はそのままにしました');
+  if(ok && follow && gs && gForm){   /* 箇所ごとに並べ直すので、入れた行を追いかける */
+    const h = act.c>gForm.F.length ? 1 : 0, l = gForm.H[h].find(x => x.rw && x.rec.id===follow.y.id && x.ri===follow.y.rows.indexOf(follow.w));
+    if(l){ const one = gCells().length<2; gs.a = gOwn({ r:l.r, c:act.c }); if(one){ gs.o = gs.e = gs.a; gs.ex = []; } gPaint(); }
+  }
+  return ok;
+}
 /* --- 選択と表示 --- */
 function gStart(d){   /* 開いたとき・月や対象を替えたとき */
   gClose(); const max = gMax(d); if(COARSE || !max){ gs = null; gPaint(); return; }
-  const p = { r:0, c:max }; gs = { a:p, o:p, e:p, ex:[], tab:0 }; gPaint(); gFocus();
+  let p = { r:0, c:max }; if(d.form){ const h = max>16 ? 1 : 0, l = d.form.H[h].find(x => x.day===max); p = { r:l.r, c:h*d.form.F.length+1 }; }
+  gs = { a:p, o:p, e:p, ex:[], tab:0 }; gPaint(); gFocus();
 }
 function gPaint(){
   gBody.querySelectorAll('td.gsel,td.gact').forEach(t => t.classList.remove('gsel','gact'));
@@ -2043,22 +2295,23 @@ function gPaint(){
   t.classList.add('gact'); const b = document.createElement('span'); b.className = 'gdd'; b.textContent = '▼'; b.title = '候補（Alt+↓）'; t.append(b);
   gPlace();
 }
-function gPlace(){ const t = gs && gTd(gs.a); if(!t) return; const a = t.getBoundingClientRect(), z = $('#m-ed').getBoundingClientRect(); Object.assign(gIn.style, { left:(a.left-z.left)+'px', top:(a.top-z.top)+'px', height:a.height+'px', width:(gEdit ? Math.max(a.width, gEditWide ? 180 : 90) : a.width)+'px' }); }
+function gPlace(){ const t = gs && gTd(gs.a); if(!t) return; const a = t.getBoundingClientRect(), z = $('#m-ed').getBoundingClientRect(); Object.assign(gIn.style, { left:(a.left-z.left)+'px', top:(a.top-z.top)+'px', height:a.height+'px', width:(gEdit ? Math.max(a.width, gEditWide ? 180 : gForm ? 64 : 90) : a.width)+'px' }); }
 let gEditWide = false;
 function gFocus(){
   if(!gs || !monthEdit || winStack.length || view!=='month') return;
-  const d = monthData(), mk = gRows(d)[gs.a.r]||''; if(!gEdit){ gIn.readOnly = gIsMark(d, mk) || mk==='gas' || mk==='rem'; gIn.value = ''; gIn.lang = mk.startsWith('s:') ? 'ja' : 'en'; }
+  const d = monthData(), mk = gMk(d, gs.a); if(!gEdit){ gIn.readOnly = gIsMark(d, mk) || mk==='gas' || mk==='rem'; gIn.value = ''; gIn.lang = /^(s:|f:place|f:who)/.test(mk) ? 'ja' : 'en'; }
   gPlace(); gIn.focus({ preventScroll:true });
 }
 function gShow(p){   /* 見出しの下・左の列の右に入るように動かす */
-  const t = gTd(p); if(!t) return; const a = t.getBoundingClientRect(), b = gBody.getBoundingClientRect(), hd = gBody.querySelector('thead th.l').getBoundingClientRect();
+  const t = gTd(p); if(!t) return; const a = t.getBoundingClientRect(), b = gBody.getBoundingClientRect(), hd = gForm ? { width:0, height:gBody.querySelector('thead').offsetHeight } : gBody.querySelector('thead th.l').getBoundingClientRect();
   const L = b.left+hd.width, T = b.top+hd.height, R = b.left+gBody.clientWidth-22, B = b.top+gBody.clientHeight;
   if(a.left<L) gBody.scrollLeft -= L-a.left; else if(a.right>R) gBody.scrollLeft += a.right-R;
   if(a.top<T) gBody.scrollTop -= T-a.top+(p.r===0 ? 60 : 0); else if(a.bottom>B) gBody.scrollTop += a.bottom-B;
 }
 function gGo(p, extend, keepTab){
-  const d = monthData(), n = gRows(d).length, max = gMax(d);
+  const d = monthData(), { n, max } = gDim(d);
   p = { r:Math.max(0, Math.min(n-1, p.r)), c:Math.max(1, Math.min(max, p.c)) };
+  if(d.form){ while(p.r>0 && !gOk(d, p)) p.r--; if(!gOk(d, p)){ gFocus(); return; } p = extend ? gEnd(p) : gOwn(p); }
   if(extend) gs.e = p; else { gs.a = gs.o = gs.e = p; gs.ex = []; }
   if(!keepTab) gs.tab = 0;
   gPaint(); gShow(p); gFocus();
@@ -2071,9 +2324,10 @@ function gStep(key, back){
     gs.a = cs[(i+s+cs.length)%cs.length]; gPaint(); gShow(gs.a); gFocus(); return;
   }
   if(key==='Tab'){ const t = gs.tab || a.c; gGo({ r:a.r, c:a.c+s }, false, true); gs.tab = t; }
-  else gGo({ r:a.r+s, c:!back && gs.tab ? gs.tab : a.c });
+  else gGo(!back && gs.tab ? gLineHead(a, gs.tab) : gNext(a, s, 0));
 }
 function gEdge(p, dr, dc){   /* Ctrl+矢印：記入の切れ目まで */
+  if(gForm){ const d = monthData(); let q = p, x; while((x = gNext(q, dr, dc)) && x.r>=0 && gOk(d, x)) q = gOwn(x); return q; }
   const d = monthData(), n = gRows(d).length, max = gMax(d), inn = q => q.r>=0 && q.r<n && q.c>=1 && q.c<=max, nx = q => ({ r:q.r+dr, c:q.c+dc }), f = q => gVal(d, q)!=='';
   let q = nx(p); if(!inn(q)) return p;
   if(f(p) && f(q)){ while(inn(nx(q)) && f(nx(q))) q = nx(q); return q; }
@@ -2081,20 +2335,29 @@ function gEdge(p, dr, dc){   /* Ctrl+矢印：記入の切れ目まで */
   return q;
 }
 /* --- 中を直す --- */
-function gBegin(mode, v){ gEdit = mode; gEditWide = /^s:/.test(gRows(monthData())[gs.a.r]); gIn.readOnly = false; if(v!==undefined) gIn.value = v; gIn.classList.add('on'); gPlace(); gIn.focus({ preventScroll:true }); if(v!==undefined) gIn.setSelectionRange(v.length, v.length); }
+function gBegin(mode, v){ gEdit = mode; gEditWide = /^(s:|f:place|f:who)/.test(gMk(monthData(), gs.a)); gIn.readOnly = false; if(v!==undefined) gIn.value = v; gIn.classList.add('on'); gPlace(); gIn.focus({ preventScroll:true }); if(v!==undefined) gIn.setSelectionRange(v.length, v.length); }
 function gClose(){ gEdit = ''; gIn.classList.remove('on'); gIn.value = ''; gDDclose(); }
 /* 打った値を決める。all＝選んだマスすべてへ。入れられない値なら false（打ったまま残す） */
 function gCommit(all){
   if(!gEdit) return true;
-  const d = monthData(), mk = gRows(d)[gs.a.r], v = gIn.value;
-  if(gNorm(d, mk, v)===undefined){ toast(mk==='time' ? '時刻は 8:00 や 800 のように入れてください' : '数字を入れてください'); gIn.focus(); return false; }
+  const d = monthData(), mk = gMk(d, gs.a), v = gIn.value;
+  if(gNorm(d, mk, v)===undefined){ toast(/time$/.test(mk) ? '時刻は 8:00 や 800 のように入れてください' : '数字を入れてください'); gIn.focus(); return false; }
   const cs = all ? gCells() : [gs.a]; gClose();
-  if(mk.startsWith('s:') && v.trim()) remember('person', v.trim());
+  if((mk.startsWith('s:') || mk==='f:who') && v.trim()) remember('person', v.trim());
+  if(mk==='f:place' && v.trim()) remember('mplace', splitLabel(v).place);
   gSet(cs.map(p => ({ r:p.r, c:p.c, v }))); gFocus(); return true;
 }
 /* F2・Alt+↓・ダブルクリック・▼ */
 function gOpen(how){
-  const d = monthData(), p = gs.a, mk = gRows(d)[p.r], it = gItem(d, mk), r = d.byDay[p.c];
+  const d = monthData(), p = gs.a, mk = gMk(d, p);
+  if(d.form){
+    const v = gVal(d, p), k = mk.slice(2);
+    if(how!=='f2' && k.startsWith('v:')){ const it = gItem(d, mk); pickWheel(mdText(gLn(p).day)+'　'+it.label, it, v, x => gSet([{ r:p.r, c:p.c, v:x }])); return; }
+    const c = how==='f2' || k==='time' ? [] : k==='who' ? candidates('person') : [...new Set(d.rows.map(x => rwLabel(x.rw)).concat(candidates('mplace')))].filter(Boolean);
+    if(c.length) gDDopen(c.map(x => [x, x, '']).concat([['', '', '空欄にする']]), v); else gBegin('f2', v);
+    return;
+  }
+  const it = gItem(d, mk), r = d.byDay[p.c];
   if(it && it.kind!=='num' && !(r ? itemOff(r, it) : isHeat(it) && !heatDefault(d.ym+'-'+pad2(p.c)))){
     const v = gVal(d, p);
     gDDopen([['○','〇','良い'],['×','×','不具合あり'],['－','－','該当なし'],['','　','空欄にする'],[null,'✎','× の内容を書く…']], v); return;
@@ -2129,16 +2392,16 @@ gBody.addEventListener('pointerdown', e => {
   e.preventDefault(); if(gEdit && !gCommit()) return; gDDclose();
   const d = monthData(), max = gMax(d); if(!max) return;
   if(l){ const r = +l.dataset.rl, p = { r, c:1 }; gs = { a:p, o:p, e:{ r, c:max }, ex:[], tab:0 }; gPaint(); gFocus(); return; }
-  const p = { r:+t.dataset.r, c:+t.dataset.d };
+  const p = { r:+t.dataset.r, c:+t.dataset.c };
   if(!gs) gs = { a:p, o:p, e:p, ex:[], tab:0 };
-  if(e.shiftKey) gs.e = p;
+  if(e.shiftKey) gs.e = gEnd(p);
   else { if(e.ctrlKey || e.metaKey) gs.ex.push(gMain()); else gs.ex = []; gs.a = gs.o = gs.e = p; }
   gs.tab = 0; gDrag = true; gPaint(); gShow(p); gFocus();
 });
 gBody.addEventListener('pointermove', e => {
   if(!gDrag || !(e.buttons & 1)){ gDrag = false; return; }
-  const t = e.target.closest('td[data-r]'); if(!t) return; const p = { r:+t.dataset.r, c:+t.dataset.d };
-  if(p.r!==gs.e.r || p.c!==gs.e.c){ gs.e = p; gPaint(); gShow(p); }
+  const t = e.target.closest('td[data-r]'); if(!t) return; const p = { r:+t.dataset.r, c:+t.dataset.c };
+  const q = gEnd(p); if(q.r!==gs.e.r || q.c!==gs.e.c){ gs.e = q; gPaint(); gShow(p); }
 });
 document.addEventListener('pointerup', () => { gDrag = false; });
 gBody.addEventListener('dblclick', e => { if(gPtr==='mouse' && gs && !gDD && !winStack.length && !e.ctrlKey && !e.shiftKey && e.target.closest('td[data-r]')) gOpen('f2'); });
@@ -2163,26 +2426,26 @@ gIn.addEventListener('keydown', e => {
     if(k==='Enter'){ stop(); if(ctrl) gCommit(true); else if(gCommit()) gStep('Enter', e.shiftKey); return; }
     if(k==='Tab'){ stop(); if(gCommit()) gStep('Tab', e.shiftKey); return; }
     if(k==='Escape'){ stop(); gClose(); gFocus(); return; }
-    if(ar && gEdit==='type' && !ctrl && !e.shiftKey){ stop(); if(gCommit()) gGo({ r:gs.a.r+ar[0], c:gs.a.c+ar[1] }); }
+    if(ar && gEdit==='type' && !ctrl && !e.shiftKey){ stop(); if(gCommit()) gGo(gNext(gs.a, ar[0], ar[1])); }
     return;
   }
-  const d = monthData(), mk = gRows(d)[gs.a.r];
+  const d = monthData(), mk = gMk(d, gs.a);
   if((k==='ArrowDown' || k==='ArrowUp') && e.altKey){ stop(); if(k==='ArrowDown') gOpen('list'); return; }
-  if(ar){ stop(); const from = e.shiftKey ? gs.e : gs.a; gGo(ctrl ? gEdge(from, ar[0], ar[1]) : { r:from.r+ar[0], c:from.c+ar[1] }, e.shiftKey); return; }
+  if(ar){ stop(); const from = e.shiftKey ? gs.e : gs.a; gGo(ctrl ? gEdge(from, ar[0], ar[1]) : gNext(from, ar[0], ar[1]), e.shiftKey); return; }
   if(k==='Enter' && ctrl){ stop();
     const v = gVal(d, gs.a), cs = gCells(); if(cs.length<2) return;
     if(v===''){ toast('白いマス（いまのマス）に値を入れてから Ctrl+Enter を押してください。空欄にするのは Delete です'); return; }
     gSet(cs.map(p => ({ r:p.r, c:p.c, v }))); return; }
   if(k==='Enter' || k==='Tab'){ stop(); gStep(k, e.shiftKey); return; }
   if(k==='F2'){ stop(); gOpen('f2'); return; }
-  if(k==='Home' || k==='End'){ stop(); const n = gRows(d).length; gGo({ r:ctrl ? (k==='Home'?0:n-1) : (e.shiftKey?gs.e:gs.a).r, c:k==='Home'?1:gMax(d) }, e.shiftKey); return; }
+  if(k==='Home' || k==='End'){ stop(); const { n, max } = gDim(d); gGo({ r:ctrl ? (k==='Home'?0:n-1) : (e.shiftKey?gs.e:gs.a).r, c:k==='Home'?1:max }, e.shiftKey); return; }
   if((k==='PageUp' || k==='PageDown') && !ctrl && !e.altKey){ stop(); const f = e.shiftKey?gs.e:gs.a; gGo({ r:f.r+(k==='PageUp'?-10:10), c:f.c }, e.shiftKey); return; }
-  if(k==='Delete' || (k==='Backspace' && gIn.readOnly)){ stop(); gSet(gCells().filter(p => !['time','gas'].includes(gRows(d)[p.r])).map(p => ({ r:p.r, c:p.c, v:'' }))); return; }
+  if(k==='Delete' || (k==='Backspace' && gIn.readOnly)){ stop(); gSet(gCells().filter(p => !['time','gas'].includes(gMk(d, p))).map(p => ({ r:p.r, c:p.c, v:'' }))); return; }
   if(k==='Backspace'){ stop(); gBegin('type', ''); return; }
   if(ctrl && !e.altKey){
     const x = k.toLowerCase();
     if(x==='z'){ stop(); monthUndo(); }
-    else if(x==='a'){ stop(); gs.ex = []; gs.o = { r:0, c:1 }; gs.e = { r:gRows(d).length-1, c:gMax(d) }; gPaint(); }
+    else if(x==='a'){ stop(); gs.ex = []; gs.o = { r:0, c:1 }; gs.e = { r:gDim(d).n-1, c:gDim(d).max }; gPaint(); }
     else if(x==='d' || x==='r'){ stop(); const m = gMain(), dn = x==='d', one = dn ? m.r1===m.r2 : m.c1===m.c2, l = [];
       for(let r=m.r1;r<=m.r2;r++) for(let c=m.c1;c<=m.c2;c++){ const s = dn ? { r:one ? r-1 : m.r1, c } : { r, c:one ? c-1 : m.c1 }; if(s.r>=0 && s.c>=1 && !(s.r===r && s.c===c)) l.push({ r, c, v:gVal(d, s) }); } gSet(l); }
     return;
@@ -2196,9 +2459,9 @@ gIn.addEventListener('keydown', e => {
 const gIdle = () => gs && !gEdit && !winStack.length && document.activeElement===gIn;
 function gCopy(e){
   if(!gIdle()) return; e.preventDefault(); const d = monthData(), m = gMain(), q = s => /[\t\n"]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s, l = [];
-  for(let r=m.r1;r<=m.r2;r++){ const a = []; for(let c=m.c1;c<=m.c2;c++) a.push(q(gVal(d, { r, c }))); l.push(a.join('\t')); }
+  for(let r=m.r1;r<=m.r2;r++){ const a = []; for(let c=m.c1;c<=m.c2;c++) a.push(d.form && gOwn({ r, c }).r!==r ? '' : q(gVal(d, { r, c }))); l.push(a.join('\t')); }
   e.clipboardData.setData('text/plain', l.join('\r\n'));
-  if(e.type==='cut') gSet(gCells().filter(p => !['time','gas'].includes(gRows(d)[p.r])).map(p => ({ r:p.r, c:p.c, v:'' })));
+  if(e.type==='cut') gSet(gCells().filter(p => !['time','gas'].includes(gMk(d, p))).map(p => ({ r:p.r, c:p.c, v:'' })));
 }
 document.addEventListener('copy', gCopy); document.addEventListener('cut', gCopy);
 document.addEventListener('paste', e => {
@@ -2211,7 +2474,7 @@ document.addEventListener('paste', e => {
   if(g.length===1 && g[0].length===1){ gSet(gCells().map(p => ({ r:p.r, c:p.c, v:s }))); return; }
   const m = gMain(), h = g.length, w = Math.max(...g.map(x => x.length)), H = m.r2-m.r1+1, W = m.c2-m.c1+1, R = H%h===0 ? H : h, C = W%w===0 ? W : w, l = [];   /* 選んだ範囲が倍数なら、くり返して貼る（Excel と同じ） */
   for(let r=0;r<R;r++) for(let c=0;c<C;c++) if(g[r%h][c%w]!==undefined) l.push({ r:m.r1+r, c:m.c1+c, v:g[r%h][c%w] });
-  gs.a = gs.o = { r:m.r1, c:m.c1 }; gs.e = { r:Math.min(m.r1+R, gRows(monthData()).length)-1, c:Math.min(m.c1+C-1, gMax(monthData())) }; gs.ex = [];
+  gs.a = gs.o = { r:m.r1, c:m.c1 }; gs.e = { r:Math.min(m.r1+R, gDim(monthData()).n)-1, c:Math.min(m.c1+C-1, gDim(monthData()).max) }; gs.ex = [];
   gSet(l); gPaint(); gFocus();
 });
 /* 点検項目のマス */
@@ -2241,7 +2504,7 @@ function cellEdit(d, day, it, r){
 /* 日付の見出し */
 function dayMenu(d, day){
   const r = d.byDay[day];
-  const w = openWin({ title:mdText(day)+'（'+d.shift+'）', body:'<div style="display:grid;gap:10px"><button type="button" class="btn" data-k="良">未記入をすべて ○ にする</button><button type="button" class="btn" data-k="－">未記入をすべて － にする</button>'+(r ? '<button type="button" class="btn" data-k="open">この日の点検を開く（署名など）</button>' : '')+'</div><p class="muted" style="margin-bottom:0">数値の項目は変わりません。実際に点検した日だけ入れてください。</p>', buttons:[{ label:'閉じる' }] });
+  const w = openWin({ title:mdText(day)+'（'+d.shift+'）', body:'<div style="display:grid;gap:10px">'+(d.form ? (r ? '' : '<p style="margin:0">この日の記録はまだありません。表のマスに入れると作られます。</p>') : '<button type="button" class="btn" data-k="良">未記入をすべて ○ にする</button><button type="button" class="btn" data-k="－">未記入をすべて － にする</button>')+(r ? '<button type="button" class="btn" data-k="open">この日の点検を開く（署名・特記事項など）</button>' : '')+'</div>'+(d.form ? '' : '<p class="muted" style="margin-bottom:0">数値の項目は変わりません。実際に点検した日だけ入れてください。</p>'), buttons:[{ label:'閉じる' }] });
   w.body.onclick = e => {
     const b = e.target.closest('[data-k]'); if(!b) return; w.close();
     if(b.dataset.k==='open'){ openRecord(r.id, 'month'); return; }
@@ -2249,7 +2512,7 @@ function dayMenu(d, day){
   };
 }
 /* 測定値の1行（足す・直す） */
-function measureEdit(d, day, rec, ri){
+function measureEdit(d, day, rec, ri, pl0){
   const cols = d.t.measure.cols, isNew = !rec, g0 = rec ? measGroups(rec.rows).find(x => x.idx.includes(ri)) : null, pick = (x, k) => { const q = measGroups(x.rows).find(y => y.k===k); return q ? q.idx.map(i => x.rows[i]) : []; };
   const was = g0 ? JSON.stringify(pick(rec, g0.k)) : '', last = d.rows[d.rows.length-1], lastG = last ? pick(last.r, (last.rw.g||'')+'|'+(last.rw.time||'')+'|'+(last.rw.place||'')) : [];
   let rs = g0 ? clone(pick(rec, g0.k)) : (lastG.length ? lastG.map(x => x.pos||'') : ['']).map(pos => ({ pos, vals:{} }));   /* 新しい表は、前の表と同じ位置の行を用意する */
@@ -2270,7 +2533,7 @@ function measureEdit(d, day, rec, ri){
   if(!isNew) btn.push({ label:'表を削除', danger:true, fn:w => { if(!confirm('この表（'+[g0.time, g0.place].filter(Boolean).join(' ')+'）を消しますか？')) return; save1([]); w.close(); } });
   btn.push({ label:'決定', pri:true, fn:ok });
   const w = openWin({ title:mdText(day)+'（'+d.shift+'）の測定値'+(isNew ? '：表を足す' : ''), width:640, buttons:btn, body:
-    '<div class="mth"><div class="tm"><label>時刻</label><input type="time" data-g="time" value="'+esc(g0 ? g0.time : d.ym+'-'+pad2(day)===todayStr() ? nowHM() : '')+'"></div><div class="pl"><label>測定場所</label>'+pkField('mplace', '', g0 ? g0.place : '', '立坑名など', '測定場所')+'</div></div>'
+    '<div class="mth"><div class="tm"><label>時刻</label><input type="time" data-g="time" value="'+esc(g0 ? g0.time : d.ym+'-'+pad2(day)===todayStr() ? nowHM() : '')+'"></div><div class="pl"><label>測定場所</label>'+pkField('mplace', '', g0 ? g0.place : splitLabel(pl0||'').place, '立坑名など', '測定場所')+'</div></div>'
     + '<div data-vs></div><div class="mtf"><button type="button" class="btn sm" data-ar>＋ 行を追加（位置）</button></div><p class="muted" style="margin-bottom:0">基準：'+cols.map(c => esc(c.label)+' '+esc(limitText(c)||'なし')).join('　')+'</p>' });
   const draw = () => { w.body.querySelector('[data-vs]').innerHTML = measTable(cols, rs, rs.map((_, i) => i)); };
   w.body.addEventListener('input', e => { if(e.target.dataset.rf) rs[+e.target.dataset.row].pos = e.target.value.trim(); });
@@ -2286,7 +2549,7 @@ $('#m-pdf').onclick = () => {
   const d = monthData(); if(!d) return;
   if(!d.recs.length && !confirm('この月の記録がありません。空の表を印刷しますか？')) return;
   $('#print').innerHTML = '<div class="pg">'+monthHtml(d, true)+'</div>';
-  doPrint('landscape');
+  doPrint(d.form ? 'portrait' : 'landscape');
 };
 $('#m-xlsx').onclick = () => {
   const d = monthData(); if(!d) return;
@@ -2310,9 +2573,11 @@ function recordPrintHtml(r){
   if(s.variants && s.variants.length) h += '<tr><th>'+esc(s.variantLabel||'方式')+'</th><td colspan="5">'+esc(r.variant||'')+'</td></tr>';
   if(s.target!=='none') h += '<tr><th>'+esc(targetLabel(s))+'</th><td colspan="3">'+esc(r.target)+(r.lno?'　№'+esc(r.lno):'')+'</td><th>'+(s.target==='machine'?'アワメーター':'')+'</th><td>'+(s.target==='machine'?esc(r.meter||'')+(r.meter?' h':''):'')+'</td></tr>';
   h += '</table>';
+  const secs = viewSecs(s);
+  if(secs.length || !s.measure){
   h += '<table class="pt"><thead><tr><th style="width:5%">No</th><th>点検項目</th><th style="width:9%">結果</th><th style="width:34%">不具合の内容・処置</th></tr></thead><tbody>';
   let no = 0;
-  s.sections.forEach(sec => {
+  secs.forEach(sec => {
     h += '<tr><td></td><td colspan="3" style="font-weight:700;background:#f4f4f4">'+esc(sec.title)+'</td></tr>';
     sec.items.forEach(it => {
       no++;
@@ -2324,6 +2589,7 @@ function recordPrintHtml(r){
     });
   });
   h += '</tbody></table>';
+  }
   if(s.measure && (r.rows||[]).length){
     h += '<table class="pt"><thead><tr><th>時刻</th><th>測定場所</th><th>位置</th>'+s.measure.cols.map(c => '<th>'+esc(c.label)+'<br>'+esc(c.unit||'')+'</th>').join('')+'<th>判定</th></tr></thead><tbody>';
     measGroups(r.rows).forEach(x => x.idx.forEach((ri, n) => {   /* 表ごとに、時刻と測定場所のマスをつなぐ */
@@ -2403,7 +2669,7 @@ function sheetXml(sh){
   });
   x += '</sheetData>';
   if(sh.merges && sh.merges.length) x += '<mergeCells count="'+sh.merges.length+'">'+sh.merges.map(m => '<mergeCell ref="'+m+'"/>').join('')+'</mergeCells>';
-  x += '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="'+(sh.landscape?'landscape':'portrait')+'" fitToWidth="1" fitToHeight="0"/></worksheet>';
+  x += '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="'+(sh.landscape?'landscape':'portrait')+'" fitToWidth="1" fitToHeight="'+(sh.fit1?1:0)+'"/></worksheet>';
   return x;
 }
 function buildXlsx(sheets){
@@ -2457,7 +2723,7 @@ function monthXlsx(d){
     rows.push(r); merges.push('C'+rn+':'+last+rn);
   });
   const cols = [5, 34]; for(let i=1;i<=d.days;i++) cols.push(4.2);
-  const sheets = [{ name:'点検表', rows, merges, cols, landscape:true }];
+  const sheets = [d.form ? measFormSheet(d) : { name:'点検表', rows, merges, cols, landscape:true }];
   if(d.t.measure){
     const mc = d.t.measure.cols, mr = [];
     mr.push([{ v:d.t.name+'　測定値　'+d.y+'年'+d.mo+'月', s:3 }]);
@@ -2560,7 +2826,7 @@ $('#v-tpl').addEventListener('click', e => {
     const tp = edTpl, i = tp._i; delete tp._i;
     tp.sections.forEach(s => { s.items = s.items.filter(it => it.text.trim()); });
     tp.sections = tp.sections.filter(s => s.items.length);
-    if(!tp.sections.length){ toast('項目が1つもありません'); tp._i = i; return; }
+    if(!tp.sections.length && !(tp.measure && tp.measure.cols.some(c => c.label.trim()))){ toast('項目が1つもありません'); tp._i = i; return; }
     if(tp.measure){ tp.measure.cols = tp.measure.cols.filter(c => c.label.trim()); if(!tp.measure.cols.length) tp.measure = null; }
     if(!tp.signers.length) tp.signers = ['点検者'];
     if(i>=0) db.tpls[i] = tp; else db.tpls.push(tp);
