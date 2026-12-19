@@ -132,6 +132,59 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent-w);border
 .cloudbar{font-size:14px;background:var(--accent-w);border:1px solid #c9dcf3;border-radius:8px;padding:6px 10px;margin-bottom:10px}
 .cloudoffer{font-size:14px;background:var(--warn-w);border:1px solid #f3d19c;border-radius:8px;padding:8px 10px;margin-bottom:10px}
 .cl-site{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--line);padding:8px 0;flex-wrap:wrap}
+/* 子ウィンドウ（共通の形）：上の帯をつかんで動かす・ボタンは帯の右・中身だけスクロール・外を押しても閉じない */
+.modal .box.fw{padding:0;display:flex;flex-direction:column;max-height:calc(100dvh - 24px);overflow:hidden;box-shadow:0 8px 30px rgba(0,0,0,.3)}
+.fwh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 12px;background:#eef2f7;border-bottom:1px solid var(--line);cursor:move;touch-action:none;user-select:none;-webkit-user-select:none;flex:none}
+.fwt{flex:1 1 120px;min-width:0;font-size:15px;line-height:1.35;overflow-wrap:anywhere}
+.fwb{display:flex;gap:6px;flex:none;margin-left:auto}
+.fwc{padding:14px;overflow:auto;overscroll-behavior:contain;flex:1 1 auto;min-height:0}
+body:has(.modal.on),body:has(#m-ed.on){overflow:hidden}
+/* 入力欄＋候補ボタン */
+.pkw{display:flex;gap:4px;align-items:stretch}
+.pkw input{flex:1;min-width:0}
+.pkw button{flex:none;border:1px solid var(--line);background:#fff;border-radius:8px;min-width:40px;font-size:14px;cursor:pointer;color:var(--ink);font-family:inherit}
+.pkl{display:flex;flex-wrap:wrap;gap:8px}
+.pkl .pc{border:1px solid var(--line);background:#fff;border-radius:20px;padding:10px 16px;font-size:16px;font-family:inherit;cursor:pointer;color:var(--ink);text-align:left}
+.pkl .pc.sel{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.pkl .pc.del{border-color:#efb4b4;color:var(--ng)}
+/* 数値のダイヤル */
+.wheel{position:relative;height:220px;max-width:240px;margin:0 auto;border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden}
+.wheel .ws{height:100%;overflow-y:scroll;scroll-snap-type:y mandatory;overscroll-behavior:contain;padding:88px 0;scrollbar-width:none;outline:none}
+.wheel .ws::-webkit-scrollbar{display:none}
+.wheel .wi{height:44px;line-height:44px;text-align:center;font-size:20px;color:#8a919c;scroll-snap-align:center;cursor:pointer;font-variant-numeric:tabular-nums}
+.wheel .wi.on{color:var(--ink);font-size:26px;font-weight:700}
+.wheel .wb{position:absolute;left:0;right:0;top:88px;height:44px;border-top:2px solid var(--accent);border-bottom:2px solid var(--accent);background:rgba(29,111,209,.07);pointer-events:none}
+.wj{text-align:center;min-height:26px;margin-top:8px}
+.numbtn{border:1px solid var(--line);background:#fff;border-radius:8px;min-width:76px;padding:9px 8px;font-size:16px;font-family:inherit;color:var(--ink);cursor:pointer;font-variant-numeric:tabular-nums;white-space:nowrap}
+.numbtn.none{color:#8a919c;font-size:13px}
+.mtbl select{min-width:66px}
+.mtbl .pkw{min-width:120px}
+@media(pointer:coarse){ .mtbl .pkw button{display:none} .mtbl .pkw{min-width:96px} }
+.mtbl .numbtn{width:100%;min-width:66px;padding:7px 3px;font-size:15px}
+.bigseg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.bigseg button{border:2px solid var(--line);background:#fff;border-radius:12px;padding:12px 4px;font-size:30px;line-height:1.1;font-weight:700;font-family:inherit;cursor:pointer;color:var(--sub)}
+.bigseg button small{display:block;font-size:12px;font-weight:400;margin-top:4px}
+.bigseg button.on{background:var(--accent-w);border-color:var(--accent);color:var(--ink)}
+/* 月間表の編集（全画面） */
+#m-ed{position:fixed;inset:0;z-index:40;background:#fff;display:none;flex-direction:column;padding-bottom:env(safe-area-inset-bottom)}
+#m-ed.on{display:flex}
+.edbar{flex:none;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:8px 10px;padding-top:calc(8px + env(safe-area-inset-top));background:#eef2f7;border-bottom:1px solid var(--line)}
+.edbar .et{flex:1 1 170px;min-width:0;font-size:13px;line-height:1.35}
+.edbar .et b{font-size:15px}
+#m-edbody{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 10px 24px 0}
+.mgrid.ed{border-collapse:separate;border-spacing:0;font-size:15px}
+.mgrid.ed th,.mgrid.ed td{border-width:0 1px 1px 0;min-width:44px;height:42px;padding:2px 4px;background:#fff}
+.mgrid.ed td.l,.mgrid.ed th.l{position:sticky;left:0;z-index:2;width:150px;min-width:150px;max-width:150px;font-size:12px;line-height:1.3;border-right:2px solid #b9c0ca;text-align:left;white-space:normal}
+.mgrid.ed thead th{position:sticky;top:0;z-index:3;background:#eef0f3;font-size:14px}
+.mgrid.ed thead th.l{z-index:4}
+.mgrid.ed [data-mk]{cursor:pointer}
+.mgrid.ed td[data-mk]:active,.mgrid.ed th[data-mk]:active{background:var(--accent-w)}
+.mgrid.ed td.secrow{background:#f1f3f6;font-weight:700}
+.mgrid.ed .fut{background:#f3f4f6;color:#c0c4cc}
+.mgrid.ed th.sun{color:var(--ng)} .mgrid.ed th.sat{color:var(--accent)}
+.mgrid.ed th.tod{background:#d7e7fa}
+.mgrid.ed td.add{color:#9aa3af}
+@media(min-width:800px){ .mgrid.ed td.l,.mgrid.ed th.l{width:300px;min-width:300px;max-width:300px;font-size:13px} }
 /* 現場の一覧（共有） */
 .spop{width:min(420px,calc(100vw - 50px));max-height:60vh;overflow-y:auto}
 .sopt{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;text-align:left;font:inherit;font-size:16px;padding:11px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);cursor:pointer;margin-bottom:6px}
@@ -220,7 +273,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
     <div class="grid" style="margin-top:10px">
       <div class="dwrap" id="h-sitewrap"><label>現場</label><input id="h-site" list="dl-site" placeholder="現場名">
         <div class="dpop spop hide" id="h-spop" role="dialog" aria-label="現場を選ぶ"></div></div>
-      <div><label>点検者</label><input id="h-insp" list="dl-worker" placeholder="氏名"></div>
+      <div><label>点検者</label><div class="pkw"><input id="h-insp" list="dl-worker" data-pk="person" placeholder="氏名"><button type="button" data-pkb title="候補から選ぶ">▾</button></div></div>
     </div>
     <div class="chips" id="h-workerchips"></div>
     <div class="muted" id="h-nippou" style="margin-top:6px"></div>
@@ -253,14 +306,16 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
       <div><label>月</label><input type="month" id="m-month"></div>
       <div><label>現場</label><select id="m-site"></select></div>
       <div><label>点検表</label><select id="m-tpl"></select></div>
+      <div><label>昼夜</label><select id="m-shift"><option value="">昼夜とも</option><option>昼</option><option>夜</option></select></div>
       <div id="m-targetwrap"><label>対象（機械・場所）</label><select id="m-target"></select></div>
       <div id="m-variantwrap"><label id="m-variantlabel">方式</label><select id="m-variant"></select></div>
     </div>
     <div class="btns" style="margin-top:10px">
-      <button class="btn pri" id="m-xlsx">Excel出力</button>
+      <button class="btn pri" id="m-edit">✎ 編集</button>
+      <button class="btn" id="m-xlsx">Excel出力</button>
       <button class="btn" id="m-pdf">PDF（印刷）</button>
     </div>
-    <p class="muted">日ごとに最後に保存した記録を1列にまとめます。○＝良　×＝否　－＝該当なし　／＝対象外（熱中症対策の期間外）。数値は測定値。</p>
+    <p class="muted">「編集」を押すと、表のマスを押して ○・×・－ や数値を入れられます（押すたびに保存します）。日ごとに最後に保存した記録を1列にまとめます。○＝良　×＝否　－＝該当なし　／＝対象外（熱中症対策の期間外）。数値は測定値。</p>
   </div>
   <div class="card scroll" id="m-preview"></div>
 </section>
@@ -371,22 +426,20 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
   <button data-v="set"><b>⚙</b>設定</button>
 </nav>
 
+<div id="m-ed"><div class="edbar" id="m-edbar"></div><div id="m-edbody"></div></div>
+
 <datalist id="dl-site"></datalist>
 <datalist id="dl-worker"></datalist>
 <datalist id="dl-equip"></datalist>
 
-<div class="modal" id="signmodal"><div class="box">
-  <div style="display:flex;align-items:center;margin-bottom:8px"><b id="sign-title">署名</b><span class="muted" style="margin-left:auto">枠の中に指で書いてください</span></div>
-  <canvas id="signpad"></canvas>
-  <div class="btns" style="margin-top:10px">
-    <button class="btn" id="sign-clear">書き直す</button>
-    <button class="btn" id="sign-cancel" style="margin-left:auto">やめる</button>
-    <button class="btn pri" id="sign-ok">決定</button>
-  </div>
+<div class="modal" id="signmodal"><div class="box fw">
+  <div class="fwh"><b class="fwt" id="sign-title">署名</b><span class="fwb"><button class="btn sm" id="sign-clear">書き直す</button><button class="btn sm" id="sign-cancel">やめる</button><button class="btn sm pri" id="sign-ok">決定</button></span></div>
+  <div class="fwc"><div class="muted" style="margin-bottom:6px">枠の中に指で書いてください</div><canvas id="signpad"></canvas></div>
 </div></div>
 
-<div class="modal" id="copymodal"><div class="box" style="max-height:92vh;overflow:auto">
-  <b>ほかの日にも同じ内容を入れる</b>
+<div class="modal" id="copymodal"><div class="box fw">
+  <div class="fwh"><b class="fwt">ほかの日にも同じ内容を入れる</b><span class="fwb"><button class="btn sm" id="cp-cancel">やめる</button><button class="btn sm pri" id="cp-ok">入れる</button></span></div>
+  <div class="fwc">
   <div class="muted" style="font-size:13px;margin-top:4px">入れたい日を押して選んでください（何日でも）。<span style="color:var(--warn)">●</span>＝もう記録がある日、青い枠＝いま開いている日。明日より先の日は選べません。</div>
   <div style="display:flex;align-items:center;gap:8px;margin-top:8px"><button class="btn sm" id="cp-prev">◀</button><b id="cp-ym" style="flex:1;text-align:center"></b><button class="btn sm" id="cp-next">▶</button></div>
   <div class="cal" id="cp-cal"></div>
@@ -394,8 +447,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
   <label style="display:flex;gap:6px;align-items:center;font-size:14px"><input type="checkbox" id="cp-sign" style="width:auto">署名の画像もコピーする</label>
   <label style="display:flex;gap:6px;align-items:center;font-size:14px;margin-top:4px"><input type="checkbox" id="cp-over" style="width:auto">記録がある日は上書きする（外すとその日は飛ばす）</label>
   <div class="muted" style="font-size:12px;margin-top:6px">コピーするもの：点検結果（○×－）・不具合の内容・特記事項・点検時刻・点検者／確認者の名前・方式。<br>コピーしないもの：天候・ガスの測定値（日ごとに測る）。WBGT はその日のデータで入れ直します。</div>
-  <div class="btns" style="margin-top:10px"><button class="btn" id="cp-cancel" style="margin-left:auto">やめる</button><button class="btn pri" id="cp-ok">入れる</button></div>
-</div></div>
+</div></div></div>
 
 <div id="print"></div>
 <div id="toast"></div>
@@ -403,7 +455,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <script src="vendor/msal-browser-4.30.0.min.js"></script>
 <script>
 'use strict';
-const APP_VER = 'Vr005';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
+const APP_VER = 'Vr006';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
 /* build.py が 共通マスタ（現場・作業員・機械）で置き換える。公開用にビルドすると null */
 const EMBED = null;
 /* 公開用ビルドだけ true（ホーム画面に追加・オフライン起動）。build.py --public が置き換える */
@@ -765,8 +817,146 @@ function fillDatalists(){
   const opt = a => a.map(v => '<option value="'+esc(v)+'">').join('');
   const sites = activeSites(); db.records.forEach(r => { if(r.site && !sites.includes(r.site)) sites.push(r.site); });
   $('#dl-site').innerHTML = opt(sites);
-  $('#dl-worker').innerHTML = opt(activeWorkers());
-  $('#dl-equip').innerHTML = opt(equipNames());
+  $('#dl-worker').innerHTML = opt(candidates('person'));
+  $('#dl-equip').innerHTML = opt(candidates('equip'));
+}
+
+/* ============================================================
+   子ウィンドウ（共通の形・開発の基本 §3.5.1）
+   ============================================================ */
+const winStack = [];
+/* o = { title, body:HTML, width, buttons:[{ label, pri, danger, fn }] }。buttons[0] は「やめる／閉じる」で Esc でも動く */
+function openWin(o){
+  const m = document.createElement('div'); m.className = 'modal on'; m.style.zIndex = 110 + winStack.length*5;
+  m.innerHTML = '<div class="box fw" role="dialog" style="max-width:'+(o.width||420)+'px"><div class="fwh"><b class="fwt">'+esc(o.title)+'</b><span class="fwb"></span></div><div class="fwc">'+o.body+'</div></div>';
+  const w = { el:m, body:m.querySelector('.fwc'), close(){ m.remove(); const i = winStack.indexOf(w); if(i>=0) winStack.splice(i, 1); } };
+  w.btns = o.buttons.map(b => { const x = document.createElement('button'); x.type = 'button'; x.className = 'btn sm'+(b.pri?' pri':'')+(b.danger?' danger':''); x.textContent = b.label; x.onclick = () => (b.fn ? b.fn(w) : w.close()); m.querySelector('.fwb').append(x); return x; });
+  document.body.append(m); winStack.push(w);
+  return w;
+}
+document.addEventListener('keydown', e => { if(e.key==='Escape' && winStack.length && !e.isComposing){ e.preventDefault(); winStack[winStack.length-1].btns[0].click(); } });
+/* 帯をつかんで動かす（帯が画面の外へ出ないように止める） */
+document.addEventListener('pointerdown', e => {
+  const h = e.target.closest('.fwh'); if(!h || e.target.closest('button')) return;
+  const bx = h.parentNode, m = /translate\((-?[\d.]+)px, ?(-?[\d.]+)px\)/.exec(bx.style.transform) || [0, 0, 0], ox = +m[1], oy = +m[2], rc = h.getBoundingClientRect(), sx = e.clientX, sy = e.clientY;
+  h.setPointerCapture(e.pointerId);
+  const mv = v => {
+    const dx = Math.min(Math.max(v.clientX-sx, 80-rc.right), innerWidth-80-rc.left), dy = Math.min(Math.max(v.clientY-sy, -rc.top), innerHeight-rc.bottom);
+    bx.style.transform = 'translate('+(ox+dx)+'px, '+(oy+dy)+'px)';
+  };
+  const up = () => { h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); };
+  h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+});
+
+/* ============================================================
+   一度入れた名前・機械・場所を覚えて候補に出す（Vr006）。このブラウザの中だけ（共有しない）
+   kind：person（人）／equip（機械）／mplace（測定場所）／place:<点検表id>（立坑名・設備名）
+   ============================================================ */
+const COARSE = !!(window.matchMedia && matchMedia('(pointer:coarse)').matches);   /* 指で触る画面：打つ欄を出さず、候補の窓を先に出す */
+const HIST_MAX = 60;
+function remember(kind, v){
+  v = String(v||'').trim(); if(!kind || !v) return;
+  db.hist = db.hist || {};
+  db.hist[kind] = [v].concat((db.hist[kind]||[]).filter(x => x!==v)).slice(0, HIST_MAX);
+}
+function rememberRec(r){
+  (r.signs||[]).slice().reverse().forEach(s => remember('person', s.name));
+  if(r.snap.target==='machine') remember('equip', r.target); else if(r.snap.target==='place') remember('place:'+r.tplId, r.target);
+  (r.rows||[]).forEach(w => remember('mplace', w.place));
+}
+if(!db.hist){ db.hist = {}; db.records.slice().sort((a,b) => (a.updated||'').localeCompare(b.updated||'')).forEach(rememberRec); }
+function candidates(kind){
+  const out = [], add = v => { v = String(v||'').trim(); if(v && !out.includes(v)) out.push(v); }, h = db.hist || {};
+  (h[kind]||[]).forEach(add);
+  if(kind==='person'){ const c = ctx(), np = c.site ? nippouFor(c.date, c.site, c.shift) : null; (np ? np.workers||[] : []).forEach(w => add(w.name)); activeWorkers().forEach(add); }
+  if(kind==='equip') equipNames().forEach(add);
+  if(kind==='mplace') Object.keys(h).filter(k => k.startsWith('place:jiyama')).forEach(k => h[k].forEach(add));
+  return out;
+}
+/* 候補の窓。選ぶか「書く」で決める。cb(値) */
+function pickText(title, kind, value, cb){
+  let del = false;
+  const w = openWin({ title, body:'<div class="pkl"></div><div class="hide" style="margin-top:12px" data-wr><input lang="ja" style="ime-mode:active" placeholder="ここに書いて「決定」"></div>', buttons:[
+    { label:'やめる' },
+    { label:'書く', fn:() => { w.body.querySelector('[data-wr]').classList.remove('hide'); w.btns[1].classList.add('hide'); w.btns[2].classList.remove('hide'); const i = w.body.querySelector('[data-wr] input'); i.value = value||''; i.focus(); i.select(); } },
+    { label:'決定', pri:true, fn:() => done(w.body.querySelector('[data-wr] input').value.trim()) } ] });
+  w.btns[2].classList.add('hide');
+  const done = v => { if(v){ remember(kind, v); save(); } w.close(); cb(v); };
+  const draw = () => {
+    const c = candidates(kind), h = (db.hist||{})[kind]||[];
+    w.body.querySelector('.pkl').innerHTML = (c.length ? c.map(v => '<button type="button" class="pc'+(del && h.includes(v)?' del':v===value?' sel':'')+'" data-v="'+esc(v)+'">'+esc(v)+(del && h.includes(v)?'　✕':'')+'</button>').join('') : '<span class="muted">まだ候補がありません。「書く」で入れると、次からここに出ます。</span>')
+      + (value && !del ? '<button type="button" class="pc" data-clr>空欄にする</button>' : '') + (h.length ? '<button type="button" class="btn sm" data-del>'+(del?'整理を終わる':'候補を整理')+'</button>' : '');
+  };
+  w.body.querySelector('.pkl').onclick = e => {
+    if(e.target.closest('[data-del]')){ del = !del; draw(); return; }
+    if(e.target.closest('[data-clr]')){ done(''); return; }
+    const b = e.target.closest('[data-v]'); if(!b) return;
+    if(del){ const k = b.dataset.v; if((db.hist[kind]||[]).includes(k)){ db.hist[kind] = db.hist[kind].filter(x => x!==k); save(); draw(); } return; }
+    done(b.dataset.v);
+  };
+  w.body.querySelector('[data-wr] input').addEventListener('keydown', e => { if(e.key==='Enter' && !e.isComposing) w.btns[2].click(); });
+  draw();
+}
+/* 候補ボタンの付いた入力欄。指で触る画面では、欄を押しても候補の窓を出す（キーボードが候補を隠すため） */
+const pkField = (kind, attrs, value, ph, label) => '<div class="pkw"><input '+attrs+' data-pk="'+esc(kind)+'" data-pkt="'+esc(label||'候補')+'"'+(COARSE?' readonly':'')+' value="'+esc(value)+'"'+(ph?' placeholder="'+esc(ph)+'"':'')+'><button type="button" data-pkb title="候補から選ぶ">▾</button></div>';
+if(COARSE){ $('#h-insp').readOnly = true; }
+$('#h-insp').dataset.pkt = '点検者';
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-pkb]'), i = b ? b.parentNode.querySelector('[data-pk]') : e.target.closest('input[data-pk][readonly]');
+  if(!i) return;
+  pickText(i.dataset.pkt || '候補', i.dataset.pk, i.value, v => { i.value = v; i.dispatchEvent(new Event('input', { bubbles:true })); i.dispatchEvent(new Event('change', { bubbles:true })); });
+});
+
+/* ============================================================
+   数値のダイヤル（Vr006）
+   端の値は「18以下」「10以上」のように持つ（表示は 18%以下・10ppm以上）。判定では端の値そのものも基準外にする（安全側）
+   ============================================================ */
+const BOUND = /^(-?[\d.]+)(以下|以上)$/;
+function fmtNum(v, unit){ const m = BOUND.exec(String(v??'')); return m ? m[1]+(unit||'')+m[2] : (v===''||v==null ? '' : v+(unit||'')); }
+function numSpec(it){
+  const nm = (it.label||'')+(it.text||''), has = x => x!=null && x!=='' && isFinite(+x), k = it.key||'';
+  const seq = (lo, hi, dec) => { const p = 10**dec, a = []; for(let i=Math.round(lo*p); i<=Math.round(hi*p); i++) a.push((i/p).toFixed(dec)); return a; };
+  if(k==='o2' || /酸素/.test(nm)){ const lo = has(it.min) ? +it.min : 18; return { vals:[lo+'以下'].concat(seq(lo+0.1, Math.max(21, lo+1), 1)), def:'20.9' }; }
+  if(k==='h2s' || /硫化水素/.test(nm)){ const hi = has(it.max) ? +it.max : 10; return { vals:seq(0, hi-0.1, 1).concat(hi+'以上'), def:'0.0' }; }
+  if(k==='co' || k==='lel' || /一酸化炭素|可燃性ガス/.test(nm)){ const hi = has(it.max) ? +it.max : (k==='lel' ? 30 : 50); return { vals:seq(0, hi-1, 0).concat(hi+'以上'), def:'0' }; }
+  if(/WBGT|暑さ指数/.test(nm)) return { vals:seq(10, 45, 1), def:'25.0' };
+  const hi = has(it.max) ? Math.max(1, +it.max*2) : has(it.min) ? Math.max(1, +it.min*2) : 100;
+  return { vals: hi<=50 ? seq(0, hi, 1) : seq(0, Math.min(hi, 1000), 0), def: has(it.min) ? String(+it.min) : '0' };
+}
+const toHalf = s => String(s??'').normalize('NFKC').trim();
+function pickWheel(title, it, value, cb){
+  const sp = numSpec(it), vals = sp.vals.slice(), H = 44, unit = it.unit||'', v0 = toHalf(value);
+  const find = v => { let i = vals.indexOf(v); if(i<0) i = vals.findIndex(x => !BOUND.test(x) && !BOUND.test(v) && parseFloat(x)===parseFloat(v)); return i; };
+  if(v0 && find(v0)<0 && isFinite(parseFloat(v0))){ let i = vals.findIndex(x => parseFloat(x) > parseFloat(v0)); if(i<0) i = vals.length; if(i===1 && /以下$/.test(vals[0]) && parseFloat(v0) < parseFloat(vals[0])) i = 0; vals.splice(i, 0, v0); }
+  let at = Math.max(0, find(v0 || sp.def)), typing = false;
+  const btn = [{ label:'やめる' }]; if(v0) btn.push({ label:'空欄', fn:() => { w.close(); cb(''); } });
+  btn.push({ label:'決定', pri:true, fn:() => {
+    let v = vals[at];
+    if(typing){ v = toHalf(ti.value); if(!/^-?\d+(\.\d+)?$/.test(v)){ toast('数字を入れてください'); return; } }
+    w.close(); cb(v);
+  } });
+  const lim = limitText(it);
+  const w = openWin({ title, width:340, buttons:btn, body:
+    '<div class="wheel"><div class="ws" tabindex="0">'+vals.map((v,i) => '<div class="wi" data-wi="'+i+'">'+esc(fmtNum(v, BOUND.test(v) ? unit : ''))+'</div>').join('')+'</div><div class="wb"></div></div>'
+    + '<div class="wj"></div><div class="hide" data-ty style="margin-top:8px"><input inputmode="decimal" style="ime-mode:disabled;text-align:center;font-size:22px" placeholder="数字"></div>'
+    + '<div style="display:flex;align-items:center;gap:8px;margin-top:8px"><span class="muted" style="flex:1">'+esc(unit ? '単位 '+unit : '')+(lim ? '　基準 '+esc(lim) : '')+'</span><button type="button" class="btn sm" data-tb>数字を打つ</button></div>' });
+  const ws = w.body.querySelector('.ws'), ti = w.body.querySelector('[data-ty] input'), els = ws.querySelectorAll('.wi');
+  const mark = () => { const v = typing ? toHalf(ti.value) : vals[at]; w.body.querySelector('.wj').innerHTML = '<b>'+esc(fmtNum(v, unit))+'</b> '+judgeBadge(judgeNum(v, it)); };
+  const setAt = i => { i = Math.min(Math.max(i, 0), vals.length-1); els[at].classList.remove('on'); at = i; els[at].classList.add('on'); mark(); };
+  const go = (i, sm) => ws.scrollTo({ top:Math.min(Math.max(i, 0), vals.length-1)*H, behavior:sm ? 'smooth' : 'auto' });
+  const type = s => { typing = true; w.body.querySelector('.wheel').classList.add('hide'); w.body.querySelector('[data-ty]').classList.remove('hide'); w.body.querySelector('[data-tb]').textContent = 'ダイヤルに戻す'; ti.value = s; ti.focus(); mark(); };
+  ws.addEventListener('scroll', () => { const i = Math.round(ws.scrollTop/H); if(i!==at) setAt(i); });
+  ws.onclick = e => { const x = e.target.closest('[data-wi]'); if(x) go(+x.dataset.wi, true); };
+  ti.addEventListener('input', mark);
+  w.body.querySelector('[data-tb]').onclick = () => { if(!typing){ type(''); return; } typing = false; w.body.querySelector('.wheel').classList.remove('hide'); w.body.querySelector('[data-ty]').classList.add('hide'); w.body.querySelector('[data-tb]').textContent = '数字を打つ'; go(at); mark(); };
+  w.el.addEventListener('keydown', e => {
+    if(e.isComposing) return;
+    if(e.key==='Enter' && !e.target.closest('button')){ e.preventDefault(); w.btns[w.btns.length-1].click(); return; }
+    if(typing) return;
+    if(e.key==='ArrowDown' || e.key==='ArrowUp'){ e.preventDefault(); go(at + (e.key==='ArrowDown' ? 1 : -1)); }
+    else if(/^[0-9０-９]$/.test(e.key)){ e.preventDefault(); type(toHalf(e.key)); }
+  });
+  go(at); setAt(at); ws.focus({ preventScroll:true });
 }
 
 /* ============================================================
@@ -774,7 +964,10 @@ function fillDatalists(){
    ============================================================ */
 function judgeNum(v, it){
   if(v===''||v==null) return '';
+  v = String(v).normalize('NFKC');
   const n = parseFloat(v); if(!isFinite(n)) return '';
+  const bd = BOUND.exec(v), has = x => x!=null && x!=='';
+  if(bd && ((bd[2]==='以下' && has(it.min) && n <= +it.min) || (bd[2]==='以上' && has(it.max) && n >= +it.max))) return 'NG';
   if((it.min!=null && it.min!=='' && n < +it.min) || (it.max!=null && it.max!=='' && n > +it.max)) return 'NG';
   if((it.warnMin!=null && it.warnMin!=='' && n < +it.warnMin) || (it.warnMax!=null && it.warnMax!=='' && n > +it.warnMax)) return '注意';
   return 'OK';
@@ -825,7 +1018,10 @@ function badge(s){
    ============================================================ */
 let view = 'home';
 function show(v){
+  if(v!=='month') $('#m-ed').classList.remove('on');
   view = v;
+  if(v!=='month' && v!=='form' && monthEdit) setMonthEdit(false);
+  if(v==='month' && monthEdit) $('#m-ed').classList.add('on');
   $$('main>section').forEach(s => s.classList.add('hide'));
   $('#v-'+v).classList.remove('hide');
   $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v===v || (v==='form' && b.dataset.v==='home')));
@@ -990,7 +1186,7 @@ function renderHome(){
   renderCloudBar();
 }
 ['#h-date','#h-shift','#h-weather','#h-site','#h-insp'].forEach(s => $(s).addEventListener('change', () => {
-  const c = ctx(); db.last = { shift:c.shift, site:c.site, insp:c.insp, weather:c.weather, weatherDate:c.date }; save(); renderHome();
+  const c = ctx(); db.last = { shift:c.shift, site:c.site, insp:c.insp, weather:c.weather, weatherDate:c.date }; if(s==='#h-insp') remember('person', c.insp); save(); renderHome();
 }));
 $('#h-workerchips').onclick = e => { const b = e.target.closest('[data-w]'); if(!b) return; $('#h-insp').value = b.dataset.w; $('#h-insp').dispatchEvent(new Event('change')); };
 $('#h-list').onclick = e => {
@@ -1024,24 +1220,30 @@ $('#h-list').onclick = e => {
    ============================================================ */
 let cur = null, dirty = false;
 function newRecord(tplId, target){
-  const t = tplById(tplId), c = ctx();
+  cur = makeRecord(tplId, Object.assign(ctx(), { target }));
+  if(cur.snap.measure) cur.rows.push(blankRow());
+  dirty = false; formBack = 'home'; renderForm(); show('form');
+}
+/* 空の記録。c = { date, shift, site, weather, insp, target, variant } */
+function makeRecord(tplId, c){
+  const t = tplById(tplId), target = c.target||'';
   const snap = clone({ name:t.name, law:t.law, target:t.target, targetLabel:t.targetLabel, targetPh:t.targetPh, signers:t.signers, sections:t.sections, measure:t.measure,
                        variantLabel:t.variantLabel, variants:t.variants, sectionsAll: t.variants && t.variants.length ? t.sections : undefined });
   let variant = '';
   if(snap.variants && snap.variants.length){
     const prev = db.records.filter(r => r.tplId===tplId && r.site===c.site && (!target || r.target===target) && r.variant).sort((a,b) => (a.date+a.updated).localeCompare(b.date+b.updated)).pop();
-    variant = nisshiVariant(t, nisshiFor(c.date, c.site, c.shift)) || (prev ? prev.variant : '');   /* 日誌に書いてあればそれ、無ければ前回 */
+    variant = c.variant || nisshiVariant(t, nisshiFor(c.date, c.site, c.shift)) || (prev ? prev.variant : '');   /* 日誌に書いてあればそれ、無ければ前回 */
     snap.sections = sectionsFor(snap, variant);
   }
-  cur = { id:null, tplId, tplName:t.name, date:c.date, time:nowHM(), shift:c.shift, site:c.site, weather:c.weather, target:target||'', meter:'', variant,
-          heatOn: heatDefault(c.date), heatManual:false, ans:{}, nums:{}, numSrc:{}, rows:[], remarks:'', signs:snap.signers.map((role,i) => ({ role, name: i===0 ? c.insp : '', img:'' })), snap };
-  if(snap.measure) cur.rows.push(blankRow());
-  autoWbgt();
-  dirty = false; renderForm(); show('form');
+  const r = { id:null, tplId, tplName:t.name, date:c.date, time:nowHM(), shift:c.shift, site:c.site, weather:c.weather||'', target, meter:'', variant,
+          heatOn: heatDefault(c.date), heatManual:false, ans:{}, nums:{}, numSrc:{}, rows:[], remarks:'', signs:snap.signers.map((role,i) => ({ role, name: i===0 ? (c.insp||'') : '', img:'' })), snap };
+  const keep = cur; cur = r; autoWbgt(); cur = keep;
+  return r;
 }
-function openRecord(id){
+let formBack = 'home';   /* 点検画面を閉じたときに戻る所（月間表から開いたら月間表） */
+function openRecord(id, back){
   const r = db.records.find(x => x.id===id); if(!r) return;
-  cur = clone(r); dirty = false; renderForm(); show('form');
+  cur = clone(r); dirty = false; formBack = back || 'home'; renderForm(); show('form');
 }
 function blankRow(){ return { time:nowHM(), place:'', pos:'', vals:{} }; }
 function renderForm(){
@@ -1054,11 +1256,11 @@ function renderForm(){
   h += '<div><label>昼夜</label><select data-f="shift">'+['昼','夜'].map(v => '<option'+(r.shift===v?' selected':'')+'>'+v+'</option>').join('')+'</select></div>';
   h += '<div><label>点検時刻</label><input type="time" data-f="time" value="'+esc(recTime(r))+'"></div>';
   if(s.target==='machine'){
-    h += '<div style="grid-column:1/-1"><label>機械（名称・規格）</label><input data-f="target" list="dl-equip" value="'+esc(r.target)+'" placeholder="例：バックホウ 0.25m3"></div>';
+    h += '<div style="grid-column:1/-1"><label>機械（名称・規格）</label>'+pkField('equip', 'data-f="target"'+(COARSE?'':' list="dl-equip"'), r.target, '例：バックホウ 0.25m3', '機械')+'</div>';
     h += '<div><label>管理番号・リース№</label><input data-f="lno" value="'+esc(r.lno||'')+'"></div>';
     h += '<div><label>アワメーター（h）</label><input data-f="meter" inputmode="decimal" value="'+esc(r.meter)+'"></div>';
   } else if(s.target==='place'){
-    h += '<div style="grid-column:1/-1"><label>'+esc(targetLabel(s))+'</label><input data-f="target" value="'+esc(r.target)+'" placeholder="'+esc(s.targetPh||'例：発進立坑 分電盤')+'"></div>';
+    h += '<div style="grid-column:1/-1"><label>'+esc(targetLabel(s))+'</label>'+pkField('place:'+r.tplId, 'data-f="target"', r.target, s.targetPh||'例：発進立坑 分電盤', targetLabel(s))+'</div>';
   }
   if(s.variants && s.variants.length){
     h += '<div style="grid-column:1/-1"><label>'+esc(s.variantLabel||'方式')+'</label><select data-variant'+(r.variant?'':' style="border-color:var(--ng);color:var(--ng);font-weight:700"')+'><option value="">選んでください</option>'
@@ -1086,7 +1288,7 @@ function renderForm(){
 
   h += '<div class="card"><h3 style="font-size:14px;margin:0 0 8px">署名</h3>';
   r.signs.forEach((sg, i) => {
-    h += '<div class="signbox"><div class="nm"><label>'+esc(sg.role)+'</label><input data-signname="'+i+'" list="dl-worker" value="'+esc(sg.name)+'"></div>'
+    h += '<div class="signbox"><div class="nm"><label>'+esc(sg.role)+'</label>'+pkField('person', 'data-signname="'+i+'"'+(COARSE?'':' list="dl-worker"'), sg.name, '氏名', sg.role)+'</div>'
       + '<div class="signimg" data-sign="'+i+'">'+(sg.img ? '<img src="'+sg.img+'">' : 'タップして署名')+'</div></div>';
   });
   h += '</div>';
@@ -1098,13 +1300,15 @@ function renderForm(){
   if(s.measure) renderMeasure();
   updateProgress();
 }
+/* 数値の欄。押すとダイヤルが出る */
+const numBtn = (attr, v, unit) => '<button type="button" class="numbtn'+(v===''||v==null?' none':'')+'" '+attr+'>'+(v===''||v==null ? '押して選ぶ' : esc(fmtNum(v, unit)))+'</button>';
 function itemHtml(it){
   const r = cur;
   if(itemOff(r, it)) return '<div class="item off" data-item="'+it.id+'"><div class="irow"><div class="itxt">'+esc(it.text)+'<small>対象外（熱中症対策の期間外・チェックなし）</small></div></div></div>';
   if(it.kind==='num'){
     const v = (r.nums||{})[it.id] ?? '', j = judgeNum(v, it);
     return '<div class="item'+(j==='NG'?' ng':'')+(v===''?' blank':'')+'" data-item="'+it.id+'"><div class="irow"><div class="itxt">'+esc(it.text)+'<small>'+esc(limitText(it))+(it.warnMax!=null&&it.warnMax!==''?'（'+it.warnMax+'超で注意）':'')+(it.warnMin!=null&&it.warnMin!==''?'（'+it.warnMin+'未満で注意）':'')+'</small></div>'
-      + '<div class="numin"><input inputmode="decimal" data-num="'+it.id+'" value="'+esc(v)+'"><span>'+esc(it.unit||'')+'</span></div></div>'
+      + ''+numBtn('data-wnum="'+it.id+'"', v, it.unit)+'</div>'
       + '<div class="muted" data-judge="'+it.id+'">'+judgeBadge(j)+(isWbgt(it) ? wbgtInfoHtml(it) : '')+'</div></div>';
   }
   const a = (r.ans||{})[it.id] || {};
@@ -1190,10 +1394,10 @@ function renderMeasure(){
     + m.cols.map(c => '<th>'+esc(c.label)+'<br>'+esc(c.unit||'')+'</th>').join('') + '<th></th></tr></thead><tbody>';
   cur.rows.forEach((rw, i) => {
     h += '<tr><td><input type="time" data-row="'+i+'" data-rf="time" value="'+esc(rw.time)+'" style="min-width:92px"></td>'
-      + '<td><input data-row="'+i+'" data-rf="place" value="'+esc(rw.place)+'" placeholder="立坑名" style="min-width:90px"></td>'
+      + '<td>'+pkField('mplace', 'data-row="'+i+'" data-rf="place" style="min-width:90px"', rw.place, '立坑名', '測定場所')+'</td>'
       + '<td><select data-row="'+i+'" data-rf="pos">'+['','上','中','下','坑内','切羽'].map(v => '<option'+(rw.pos===v?' selected':'')+'>'+v+'</option>').join('')+'</select></td>'
       + m.cols.map(c => { const v = (rw.vals||{})[c.key] ?? '', j = judgeNum(v, c);
-          return '<td class="'+(j==='NG'?'ng':j==='注意'?'warn':'')+'"><input inputmode="decimal" data-row="'+i+'" data-col="'+c.key+'" value="'+esc(v)+'" style="min-width:64px"></td>'; }).join('')
+          return '<td class="'+(j==='NG'?'ng':j==='注意'?'warn':'')+'">'+numBtn('data-wrow="'+i+'" data-wcol="'+c.key+'"', v, '').replace('押して選ぶ', '選ぶ')+'</td>'; }).join('')
       + '<td><button class="btn sm" data-delrow="'+i+'">×</button></td></tr>';
   });
   h += '</tbody></table>';
@@ -1222,15 +1426,21 @@ $('#v-form').addEventListener('click', e => {
   /* その日にやっていない工程（舗装の本復旧など）は区分ごと「－（該当なし）」にする */
   const an = t.closest('[data-allna]');
   if(an){ cur.snap.sections[+an.dataset.allna].items.forEach(it => { if(it.kind!=='num' && !itemOff(cur, it) && !(cur.ans[it.id]||{}).v) setAns(it.id, '－'); }); return; }
+  const wn = t.closest('[data-wnum]');
+  if(wn){ const it = allItems(cur.snap).find(x => x.id===wn.dataset.wnum);
+    pickWheel(it.text, it, cur.nums[it.id], v => { cur.nums[it.id] = v; if(cur.numSrc) delete cur.numSrc[it.id]; dirty = true; $('#v-form [data-item="'+it.id+'"]').outerHTML = itemHtml(it); updateProgress(); }); return; }
+  const wr = t.closest('[data-wrow]');
+  if(wr){ const rw = cur.rows[+wr.dataset.wrow], c = cur.snap.measure.cols.find(x => x.key===wr.dataset.wcol);
+    pickWheel(c.label, c, rw.vals[c.key], v => { rw.vals[c.key] = v; dirty = true; renderMeasure(); updateProgress(); }); return; }
   const sg = t.closest('[data-sign]'); if(sg){ openSign(+sg.dataset.sign); return; }
   const dr = t.closest('[data-delrow]'); if(dr){ cur.rows.splice(+dr.dataset.delrow, 1); dirty = true; renderMeasure(); updateProgress(); return; }
   if(t.id==='f-addrow'){ const last = cur.rows[cur.rows.length-1]; const nr = blankRow(); if(last) nr.place = last.place; cur.rows.push(nr); dirty = true; renderMeasure(); return; }
-  if(t.id==='f-back'){ if(dirty && !confirm('保存していない入力があります。破棄して戻りますか？')) return; dirty = false; show('home'); return; }
+  if(t.id==='f-back'){ if(dirty && !confirm('保存していない入力があります。破棄して戻りますか？')) return; dirty = false; show(formBack); return; }
   if(t.id==='f-save'){ saveRecord(); return; }
   if(t.id==='f-copy'){ if(dirty) saveRecord(true); openCopy(); return; }
   if(t.id==='f-pdf'){ if(dirty) saveRecord(true); printRecords([cur]); return; }
   if(t.id==='f-del'){ if(!confirm('この点検記録を削除しますか？'+(cloudCfg().sites[cur.site] ? '\n（共有している人の端末からも消えます）' : ''))) return;
-    db.records = db.records.filter(x => x.id!==cur.id); db.deleted[cur.id] = stampNow(); markDirty(cur.id, cur.site); save(); cloudSoon(); dirty = false; toast('削除しました'); show('home'); return; }
+    db.records = db.records.filter(x => x.id!==cur.id); db.deleted[cur.id] = stampNow(); markDirty(cur.id, cur.site); save(); cloudSoon(); dirty = false; toast('削除しました'); show(formBack); return; }
 });
 $('#v-form').addEventListener('input', e => {
   const t = e.target;
@@ -1238,18 +1448,10 @@ $('#v-form').addEventListener('input', e => {
     if(t.dataset.f==='date'){ if(!cur.heatManual) cur.heatOn = heatDefault(cur.date); autoWbgt(); refreshHeatItems(); }   /* 手でチェックを変えていなければ、日付の月で決め直す */
     return; }
   if(t.dataset.note){ const a = cur.ans[t.dataset.note] || {}; a.note = t.value; cur.ans[t.dataset.note] = a; dirty = true; return; }
-  if(t.dataset.num){
-    const it = allItems(cur.snap).find(x => x.id===t.dataset.num);
-    cur.nums[it.id] = t.value; if(cur.numSrc) delete cur.numSrc[it.id]; const j = judgeNum(t.value, it);
-    $('#v-form [data-judge="'+it.id+'"]').innerHTML = judgeBadge(j);
-    t.closest('.item').classList.toggle('ng', j==='NG'); t.closest('.item').classList.toggle('blank', t.value.trim()===''); dirty = true; updateProgress(); return;
-  }
   if(t.dataset.signname!=null){ cur.signs[+t.dataset.signname].name = t.value; dirty = true; return; }
   if(t.dataset.row!=null){
     const rw = cur.rows[+t.dataset.row];
-    if(t.dataset.rf){ rw[t.dataset.rf] = t.value; }
-    else { rw.vals[t.dataset.col] = t.value; const c = cur.snap.measure.cols.find(x => x.key===t.dataset.col); const j = judgeNum(t.value, c);
-      t.parentNode.className = j==='NG'?'ng':j==='注意'?'warn':''; updateProgress(); }
+    if(t.dataset.rf) rw[t.dataset.rf] = t.value;
     dirty = true;
   }
 });
@@ -1271,7 +1473,7 @@ function sameKey(r, b, date){ return r.tplId===b.tplId && r.site===b.site && r.s
 function openCopy(){
   cp = { ym: cur.date.slice(0,7), sel: new Set() };
   $('#cp-sign').checked = false; $('#cp-over').checked = false;
-  renderCopy(); $('#copymodal').classList.add('on');
+  $('#copymodal .fw').style.transform = ''; renderCopy(); $('#copymodal').classList.add('on');
 }
 function renderCopy(){
   const [y, m] = cp.ym.split('-').map(Number), days = new Date(y, m, 0).getDate(), first = new Date(y, m-1, 1).getDay(), today = todayStr();
@@ -1334,7 +1536,7 @@ function saveRecord(silent){
   }
   const now = new Date(); const stamp = now.getFullYear()+'-'+pad2(now.getMonth()+1)+'-'+pad2(now.getDate())+' '+pad2(now.getHours())+':'+pad2(now.getMinutes())+':'+pad2(now.getSeconds());
   if(!r.id){ r.id = newId(); r.created = stamp; }
-  r.updated = stamp;
+  r.updated = nextStamp(r.updated); rememberRec(r);
   if(cloudUser()) r.by = cloudUser();
   r.rows = (r.rows||[]).filter(rw => Object.values(rw.vals||{}).some(v => v!=='' && v!=null) || rw.place);
   const i = db.records.findIndex(x => x.id===r.id);
@@ -1344,7 +1546,7 @@ function saveRecord(silent){
   if(!save()) return;
   cloudSoon();
   dirty = false;
-  if(!silent){ toast(s.st==='ng' ? '保存しました（異常あり：処置と連絡を忘れずに）' : s.st==='inc' ? '保存しました（未記入があります）' : '保存しました'); show('home'); }
+  if(!silent){ toast(s.st==='ng' ? '保存しました（異常あり：処置と連絡を忘れずに）' : s.st==='inc' ? '保存しました（未記入があります）' : '保存しました'); show(formBack); }
 }
 
 /* ============================================================
@@ -1355,7 +1557,7 @@ const pad = $('#signpad'), pctx = pad.getContext('2d');
 function openSign(i){
   signIdx = i; signDrawn = false;
   $('#sign-title').textContent = cur.signs[i].role + '　' + (cur.signs[i].name || '');
-  $('#signmodal').classList.add('on');
+  $('#signmodal .fw').style.transform = ''; $('#signmodal').classList.add('on');
   const rc = pad.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
   pad.width = rc.width * dpr; pad.height = rc.height * dpr;
   pctx.setTransform(dpr,0,0,dpr,0,0); pctx.lineWidth = 2.6; pctx.lineCap = 'round'; pctx.lineJoin = 'round'; pctx.strokeStyle = '#111';
@@ -1381,7 +1583,7 @@ $('#sign-ok').onclick = () => {
    記録一覧
    ============================================================ */
 function siteOptions(sel, withAll){
-  const sites = [...new Set(db.records.map(r => r.site).filter(Boolean).concat(activeSites()))];
+  const sites = [...new Set(db.records.map(r => r.site).filter(Boolean).concat((cloudCfg().list||[]).map(x => x.name), cloudSites(), activeSites()))];
   const v = sel.value;
   sel.innerHTML = (withAll?'<option value="">すべて</option>':'') + sites.map(s => '<option>'+esc(s)+'</option>').join('');
   if(sites.includes(v) || (withAll && v==='')) sel.value = v; else if(!withAll && ctx().site && sites.includes(ctx().site)) sel.value = ctx().site;
@@ -1413,8 +1615,8 @@ function monthData(){
   if(!ym || !t) return null;
   const target = t.target!=='none' ? $('#m-target').value : '';
   const [y, mo] = ym.split('-').map(Number), days = new Date(y, mo, 0).getDate();
-  const hasV = t.variants && t.variants.length, variant = hasV ? $('#m-variant').value : '';
-  const recs = db.records.filter(r => r.tplId===t.id && r.site===site && r.date.startsWith(ym) && (!target || r.target===target) && (!hasV || r.variant===variant))
+  const hasV = t.variants && t.variants.length, variant = hasV ? $('#m-variant').value : '', shift = $('#m-shift').value;
+  const recs = db.records.filter(r => r.tplId===t.id && r.site===site && r.date.startsWith(ym) && (!shift || r.shift===shift) && (!target || r.target===target) && (!hasV || r.variant===variant))
     .sort((a,b) => (a.date+a.updated).localeCompare(b.date+b.updated));
   if(hasV) t = Object.assign({}, t, { sections: sectionsFor(t, variant) });   /* その方式の区分だけ並べる */
   const byDay = {};
@@ -1429,19 +1631,20 @@ function monthData(){
   const issues = [];
   recs.forEach(r => {
     allItems(r.snap).filter(it => !itemOff(r, it)).forEach(it => {
-      if(it.kind==='num'){ const v = (r.nums||{})[it.id]; if(judgeNum(v, it)==='NG') issues.push([r.date, it.text, v+(it.unit||'')+'（基準外）']); }
+      if(it.kind==='num'){ const v = (r.nums||{})[it.id]; if(judgeNum(v, it)==='NG') issues.push([r.date, it.text, fmtNum(v, it.unit)+'（基準外）']); }
       else { const a = (r.ans||{})[it.id]; if(a && a.v==='否') issues.push([r.date, it.text, a.note||'']); }
     });
     if(r.snap.measure) (r.rows||[]).forEach(rw => {
-      const bad = r.snap.measure.cols.filter(c => judgeNum(rw.vals[c.key], c)==='NG').map(c => c.label+' '+rw.vals[c.key]+(c.unit||''));
+      const bad = r.snap.measure.cols.filter(c => judgeNum(rw.vals[c.key], c)==='NG').map(c => c.label+' '+fmtNum(rw.vals[c.key], c.unit));
       if(bad.length) issues.push([r.date, '測定値 '+rw.time+' '+(rw.place||'')+(rw.pos?'（'+rw.pos+'）':''), bad.join('・')+'（基準外）']);
     });
     if(r.remarks) issues.push([r.date, '特記事項', r.remarks]);
   });
   const rows = [];
   if(t.measure) recs.forEach(r => (r.rows||[]).forEach(rw => rows.push({ r, rw })));
-  return { ym, y, mo, site, t, target, variant, days, byDay, items, cell, issues, rows, recs };
+  return { ym, y, mo, site, shift, t, target, variant, days, byDay, items, cell, issues, rows, recs };
 }
+let monthEdit = false, mShiftBack = '', mUndo = [], mTargets = [];   /* mTargets：編集中に足した対象（まだ記録が無いもの） */
 function renderMonth(){
   if(!$('#m-month').value) $('#m-month').value = ctx().date.slice(0,7);
   siteOptions($('#m-site'), false); tplOptions($('#m-tpl'), false);
@@ -1449,7 +1652,7 @@ function renderMonth(){
   $('#m-targetwrap').classList.toggle('hide', !t || t.target==='none');
   if(t && t.target!=='none'){
     const v = $('#m-target').value;
-    const ts = [...new Set(db.records.filter(r => r.tplId===t.id && r.site===$('#m-site').value && r.date.startsWith($('#m-month').value)).map(r => r.target))];
+    const ts = [...new Set(db.records.filter(r => r.tplId===t.id && r.site===$('#m-site').value && r.date.startsWith($('#m-month').value)).map(r => r.target).concat(mTargets.filter(x => x.tpl===t.id && x.site===$('#m-site').value).map(x => x.name)))].filter(Boolean);
     $('#m-target').innerHTML = ts.length ? ts.map(x => '<option>'+esc(x)+'</option>').join('') : '<option value="">（この月の記録なし）</option>';
     if(ts.includes(v)) $('#m-target').value = v;
   }
@@ -1465,15 +1668,17 @@ function renderMonth(){
   }
   const d = monthData();
   $('#m-preview').innerHTML = d ? monthHtml(d, false) : '<p class="muted">点検表を選んでください。</p>';
+  if(monthEdit) renderMonthEdit(d);
 }
-['#m-month','#m-site','#m-tpl','#m-target','#m-variant'].forEach(s => $(s).addEventListener('change', renderMonth));
+$('#m-site').addEventListener('change', () => siteChosen($('#m-site').value));
+['#m-month','#m-site','#m-tpl','#m-shift','#m-target','#m-variant'].forEach(s => $(s).addEventListener('change', renderMonth));
 function surname(n){ return String(n||'').split(/[\s　]/)[0]; }
 function monthHtml(d, forPrint){
   const cls = forPrint ? 'pt pgrid' : 'mgrid';
   let h = '';
   if(forPrint){
     h += '<div class="ph">'+esc(d.t.name)+'</div><div class="plaw">'+esc(d.t.law||'')+'</div>'
-      + '<table class="pt"><tr><th>現場</th><td>'+esc(d.site)+'</td><th>年月</th><td>'+d.y+'年'+d.mo+'月</td>'
+      + '<table class="pt"><tr><th>現場</th><td>'+esc(d.site)+'</td><th>年月</th><td>'+d.y+'年'+d.mo+'月'+(d.shift ? '（'+d.shift+'）' : '')+'</td>'
       + (d.target ? '<th>'+esc(targetLabel(d.t))+'</th><td>'+esc(d.target)+'</td>' : '') + (d.variant ? '<th>'+esc(d.t.variantLabel||'方式')+'</th><td>'+esc(d.variant)+'</td>' : '') + '</tr></table>';
   }
   h += '<table class="'+cls+'"><thead><tr><th>No</th><th>点検項目</th>';
@@ -1513,6 +1718,194 @@ function monthHtml(d, forPrint){
     : '<p class="muted" style="margin:0">なし</p>';
   return h;
 }
+/* ============================================================
+   月間表の編集（Vr006）：全画面の表のマスを押して入れる。押すたびに、その日の記録へ保存する
+   ============================================================ */
+const mdText = day => +$('#m-month').value.slice(5)+'/'+day;
+function setMonthEdit(on){
+  if(on===monthEdit) return;
+  monthEdit = on; mUndo = [];
+  if(on){   /* 昼と夜は別の記録なので、どちらかに決めて編集する */
+    mShiftBack = $('#m-shift').value;
+    if(!mShiftBack){ const d = monthData(), n = d ? d.recs.filter(r => r.shift==='夜').length : 0; $('#m-shift').value = d && n > d.recs.length-n ? '夜' : '昼'; }
+  } else $('#m-shift').value = mShiftBack;
+  $('#m-ed').classList.toggle('on', on);
+  if(on){ $('#m-edbody').dataset.fresh = 1; }
+  if(view==='month') renderMonth();
+}
+$('#m-edit').onclick = () => {
+  if(!$('#m-site').value){ toast('先に現場を選んでください'); return; }
+  setMonthEdit(true);
+};
+function renderMonthEdit(d){
+  if(!d) return;
+  const need = d.t.target!=='none', body = $('#m-edbody'), sl = body.scrollLeft, st = body.scrollTop;
+  $('#m-edbar').innerHTML = '<div class="et"><b>'+esc(d.t.name)+'</b><br>'+esc(d.site)+(d.variant ? '　'+esc(d.variant) : '')+'</div>'
+    + '<button class="btn sm" data-me="prev">◀</button><b>'+d.y+'年'+d.mo+'月</b><button class="btn sm" data-me="next">▶</button>'
+    + '<button class="btn sm" data-me="shift">'+esc(d.shift)+' ⇄</button>'
+    + (need ? '<button class="btn sm" data-me="target">'+esc(d.target || targetLabel(d.t)+'を選ぶ')+' ▾</button>' : '')
+    + (d.variant ? '<button class="btn sm" data-me="variant">'+esc(d.t.variantLabel||'方式')+' ▾</button>' : '')
+    + '<button class="btn sm" data-me="undo"'+(mUndo.length ? '' : ' disabled style="opacity:.4"')+'>元に戻す</button><button class="btn sm pri" data-me="end">終わる</button>';
+  if(need && !d.target){ body.innerHTML = '<p class="muted" style="padding:16px">上の「'+esc(targetLabel(d.t))+'を選ぶ」で、点検する対象を決めてください。</p>'; return; }
+  body.innerHTML = monthEditHtml(d);
+  const today = todayStr(), w = body.querySelector('.mgrid th.l').offsetWidth;
+  if(body.dataset.fresh){   /* 開いたとき：今月なら今日の列が見える所へ */
+    delete body.dataset.fresh; body.scrollTop = 0; body.scrollLeft = 0;
+    if(d.ym===today.slice(0,7)){ const th = body.querySelector('th[data-d="'+(+today.slice(8))+'"]'); if(th) body.scrollLeft = Math.max(0, th.offsetLeft + th.offsetWidth*2 - body.clientWidth); }
+  } else { body.scrollLeft = sl; body.scrollTop = st; }
+}
+function monthEditHtml(d){
+  const today = todayStr(), dt = i => d.ym+'-'+pad2(i), fut = i => dt(i) > today, W = '日月火水木金土';
+  const row = (label, kind, f, cls) => { let h = '<tr><td class="l'+(cls||'')+'">'+label+'</td>'; for(let i=1;i<=d.days;i++){ const c = fut(i) ? { v:'' } : f(i); h += fut(i) ? '<td class="fut"></td>' : '<td data-mk="'+kind+'" data-d="'+i+'" class="'+(c.cls||'')+'"'+(c.st?' style="'+c.st+'"':'')+'>'+esc(c.v)+'</td>'; } return h+'</tr>'; };
+  let h = '<table class="mgrid ed"><thead><tr><th class="l">点検項目</th>';
+  for(let i=1;i<=d.days;i++){ const w = new Date(dt(i)+'T00:00').getDay(); h += '<th data-d="'+i+'"'+(fut(i) ? '' : ' data-mk="day"')+' class="'+(w===0?'sun':w===6?'sat':'')+(dt(i)===today?' tod':'')+(fut(i)?' fut':'')+'">'+i+'<br><small>'+W[w]+'</small></th>'; }
+  h += '</tr></thead><tbody>';
+  let no = 0;
+  d.t.sections.forEach(sec => {
+    if(!sec.items.length) return;
+    h += '<tr><td class="l secrow">'+esc(sec.title)+'</td><td class="secrow" colspan="'+d.days+'"></td></tr>';
+    sec.items.forEach(it => { no++;
+      h += row(no+'. '+esc(it.text)+(it.unit?'（'+esc(it.unit)+'）':''), 'i:'+esc(it.id), i => { const v = d.cell(it, i); return { v, cls: v==='×' || (it.kind==='num' && judgeNum(v, it)==='NG') ? 'x' : '', st:String(v).length>3 ? 'font-size:12px' : '' }; });
+    });
+  });
+  h += '<tr><td class="l secrow">記録</td><td class="secrow" colspan="'+d.days+'"></td></tr>';
+  if(d.t.measure) h += row('測定値（押して1行足す）', 'gas', i => { const n = ((d.byDay[i]||{}).rows||[]).length; return { v:n ? n+'行' : '＋', cls:n ? '' : 'add' }; });
+  if(d.t.target==='machine') h += row('アワメーター（h）', 'meter', i => ({ v:(d.byDay[i]||{}).meter||'' }));
+  h += row('点検時刻', 'time', i => ({ v:d.byDay[i] ? recTime(d.byDay[i]) : '', st:'font-size:12px' }));
+  d.t.signers.forEach((role, si) => { h += row(esc(role), 's:'+si, i => { const sg = d.byDay[i] && d.byDay[i].signs[si]; return { v:sg ? surname(sg.name) : '', st:'font-size:12px' }; }); });
+  h += row('特記事項・処置', 'rem', i => ({ v:(d.byDay[i]||{}).remarks ? '✎' : '' }));
+  h += '</tbody></table>';
+  if(d.rows.length){
+    h += '<h3 style="font-size:14px;margin:14px 0 4px 10px">測定値（押して直す）</h3><table class="mgrid ed"><thead><tr><th>日</th><th>時刻</th><th>測定場所</th><th>位置</th>'+d.t.measure.cols.map(c => '<th>'+esc(c.label)+'<br><small>'+esc(c.unit||'')+'</small></th>').join('')+'</tr></thead><tbody>';
+    d.rows.forEach(({r, rw}) => { const a = ' data-d="'+(+r.date.slice(8))+'" data-rec="'+esc(r.id)+'" data-ri="'+r.rows.indexOf(rw)+'"';
+      h += '<tr>'+[mdText(+r.date.slice(8)), rw.time, rw.place, rw.pos].map(v => '<td data-mk="row"'+a+'>'+esc(v)+'</td>').join('')
+        + d.t.measure.cols.map(c => { const v = rw.vals[c.key]??''; return '<td data-mk="val:'+esc(c.key)+'"'+a+(judgeNum(v, c)==='NG'?' class="x"':'')+'>'+esc(v)+'</td>'; }).join('')+'</tr>'; });
+    h += '</tbody></table>';
+  }
+  return h;
+}
+/* その日の記録を1件直して保存する（無ければ作る）。fn(記録) が false を返したら何もしない */
+function monthApply(day, fn, recId){
+  const d = monthData(); if(!d) return false;
+  const date = d.ym+'-'+pad2(day); if(date > todayStr()){ toast('明日より先の日は入れられません'); return false; }
+  const old = recId ? db.records.find(x => x.id===recId) : d.byDay[day];
+  if(recId && !old){ toast('この記録は、ほかの人が消したようです'); renderMonth(); return false; }
+  if(!old){
+    const other = d.variant && db.records.find(x => x.tplId===d.t.id && x.site===d.site && x.date===date && x.shift===d.shift && (x.target||'')===d.target && x.variant!==d.variant);
+    if(other){ toast('この日は「'+(other.variant||'方式なし')+'」の記録があります。上の「'+(d.t.variantLabel||'方式')+'」を切り替えてください'); return false; }
+  }
+  const r = old ? clone(old) : makeRecord(d.t.id, { date, shift:d.shift, site:d.site, target:d.target, variant:d.variant });
+  if(fn(r)===false) return false;
+  const stamp = nextStamp(r.updated); if(!r.id){ r.id = newId(); r.created = stamp; }
+  r.updated = stamp; if(cloudUser()) r.by = cloudUser();
+  const i = db.records.findIndex(x => x.id===r.id); if(i>=0) db.records[i] = r; else db.records.push(r);
+  rememberRec(r); markDirty(r.id, r.site);
+  if(!save()){ if(old) db.records[i] = old; else db.records.pop(); renderMonth(); return false; }
+  mUndo.push({ id:r.id, before:old ? clone(old) : null }); if(mUndo.length>50) mUndo.shift();
+  cloudSoon(); renderMonth(); return true;
+}
+function monthUndo(){
+  const u = mUndo.pop(); if(!u) return;
+  const i = db.records.findIndex(x => x.id===u.id), now = i>=0 ? db.records[i] : null;
+  if(now){
+    if(u.before){ const b = clone(u.before); b.updated = nextStamp(now.updated); db.records[i] = b; }
+    else { db.records.splice(i, 1); db.deleted[u.id] = nextStamp(now.updated); }
+    markDirty(u.id, now.site); save(); cloudSoon(); toast('1つ元に戻しました');
+  }
+  renderMonth();
+}
+$('#m-edbar').onclick = e => {
+  const b = e.target.closest('[data-me]'); if(!b || b.disabled) return;
+  const k = b.dataset.me, d = monthData(), set = (id, v) => { $(id).value = v; $('#m-edbody').dataset.fresh = 1; mUndo = []; renderMonth(); };
+  if(k==='end') setMonthEdit(false);
+  else if(k==='undo') monthUndo();
+  else if(k==='prev' || k==='next') set('#m-month', shiftYm(d.ym, k==='prev' ? -1 : 1));
+  else if(k==='shift') set('#m-shift', d.shift==='昼' ? '夜' : '昼');
+  else if(k==='variant') pickOne(d.t.variantLabel||'方式', d.t.variants, d.variant, v => set('#m-variant', v));
+  else if(k==='target') pickOne(targetLabel(d.t), [...$('#m-target').options].map(o => o.value).filter(Boolean), d.target, v => set('#m-target', v),
+    { label:'＋ 足す', fn:() => pickText(targetLabel(d.t)+'を足す', d.t.target==='machine' ? 'equip' : 'place:'+d.t.id, '', v => { if(!v) return; mTargets.push({ tpl:d.t.id, site:d.site, name:v }); renderMonth(); set('#m-target', v); }) });
+};
+function pickOne(title, list, now, cb, extra){
+  const w = openWin({ title, body:'<div class="pkl">'+(list.map(v => '<button type="button" class="pc'+(v===now?' sel':'')+'" data-v="'+esc(v)+'">'+esc(v)+'</button>').join('') || '<span class="muted">まだありません。「＋ 足す」で入れてください。</span>')+'</div>',
+    buttons:[{ label:'やめる' }].concat(extra ? [{ label:extra.label, pri:true, fn:w => { w.close(); extra.fn(); } }] : []) });
+  w.body.onclick = e => { const b = e.target.closest('[data-v]'); if(b){ w.close(); cb(b.dataset.v); } };
+}
+/* 1行の入力（時刻・アワメーター・特記事項） */
+function pickInput(title, html, value, cb){
+  const w = openWin({ title, body:html, buttons:[{ label:'やめる' }, { label:'決定', pri:true, fn:w => { const v = w.body.querySelector('input,textarea').value; if(cb(v)!==false) w.close(); } }] });
+  const i = w.body.querySelector('input,textarea'); i.value = value||'';
+  i.addEventListener('keydown', e => { if(e.key==='Enter' && i.tagName==='INPUT' && !e.isComposing) w.btns[1].click(); });
+  if(!COARSE) i.focus();
+}
+$('#m-edbody').onclick = e => {
+  const c = e.target.closest('[data-mk]'); if(!c) return;
+  const d = monthData(), day = +c.dataset.d, mk = c.dataset.mk, r = d.byDay[day], md = mdText(day);
+  if(mk==='day'){ dayMenu(d, day); return; }
+  if(mk.startsWith('i:')){ const it = d.items.find(x => x.id===mk.slice(2)); if(it) cellEdit(d, day, it, r); return; }
+  if(mk.startsWith('s:')){ const si = +mk.slice(2); pickText(md+'　'+d.t.signers[si], 'person', r && r.signs[si] ? r.signs[si].name : '', v => monthApply(day, x => { if(!x.signs[si]) x.signs[si] = { role:d.t.signers[si], name:'', img:'' }; if(x.signs[si].name!==v) x.signs[si].img = ''; x.signs[si].name = v; })); return; }   /* 名前を替えたら、前の人の署名の画像は外す */
+  if(mk==='time'){ pickInput(md+'　点検時刻', '<input type="time" style="font-size:20px">', r ? recTime(r) : nowHM(), v => v ? monthApply(day, x => { x.time = v; }) : (toast('時刻を入れてください'), false)); return; }
+  if(mk==='meter'){ pickInput(md+'　アワメーター（h）', '<input inputmode="decimal" style="ime-mode:disabled;font-size:20px">', r ? r.meter : '', v => { v = toHalf(v); if(v && !/^\d+(\.\d+)?$/.test(v)){ toast('数字を入れてください'); return false; } return monthApply(day, x => { x.meter = v; }); }); return; }
+  if(mk==='rem'){ pickInput(md+'　特記事項・処置', '<textarea lang="ja" style="ime-mode:active;min-height:120px" placeholder="不具合の内容、処置、連絡先など"></textarea>', r ? r.remarks : '', v => monthApply(day, x => { x.remarks = v; })); return; }
+  if(mk==='gas'){ measureEdit(d, day, null, -1); return; }
+  const rec = db.records.find(x => x.id===c.dataset.rec), ri = +c.dataset.ri; if(!rec || !rec.rows[ri]) return;
+  if(mk==='row'){ measureEdit(d, day, rec, ri); return; }
+  if(mk.startsWith('val:')){ const col = d.t.measure.cols.find(x => x.key===mk.slice(4)), was = JSON.stringify(rec.rows[ri]);
+    pickWheel(md+' '+(rec.rows[ri].time||'')+'　'+col.label, col, rec.rows[ri].vals[col.key], v => monthApply(day, x => { if(JSON.stringify(x.rows[ri])!==was){ toast('ほかの人がこの行を直しました。もう一度選んでください'); renderMonth(); return false; } x.rows[ri].vals[col.key] = v; }, rec.id)); }
+};
+/* 点検項目のマス */
+function cellEdit(d, day, it, r){
+  const title = mdText(day)+'　'+it.text;
+  if(r && !allItems(r.snap).some(x => x.id===it.id)){ toast('この日の記録には、この項目がありません（あとから点検表に足した項目です）'); return; }
+  if(r ? itemOff(r, it) : isHeat(it) && !heatDefault(d.ym+'-'+pad2(day))){
+    const w = openWin({ title, body:'<p style="margin-top:0">熱中症対策の期間外なので、この日は「対象外」です。</p><button type="button" class="btn pri" data-on>この日を対象にする</button>', buttons:[{ label:'閉じる' }] });
+    w.body.querySelector('[data-on]').onclick = () => { w.close(); if(monthApply(day, x => { x.heatOn = true; x.heatManual = true; const k = cur; cur = x; autoWbgt(); cur = k; })) cellEdit(monthData(), day, it, monthData().byDay[day]); };
+    return;
+  }
+  if(it.kind==='num'){ pickWheel(title, it, r ? r.nums[it.id] : '', v => monthApply(day, x => { x.nums[it.id] = v; if(x.numSrc) delete x.numSrc[it.id]; })); return; }
+  const a = (r && r.ans[it.id]) || {}; let v0 = a.v||'', n0 = a.note||'';
+  const setA = (v, note) => monthApply(day, x => { x.ans[it.id] = Object.assign({}, x.ans[it.id], { v }, note==null ? {} : { note }); });
+  const flush = w => { const n = w.body.querySelector('textarea').value.trim(); if(v0==='否' && n!==n0) setA('否', n); w.close(); };
+  const w = openWin({ title, body:'<div class="bigseg">'+[['良','○','良い'],['否','×','不具合あり'],['－','－','該当なし']].map(x => '<button type="button" data-v="'+x[0]+'"'+(v0===x[0]?' class="on"':'')+'>'+x[1]+'<small>'+x[2]+'</small></button>').join('')+'</div>'
+      + '<div data-nt class="'+(v0==='否'?'':'hide')+'" style="margin-top:12px"><label>不具合の内容・処置</label><textarea lang="ja" style="ime-mode:active"></textarea></div>'
+      + (v0 ? '<div style="margin-top:12px;text-align:right"><button type="button" class="btn sm" data-v="">空欄に戻す</button></div>' : ''), buttons:[{ label:'閉じる', fn:flush }] });
+  w.body.querySelector('textarea').value = n0;
+  w.body.onclick = e => {
+    const b = e.target.closest('[data-v]'); if(!b) return; const v = b.dataset.v;
+    if(v!=='否'){ w.close(); setA(v); return; }
+    if(v0!=='否'){ if(!setA('否')){ w.close(); return; } v0 = '否'; }
+    w.body.querySelectorAll('.bigseg button').forEach(x => x.classList.toggle('on', x===b)); w.body.querySelector('[data-nt]').classList.remove('hide');
+  };
+}
+/* 日付の見出し */
+function dayMenu(d, day){
+  const r = d.byDay[day];
+  const w = openWin({ title:mdText(day)+'（'+d.shift+'）', body:'<div style="display:grid;gap:10px"><button type="button" class="btn" data-k="良">未記入をすべて ○ にする</button><button type="button" class="btn" data-k="－">未記入をすべて － にする</button>'+(r ? '<button type="button" class="btn" data-k="open">この日の点検を開く（署名など）</button>' : '')+'</div><p class="muted" style="margin-bottom:0">数値の項目は変わりません。実際に点検した日だけ入れてください。</p>', buttons:[{ label:'閉じる' }] });
+  w.body.onclick = e => {
+    const b = e.target.closest('[data-k]'); if(!b) return; w.close();
+    if(b.dataset.k==='open'){ openRecord(r.id, 'month'); return; }
+    monthApply(day, x => { let n = 0; allItems(x.snap).forEach(it => { if(it.kind!=='num' && !itemOff(x, it) && !(x.ans[it.id]||{}).v){ x.ans[it.id] = Object.assign({}, x.ans[it.id], { v:b.dataset.k }); n++; } }); if(!n){ toast('未記入の項目はありません'); return false; } });
+  };
+}
+/* 測定値の1行（足す・直す） */
+function measureEdit(d, day, rec, ri){
+  const cols = d.t.measure.cols, isNew = !rec, was = rec ? JSON.stringify(rec.rows[ri]) : '', last = d.rows[d.rows.length-1];
+  const rw = rec ? clone(rec.rows[ri]) : { time:d.ym+'-'+pad2(day)===todayStr() ? nowHM() : '', place:last ? last.rw.place : '', pos:'', vals:{} };
+  const ok = w => {
+    rw.time = w.body.querySelector('[data-g=time]').value; rw.place = w.body.querySelector('[data-pk]').value.trim(); rw.pos = w.body.querySelector('select').value;
+    if(!cols.some(c => rw.vals[c.key]!=null && rw.vals[c.key]!=='')){ toast('測定値を1つ以上入れてください'); return; }
+    if(!rw.time){ toast('測定した時刻を入れてください'); return; }
+    if(monthApply(day, x => { x.rows = x.rows||[]; if(isNew) x.rows.push(rw); else if(JSON.stringify(x.rows[ri])===was) x.rows[ri] = rw; else { toast('ほかの人がこの行を直しました。もう一度開いてください'); return false; } }, rec && rec.id)) w.close();
+  };
+  const btn = [{ label:'やめる' }];
+  if(!isNew) btn.push({ label:'削除', danger:true, fn:w => { if(!confirm('この測定値の行を消しますか？')) return; monthApply(day, x => { if(JSON.stringify(x.rows[ri])!==was) return false; x.rows.splice(ri, 1); }, rec.id); w.close(); } });
+  btn.push({ label:'決定', pri:true, fn:ok });
+  const w = openWin({ title:mdText(day)+'（'+d.shift+'）の測定値', buttons:btn, body:
+    '<div class="grid"><div><label>時刻</label><input type="time" data-g="time" value="'+esc(rw.time)+'"></div><div><label>位置</label><select>'+['','上','中','下','坑内','切羽'].map(v => '<option'+(rw.pos===v?' selected':'')+'>'+v+'</option>').join('')+'</select></div>'
+    + '<div style="grid-column:1/-1"><label>測定場所</label>'+pkField('mplace', '', rw.place, '立坑名', '測定場所')+'</div></div><div data-vs style="margin-top:10px"></div>' });
+  const draw = () => { w.body.querySelector('[data-vs]').innerHTML = cols.map(c => { const v = rw.vals[c.key]??''; return '<div class="irow" style="padding:6px 0;border-top:1px solid var(--line)"><div class="itxt">'+esc(c.label)+'<small>基準 '+esc(limitText(c)||'なし')+'</small></div>'+judgeBadge(judgeNum(v, c))+' '+numBtn('data-c="'+esc(c.key)+'"', v, c.unit)+'</div>'; }).join(''); };
+  w.body.addEventListener('click', e => { const b = e.target.closest('[data-c]'); if(!b) return; const c = cols.find(x => x.key===b.dataset.c); pickWheel(c.label, c, rw.vals[c.key], v => { rw.vals[c.key] = v; draw(); }); });
+  draw();
+}
 $('#m-pdf').onclick = () => {
   const d = monthData(); if(!d) return;
   if(!d.recs.length && !confirm('この月の記録がありません。空の表を印刷しますか？')) return;
@@ -1549,7 +1942,7 @@ function recordPrintHtml(r){
       no++;
       let res = '', note = '', bad = false;
       if(itemOff(r, it)){ res = '対象外'; }
-      else if(it.kind==='num'){ const v = (r.nums||{})[it.id] ?? ''; const j = judgeNum(v, it); res = v!=='' ? esc(v)+' '+esc(it.unit||'') : ''; bad = j==='NG'; note = j==='NG' ? '基準外（'+limitText(it)+'）' : j==='注意' ? '注意' : ''; if(isWbgt(it) && v!==''){ note = [wbgtLevel(v), note, (r.numSrc||{})[it.id]].filter(Boolean).join('　'); } }
+      else if(it.kind==='num'){ const v = (r.nums||{})[it.id] ?? ''; const j = judgeNum(v, it); res = v!=='' ? esc(BOUND.test(v) ? fmtNum(v, it.unit) : v+' '+(it.unit||'')) : ''; bad = j==='NG'; note = j==='NG' ? '基準外（'+limitText(it)+'）' : j==='注意' ? '注意' : ''; if(isWbgt(it) && v!==''){ note = [wbgtLevel(v), note, (r.numSrc||{})[it.id]].filter(Boolean).join('　'); } }
       else { const a = (r.ans||{})[it.id] || {}; res = a.v==='良' ? '○' : a.v==='否' ? '×' : a.v==='－' ? '－' : ''; bad = a.v==='否'; note = a.note || ''; }
       h += '<tr><td class="c">'+no+'</td><td'+(res===''?' class="blank"':'')+'>'+esc(it.text)+(res===''?'（未記入）':'')+'</td><td class="'+(bad?'x':'c')+'">'+res+'</td><td>'+esc(note)+'</td></tr>';
     });
@@ -1656,7 +2049,7 @@ function monthXlsx(d){
   const W = d.days + 2, last = colName(W-1);
   const rows = [], merges = [];
   rows.push([{ v:d.t.name+'　'+d.y+'年'+d.mo+'月', s:3 }]); merges.push('A1:'+last+'1');
-  rows.push([{ v:'現場：'+d.site+(d.target ? '　　'+targetLabel(d.t)+'：'+d.target : '')+(d.variant ? '　　'+(d.t.variantLabel||'方式')+'：'+d.variant : '') }]); merges.push('A2:'+last+'2');
+  rows.push([{ v:'現場：'+d.site+(d.shift ? '　　'+d.shift : '')+(d.target ? '　　'+targetLabel(d.t)+'：'+d.target : '')+(d.variant ? '　　'+(d.t.variantLabel||'方式')+'：'+d.variant : '') }]); merges.push('A2:'+last+'2');
   rows.push([{ v:d.t.law||'' }]); merges.push('A3:'+last+'3');
   rows.push([]);
   const head = [{ v:'No', s:2 }, { v:'点検項目', s:2 }]; for(let i=1;i<=d.days;i++) head.push({ v:i, s:2 }); rows.push(head);
@@ -1949,6 +2342,12 @@ function cloudIds(){ const c = cloudCfg(); return { tenant:c.tenant || CLOUD_PRE
 function cloudUser(){ return cloudCfg().user || ''; }
 function cloudSites(){ return Object.keys(cloudCfg().sites); }
 const stampNow = () => { const n = new Date(); return n.getFullYear()+'-'+pad2(n.getMonth()+1)+'-'+pad2(n.getDate())+' '+pad2(n.getHours())+':'+pad2(n.getMinutes())+':'+pad2(n.getSeconds()); };
+/* 保存の時刻。同じ秒のうちに続けて直しても前より必ず新しくする（同じだと、直した分が共有に送られない） */
+function nextStamp(prev){
+  const s = stampNow(); if(!prev || s > prev) return s;
+  const d = new Date(prev.replace(' ','T')); d.setSeconds(d.getSeconds()+1);
+  return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())+' '+pad2(d.getHours())+':'+pad2(d.getMinutes())+':'+pad2(d.getSeconds());
+}
 /* 保存・コピー・取り込み・削除のあとに呼ぶ：共有している現場なら上げる印を付けて、少し後に同期 */
 function planTouched(site){ cloudCfg().planDirty[site] = 1; }
 function cloudOn(){ return !!(cloudSites().length || cloudCfg().root); }
@@ -2208,6 +2607,7 @@ async function syncAll(quiet){
   save();
   if(view==='home') renderHome(); else renderCloudBar();
   if(view==='list') renderList();
+  if(view==='month' && !winStack.length) renderMonth();
   if(view==='set' && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||'')) renderSet(); else if(view==='set') renderCloudSet();
   if(cloudAgain && !errs.length) cloudSoon();
 }
