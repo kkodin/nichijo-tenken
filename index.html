@@ -158,8 +158,13 @@ body:has(.modal.on),body:has(#m-ed.on){overflow:hidden}
 .numbtn{border:1px solid var(--line);background:#fff;border-radius:8px;min-width:76px;padding:9px 8px;font-size:16px;font-family:inherit;color:var(--ink);cursor:pointer;font-variant-numeric:tabular-nums;white-space:nowrap}
 .numbtn.none{color:#8a919c;font-size:13px}
 .mtbl select{min-width:66px}
-.mtbl .pkw{min-width:120px}
+.mtbl .pkw{min-width:132px}
 @media(pointer:coarse){ .mtbl .pkw button{display:none} .mtbl .pkw{min-width:96px} }
+.mt{border:1px solid var(--line);border-radius:10px;padding:8px;margin:0 0 10px;background:#fafbfc}
+.mth{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:flex-end;margin-bottom:8px}
+.mth>b{align-self:center;font-size:14px} .mth label{margin:0 0 2px} .mth .pl{flex:1 1 170px;min-width:0} .mth .tm{flex:0 0 116px}
+.mth .need input{border-color:var(--ng)}
+.mtf{display:flex;gap:8px;justify-content:space-between;margin-top:8px}
 .mtbl .numbtn{width:100%;min-width:66px;padding:7px 3px;font-size:15px}
 .bigseg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .bigseg button{border:2px solid var(--line);background:#fff;border-radius:12px;padding:12px 4px;font-size:30px;line-height:1.1;font-weight:700;font-family:inherit;cursor:pointer;color:var(--sub)}
@@ -184,6 +189,18 @@ body:has(.modal.on),body:has(#m-ed.on){overflow:hidden}
 .mgrid.ed th.sun{color:var(--ng)} .mgrid.ed th.sat{color:var(--accent)}
 .mgrid.ed th.tod{background:#d7e7fa}
 .mgrid.ed td.add{color:#9aa3af}
+.mgrid.ed td.gsel{background:#dbe9fb}
+.mgrid.ed td.gact{position:relative;background:#fff;box-shadow:inset 0 0 0 2px #1a7f4b}
+.gdd{position:absolute;left:100%;bottom:0;width:20px;height:24px;line-height:24px;font-size:10px;background:#e9edf2;border:1px solid #9aa3af;color:#333;text-align:center;cursor:pointer;z-index:1}
+#m-cin{position:absolute;box-sizing:border-box;z-index:5;opacity:0;pointer-events:none;border:2px solid #1a7f4b;border-radius:0;padding:0 4px;margin:0;font-size:16px;background:#fff;min-width:0;left:0;top:0;width:44px}
+#m-cin.on{opacity:1;pointer-events:auto}
+#m-dd{position:fixed;z-index:60;display:none;min-width:170px;max-height:300px;overflow:auto;background:#fff;border:1px solid #8a919c;box-shadow:0 4px 14px rgba(0,0,0,.2)}
+#m-dd.on{display:block}
+#m-dd div{display:flex;gap:10px;align-items:center;padding:7px 12px;font-size:15px;cursor:pointer;white-space:nowrap}
+#m-dd div b{min-width:20px} #m-dd div span{color:var(--mut,#667);font-size:13px}
+#m-dd div.on{background:#1f6fd6;color:#fff} #m-dd div.on span{color:#fff}
+.edhint{flex:1 0 100%;font-size:12px;color:#5b6470}
+@media(pointer:coarse){ .edhint{display:none} }
 @media(min-width:800px){ .mgrid.ed td.l,.mgrid.ed th.l{width:300px;min-width:300px;max-width:300px;font-size:13px} }
 /* 現場の一覧（共有） */
 .spop{width:min(420px,calc(100vw - 50px));max-height:60vh;overflow-y:auto}
@@ -426,7 +443,8 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
   <button data-v="set"><b>⚙</b>設定</button>
 </nav>
 
-<div id="m-ed"><div class="edbar" id="m-edbar"></div><div id="m-edbody"></div></div>
+<div id="m-ed"><div class="edbar" id="m-edbar"></div><div id="m-edbody"></div><input id="m-cin" autocomplete="off" aria-label="選んだマスの入力"></div>
+<div id="m-dd" role="listbox"></div>
 
 <datalist id="dl-site"></datalist>
 <datalist id="dl-worker"></datalist>
@@ -455,7 +473,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <script src="vendor/msal-browser-4.30.0.min.js"></script>
 <script>
 'use strict';
-const APP_VER = 'Vr006';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
+const APP_VER = 'Vr007';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
 /* build.py が 共通マスタ（現場・作業員・機械）で置き換える。公開用にビルドすると null */
 const EMBED = null;
 /* 公開用ビルドだけ true（ホーム画面に追加・オフライン起動）。build.py --public が置き換える */
@@ -504,6 +522,7 @@ function T(id, name, opt, secs){
     }) }); })
   });
 }
+const KIKAI_GEN = '設備一般（ポンプ・推進・揚重）';
 const STD_TPLS = [
   T('kaishi', '作業開始前点検（現場）', { law:'作業開始前・毎日', signers:['点検者','職長・確認者'] }, [
     ['全般', ['KY活動・作業手順の周知','作業員の健康状態（体調・飲酒）','保護具の着用（ヘルメット・安全帯・安全靴）','作業主任者・有資格者の配置']],
@@ -563,15 +582,43 @@ const STD_TPLS = [
     ['配線・器具', ['移動電線・キャブタイヤの被覆の損傷','コンセント・プラグの損傷','電線の養生（車両通過部・水たまり）','投光器・照明器具の損傷']],
     ['発電機・溶接機', ['発電機の燃料・オイル・漏れ','発電機の接地','交流アーク溶接機の自動電撃防止装置の作動','溶接ホルダー・ケーブルの損傷']]
   ]),
-  T('kikai', '機械設備点検', { target:'place', law:'クレーン則 第36条 ほか　作業開始前' }, [
-    ['ポンプ・換気', ['排水ポンプの作動・ホースの損傷','送風機（換気）の作動・ダクトの損傷']],
-    ['推進設備', ['推進ジャッキ・油圧ユニットの油漏れ','圧力計の表示','泥水・滑材プラントの作動','非常停止ボタンの作動']],
-    ['揚重設備', ['クレーン・ホイストのブレーキ・巻過防止装置','玉掛け用具（ワイヤ・スリング・シャックル）の損傷','回転部・駆動部の覆い']]
+  /* 機械の種類を選ぶと、その機械の項目だけ出る（Vr007）。multi＝同じ日・同じ場所でも、種類ごとに別の記録にする。
+     noVariant＝種類を選ぶ前（Vr006 まで）の記録の扱い。はじめの3区分の id（kikai-1〜9）は前からのもの。区分を足すときは id の接頭辞を付ける */
+  T('kikai', '機械設備点検', { target:'place', targetLabel:'機械・場所', targetPh:'例：発電機 No.1・発進立坑', law:'クレーン則 第36条・安衛則 第352条（溶接機）ほか　作業開始前',
+      variantLabel:'機械の種類', multi:true, noVariant:KIKAI_GEN, variants:[KIKAI_GEN,'エンジンコンプレッサ','発電機','エンジンウェルダ','アーク溶接機','ロータリーポンプ','グラウトミキサー'] }, [
+    ['ポンプ・換気', ['排水ポンプの作動・ホースの損傷','送風機（換気）の作動・ダクトの損傷'], [KIKAI_GEN]],
+    ['推進設備', ['推進ジャッキ・油圧ユニットの油漏れ','圧力計の表示','泥水・滑材プラントの作動','非常停止ボタンの作動'], [KIKAI_GEN]],
+    ['揚重設備', ['クレーン・ホイストのブレーキ・巻過防止装置','玉掛け用具（ワイヤ・スリング・シャックル）の損傷','回転部・駆動部の覆い'], [KIKAI_GEN]],
+    ['エンジンコンプレッサ（始動前）', ['水平に据えてあるか・輪止め','燃料の量・漏れ','エンジンオイル・コンプレッサオイルの量・漏れ','冷却水の量・漏れ','ファンベルトの張り・損傷','エアホース・継手の損傷・抜け止め'], ['エンジンコンプレッサ'], 'ec'],
+    ['エンジンコンプレッサ（始動後）', ['圧力計の表示・安全弁の作動','空気漏れ','異音・異常振動・排気の色','計器・警報ランプ・非常停止の作動','排気がこもらないか（換気）・まわりの可燃物'], ['エンジンコンプレッサ'], 'ecr'],
+    ['発電機（始動前）', ['水平に据えてあるか・雨や水たまりの対策','燃料の量・漏れ','エンジンオイルの量・漏れ','冷却水の量・漏れ','バッテリの液量・端子の緩み','接地（アース）の接続','出力端子・ケーブル・コンセントの損傷・端子カバー'], ['発電機'], 'gn'],
+    ['発電機（始動後）', ['電圧・周波数の表示','漏電遮断器の作動（テストボタン）','異音・異常振動・排気の色','計器・警報ランプ・非常停止の作動','排気がこもらないか（換気）・まわりの可燃物'], ['発電機'], 'gnr'],
+    ['エンジンウェルダ（始動前）', ['水平に据えてあるか・雨や水たまりの対策','燃料の量・漏れ','エンジンオイル・冷却水の量・漏れ','接地（アース）の接続','溶接棒ホルダーの絶縁・損傷','溶接ケーブル・帰線の被覆の損傷・接続部の緩み'], ['エンジンウェルダ'], 'ew'],
+    ['エンジンウェルダ（始動後）', ['電流の調整・計器の表示','電撃防止機能・漏電遮断器の作動','異音・異常振動・排気の色','排気がこもらないか（換気）'], ['エンジンウェルダ'], 'ewr'],
+    ['エンジンウェルダ（溶接作業）', ['保護具（遮光面・革手袋・防じんマスク）','まわりの可燃物・火花の養生・消火器'], ['エンジンウェルダ'], 'ews'],
+    ['アーク溶接機（本体）', ['自動電撃防止装置の作動（テストボタン）','漏電遮断器の作動（テストボタン）','本体・外箱の接地（アース）の接続','1次側・2次側の端子の緩み・絶縁カバー','本体の損傷・異音・過熱','雨・水たまりの対策'], ['アーク溶接機'], 'aw'],
+    ['アーク溶接機（ケーブル・ホルダー）', ['溶接棒ホルダーの絶縁・損傷','溶接ケーブルの被覆の損傷・接続部の緩み','帰線（アースクランプ）の接続'], ['アーク溶接機'], 'awc'],
+    ['アーク溶接機（溶接作業）', ['保護具（遮光面・革手袋・防じんマスク）','まわりの可燃物・火花の養生・消火器','換気（坑内・狭い場所）'], ['アーク溶接機'], 'aws'],
+    ['ロータリーポンプ（始動前）', ['据付け・固定の状態','電源ケーブル・接地・漏電遮断器','回転部・ベルトの覆い','オイル・グリスの量・漏れ','吸込・吐出ホースの損傷・継手の抜け止め','前回の材料の固着・詰まり（洗浄の状態）'], ['ロータリーポンプ'], 'rp'],
+    ['ロータリーポンプ（始動後）', ['回転方向・異音・異常振動','圧力計の表示','軸まわり・継手からの漏れ','バルブ・逃し弁の作動','停止スイッチの作動'], ['ロータリーポンプ'], 'rpr'],
+    ['グラウトミキサー（始動前）', ['据付け・固定の状態','電源ケーブル・接地・漏電遮断器','投入口のふた・格子（巻き込まれ防止）','回転部・ベルトの覆い','羽根・槽の損傷・材料の固着','排出弁・ホースの損傷・漏れ'], ['グラウトミキサー'], 'gm'],
+    ['グラウトミキサー（始動後）', ['回転方向・異音・異常振動','停止スイッチ・非常停止の作動','点検・清掃のとき電源を切る決まりの周知','保護具（保護めがね・防じんマスク・手袋）'], ['グラウトミキサー'], 'gmr']
   ])
 ];
 const TARGET_LABEL = { none:'現場全体', machine:'機械', place:'設備・場所' };
 const targetLabel = t => t.targetLabel || TARGET_LABEL[t.target];
 /* 方式（土留方式など）で区分を絞る。only の無い区分は共通 */
+/* 記録の方式。機械の種類ができる前の機械設備点検は「設備一般」とみなす */
+const recVar = (t, r) => r.variant || (t.noVariant && !((r.snap||{}).variants||[]).length ? t.noVariant : '');
+/* 一覧に出す対象の名前。種類ごとに記録が分かれる点検表は、名前に種類が入っていなければ添える */
+const recTarget = r => { const v = r.snap && r.snap.multi ? r.variant : ''; return v && v!==r.snap.noVariant && !(r.target||'').includes(v) ? (r.target||'')+'（'+v+'）' : r.target||''; };
+/* 機械の名前から機械の種類を読み取る（分からなければ空） */
+function kikaiVariant(t, name){
+  if(!t.multi || !name) return '';
+  const hit = [['エンジンウェルダ', /ウェルダ|ウエルダ|エンジン溶接/], ['エンジンコンプレッサ', /コンプレッサ/], ['発電機', /発電機/], ['アーク溶接機', /溶接機/],
+               ['ロータリーポンプ', /ロータリー.*ポンプ/], ['グラウトミキサー', /グラウト.*ミキサ/], [t.noVariant, /排水ポンプ|水中ポンプ|送風機|ホイスト|プラント/]].find(([v, re]) => (t.variants||[]).includes(v) && re.test(name));
+  return hit ? hit[0] : '';
+}
 const sectionsFor = (t, variant) => (t.sectionsAll || t.sections).filter(sec => !sec.only || !sec.only.length || sec.only.includes(variant));
 
 /* ============================================================
@@ -593,7 +640,7 @@ function load(){
 /* 版で増やした標準の点検表・方式・区分・項目を、端末に保存済みの点検表へ足す（1回だけ。d.stdRev で覚える）。
    足すのは MERGE に書いた点検表だけ。区分は見出しで、項目は id で突き合わせ、無いものだけ足す（手で直した文言はそのまま） */
 function mergeStd(d){
-  const STD_REV = 4;   /* 関数の中に置く（load() は const の宣言より先に動くため） */
+  const STD_REV = 5;   /* 関数の中に置く（load() は const の宣言より先に動くため） */
   if((d.stdRev||0) >= STD_REV) return;
   const MERGE = { 3:['jiyama_kaisaku','jiyama_tatekou','hosou'], 4:['jiyama_tatekou'] };
   const ids = Object.keys(MERGE).filter(v => +v > (d.stdRev||0)).flatMap(v => MERGE[v]);
@@ -614,6 +661,15 @@ function mergeStd(d){
       ss.items.forEach(it => { if(!ts.items.some(x => x.id===it.id)) ts.items.push(clone(it)); });
     });
   });
+  /* 5：機械設備点検に機械の種類を足す。前からある区分（手で足したものも）は「設備一般」にし、消した区分・項目は戻さない */
+  const k5 = (d.stdRev||0) < 5 && d.tpls.find(x => x.id==='kikai');
+  if(k5 && !k5.multi){
+    const std = STD_TPLS.find(x => x.id==='kikai');
+    k5.sections.forEach(s => { if(!s.only || !s.only.length) s.only = [std.noVariant]; });
+    k5.sections.push(...clone(std.sections.filter(s => !s.only.includes(std.noVariant))));
+    ['variantLabel','variants','multi','noVariant','targetLabel','targetPh'].forEach(k => { k5[k] = clone(std[k]); });
+    if(k5.law==='クレーン則 第36条 ほか　作業開始前') k5.law = std.law;
+  }
   d.stdRev = STD_REV;
 }
 function save(){
@@ -702,7 +758,7 @@ const serialHM = v => { const m = Math.round((v % 1) * 1440) % 1440; return pad2
 /* 機械の分類（どの点検表の対象か） */
 const MACHINE_CLASS = [
   ['hoan',  /電光|回転灯|矢印|ライト|コーン|標識|看板|バリケード/],
-  ['denki', /発電機|溶接/],
+  ['denki', /発電機|溶接|ウェルダ|ウエルダ/],
   ['kikai', /プラント|コンプレッサ|切断機|ポンプ|送風機|ミキサ|ホイスト/],
   ['juki',  /バックホウ|ユンボ|ニブラ|ダンプ|ローダ|クレーン|ローラ|フィニッシャ|切削機|規制車|回送車|運搬車|高所作業車|区画線|トラック|重機|ブレーカ/]
 ];
@@ -809,7 +865,7 @@ function targetChips(t, np, nd){
     if(nd) nd.machines.filter(m => m.cls === 'juki').forEach(m => push(m.label));
   } else if(t.target === 'place' && nd){
     const cls = t.id === 'denki' ? 'denki' : t.id === 'kikai' ? 'kikai' : '';
-    if(cls) nd.machines.filter(m => m.cls === cls).forEach(m => push(m.label));
+    if(cls) nd.machines.filter(m => m.cls === cls || (cls==='kikai' && /発電機|溶接機|ウェルダ|ウエルダ/.test(m.label))).forEach(m => push(m.label));   /* 発電機・溶接機は、電気と機械の両方に出す */
   }
   return out;
 }
@@ -829,7 +885,7 @@ const winStack = [];
 function openWin(o){
   const m = document.createElement('div'); m.className = 'modal on'; m.style.zIndex = 110 + winStack.length*5;
   m.innerHTML = '<div class="box fw" role="dialog" style="max-width:'+(o.width||420)+'px"><div class="fwh"><b class="fwt">'+esc(o.title)+'</b><span class="fwb"></span></div><div class="fwc">'+o.body+'</div></div>';
-  const w = { el:m, body:m.querySelector('.fwc'), close(){ m.remove(); const i = winStack.indexOf(w); if(i>=0) winStack.splice(i, 1); } };
+  const w = { el:m, body:m.querySelector('.fwc'), close(){ m.remove(); const i = winStack.indexOf(w); if(i>=0) winStack.splice(i, 1); if(gs && !winStack.length) gFocus(); } };
   w.btns = o.buttons.map(b => { const x = document.createElement('button'); x.type = 'button'; x.className = 'btn sm'+(b.pri?' pri':'')+(b.danger?' danger':''); x.textContent = b.label; x.onclick = () => (b.fn ? b.fn(w) : w.close()); m.querySelector('.fwb').append(x); return x; });
   document.body.append(m); winStack.push(w);
   return w;
@@ -862,7 +918,7 @@ function remember(kind, v){
 function rememberRec(r){
   (r.signs||[]).slice().reverse().forEach(s => remember('person', s.name));
   if(r.snap.target==='machine') remember('equip', r.target); else if(r.snap.target==='place') remember('place:'+r.tplId, r.target);
-  (r.rows||[]).forEach(w => remember('mplace', w.place));
+  (r.rows||[]).forEach(w => { remember('mplace', w.place); if(!MPOS.includes(w.pos)) remember('mpos', w.pos); });
 }
 if(!db.hist){ db.hist = {}; db.records.slice().sort((a,b) => (a.updated||'').localeCompare(b.updated||'')).forEach(rememberRec); }
 function candidates(kind){
@@ -870,6 +926,7 @@ function candidates(kind){
   (h[kind]||[]).forEach(add);
   if(kind==='person'){ const c = ctx(), np = c.site ? nippouFor(c.date, c.site, c.shift) : null; (np ? np.workers||[] : []).forEach(w => add(w.name)); activeWorkers().forEach(add); }
   if(kind==='equip') equipNames().forEach(add);
+  if(kind==='mpos') MPOS.forEach(add);
   if(kind==='mplace') Object.keys(h).filter(k => k.startsWith('place:jiyama')).forEach(k => h[k].forEach(add));
   return out;
 }
@@ -1180,7 +1237,7 @@ function renderHome(){
       + '<div><div class="nm">'+esc(t.name)+'</div>'
       + (sug ? '<div class="sug">日誌より：'+esc(sug)+'</div>' : '') + '<div class="law">'+esc(t.law||'')+'</div></div><div class="st">'+st+'</div></div>';
     if(extra && on) h += '<div class="recs">'+extra+'</div>';
-    if(rs.length) h += '<div class="recs">'+rs.map(r => '<a href="#" data-open="'+r.id+'">'+esc(r.target||'記録')+'（'+esc(recTime(r))+'）を開く</a>').join('')+'</div>';
+    if(rs.length) h += '<div class="recs">'+rs.map(r => '<a href="#" data-open="'+r.id+'">'+esc(recTarget(r)||'記録')+'（'+esc(recTime(r))+'）を開く</a>').join('')+'</div>';
   });
   $('#h-list').innerHTML = h;
   renderCloudBar();
@@ -1228,11 +1285,11 @@ function newRecord(tplId, target){
 function makeRecord(tplId, c){
   const t = tplById(tplId), target = c.target||'';
   const snap = clone({ name:t.name, law:t.law, target:t.target, targetLabel:t.targetLabel, targetPh:t.targetPh, signers:t.signers, sections:t.sections, measure:t.measure,
-                       variantLabel:t.variantLabel, variants:t.variants, sectionsAll: t.variants && t.variants.length ? t.sections : undefined });
+                       variantLabel:t.variantLabel, variants:t.variants, multi:t.multi, noVariant:t.noVariant, sectionsAll: t.variants && t.variants.length ? t.sections : undefined });
   let variant = '';
   if(snap.variants && snap.variants.length){
-    const prev = db.records.filter(r => r.tplId===tplId && r.site===c.site && (!target || r.target===target) && r.variant).sort((a,b) => (a.date+a.updated).localeCompare(b.date+b.updated)).pop();
-    variant = c.variant || nisshiVariant(t, nisshiFor(c.date, c.site, c.shift)) || (prev ? prev.variant : '');   /* 日誌に書いてあればそれ、無ければ前回 */
+    const prev = db.records.filter(r => r.tplId===tplId && r.site===c.site && (t.multi ? target && r.target===target : !target || r.target===target) && r.variant).sort((a,b) => (a.date+a.updated).localeCompare(b.date+b.updated)).pop();
+    variant = c.variant || nisshiVariant(t, nisshiFor(c.date, c.site, c.shift)) || kikaiVariant(t, target) || (prev ? prev.variant : '');   /* 日誌に書いてあればそれ、無ければ前回 */
     snap.sections = sectionsFor(snap, variant);
   }
   const r = { id:null, tplId, tplName:t.name, date:c.date, time:nowHM(), shift:c.shift, site:c.site, weather:c.weather||'', target, meter:'', variant,
@@ -1245,7 +1302,31 @@ function openRecord(id, back){
   const r = db.records.find(x => x.id===id); if(!r) return;
   cur = clone(r); dirty = false; formBack = back || 'home'; renderForm(); show('form');
 }
-function blankRow(){ return { time:nowHM(), place:'', pos:'', vals:{} }; }
+function blankRow(){ return { time:nowHM(), place:'', pos:'', vals:{}, g:newId('g') }; }
+/* 測定値は「表」に分かれる（Vr007）。1回の測定＝1つの表：時刻と測定場所は表で1つ、行は位置（上・中・下…）。
+   記録の中では今までどおり rows に1行ずつ並べ、同じ表の行は g（表の番号）・時刻・測定場所が同じ。g の無い前の記録は時刻と場所でまとめる */
+const MPOS = ['上','中','下','坑内','切羽'];   /* 位置の初めからある候補。自由に書けて、書いた言葉も次から候補に出る */
+function measGroups(rows){
+  const out = [];
+  (rows||[]).forEach((rw, i) => { const k = (rw.g||'')+'|'+(rw.time||'')+'|'+(rw.place||''); let x = out.find(y => y.k===k); if(!x) out.push(x = { k, time:rw.time||'', place:rw.place||'', idx:[] }); x.idx.push(i); });
+  return out;
+}
+const hasVals = rw => Object.values(rw.vals||{}).some(v => v!=='' && v!=null);
+/* 保存の前の整理：値の無い行を外し（場所だけ書いた表は1行残す）、表を時刻の順に並べる */
+function tidyRows(rows){
+  return measGroups(rows).map(x => { const rs = x.idx.map(i => rows[i]), v = rs.filter(hasVals); return { time:x.time||'99', rs:v.length ? v : x.place ? rs.slice(0, 1) : [] }; })
+    .sort((a, b) => a.time<b.time ? -1 : a.time>b.time ? 1 : 0).flatMap(x => x.rs);
+}
+const rowJudge = js => js.includes('NG') ? '基準外' : js.includes('注意') ? '注意' : js.some(Boolean) ? '良' : '';
+/* 次に足す行の位置：上→中→下 */
+const nextPos = rs => ({ '上':'中', '中':'下' })[(rs[rs.length-1]||{}).pos] || '';
+/* 表の中身（位置×測定値）。at(行番号, 列) はボタンに付ける属性 */
+function measTable(cols, rs, no){
+  return '<div class="scroll"><table class="mtbl"><thead><tr><th>位置</th>'+cols.map(c => '<th>'+esc(c.label)+'<br>'+esc(c.unit||'')+'</th>').join('')+'<th></th></tr></thead><tbody>'
+    + rs.map((rw, n) => { const i = no[n]; return '<tr><td>'+pkField('mpos', 'data-row="'+i+'" data-rf="pos" aria-label="位置"', rw.pos||'', '上・中・下など', '測定位置')+'</td>'
+      + cols.map(c => { const v = (rw.vals||{})[c.key] ?? '', j = judgeNum(v, c); return '<td class="'+(j==='NG'?'ng':j==='注意'?'warn':'')+'">'+numBtn('data-wrow="'+i+'" data-wcol="'+c.key+'"', v, '').replace('押して選ぶ', '選ぶ')+'</td>'; }).join('')
+      + '<td>'+(rs.length>1 ? '<button class="btn sm" data-delrow="'+i+'" title="この行を消す">×</button>' : '')+'</td></tr>'; }).join('')+'</tbody></table></div>';
+}
 function renderForm(){
   const r = cur, s = r.snap;
   let h = '<div class="formhead"><div style="flex:1"><h2>'+esc(s.name)+'</h2><div class="muted">'+esc(s.law||'')+'</div>'
@@ -1255,6 +1336,10 @@ function renderForm(){
   h += '<div><label>日付</label><input type="date" data-f="date" value="'+esc(r.date)+'"></div>';
   h += '<div><label>昼夜</label><select data-f="shift">'+['昼','夜'].map(v => '<option'+(r.shift===v?' selected':'')+'>'+v+'</option>').join('')+'</select></div>';
   h += '<div><label>点検時刻</label><input type="time" data-f="time" value="'+esc(recTime(r))+'"></div>';
+  const vh = !(s.variants && s.variants.length) ? '' :
+    '<div style="grid-column:1/-1"><label>'+esc(s.variantLabel||'方式')+'</label><select data-variant'+(r.variant?'':' style="border-color:var(--ng);color:var(--ng);font-weight:700"')+'><option value="">選んでください</option>'
+      + s.variants.map(v => '<option'+(r.variant===v?' selected':'')+'>'+esc(v)+'</option>').join('') + '</select></div>';
+  if(s.multi) h += vh;   /* 機械の種類は、名前より先に選ぶ */
   if(s.target==='machine'){
     h += '<div style="grid-column:1/-1"><label>機械（名称・規格）</label>'+pkField('equip', 'data-f="target"'+(COARSE?'':' list="dl-equip"'), r.target, '例：バックホウ 0.25m3', '機械')+'</div>';
     h += '<div><label>管理番号・リース№</label><input data-f="lno" value="'+esc(r.lno||'')+'"></div>';
@@ -1262,12 +1347,10 @@ function renderForm(){
   } else if(s.target==='place'){
     h += '<div style="grid-column:1/-1"><label>'+esc(targetLabel(s))+'</label>'+pkField('place:'+r.tplId, 'data-f="target"', r.target, s.targetPh||'例：発進立坑 分電盤', targetLabel(s))+'</div>';
   }
-  if(s.variants && s.variants.length){
-    h += '<div style="grid-column:1/-1"><label>'+esc(s.variantLabel||'方式')+'</label><select data-variant'+(r.variant?'':' style="border-color:var(--ng);color:var(--ng);font-weight:700"')+'><option value="">選んでください</option>'
-      + s.variants.map(v => '<option'+(r.variant===v?' selected':'')+'>'+esc(v)+'</option>').join('') + '</select></div>';
-  }
+  if(!s.multi) h += vh;
   h += '</div></div>';
 
+  if(vh && !r.variant && !s.sections.length) h += '<div class="card"><p class="muted" style="margin:0">上の「'+esc(s.variantLabel||'方式')+'」を選ぶと、点検項目が出ます。</p></div>';
   s.sections.forEach((sec, si) => {
     h += '<div class="card sec"><div class="sech"><h3>'+esc(sec.title)+'</h3>';
     if(sec.items.some(it => it.kind!=='num')) h += '<span><button class="btn sm" data-allna="'+si+'">未記入を－</button> <button class="btn sm" data-allok="'+si+'">未記入をすべて良</button></span>';
@@ -1281,7 +1364,7 @@ function renderForm(){
     h += '</div>';
   });
 
-  if(s.measure){ h += '<div class="card"><div class="sech"><h3>測定値</h3><button class="btn sm" id="f-addrow">＋ 行を追加</button></div><div class="scroll" id="f-measure"></div>'
+  if(s.measure){ h += '<div class="card"><div class="sech"><h3>測定値</h3><span class="muted">時刻・測定場所ごとに表を分けます</span></div><div id="f-measure"></div><button class="btn" id="f-addtbl" style="width:100%;margin-bottom:8px">＋ 表を追加（別の時刻・測定場所）</button>'
     + '<p class="muted">'+s.measure.cols.map(c => esc(c.label)+'：'+esc(limitText(c)||'基準なし')).join('　')+'</p></div>'; }
 
   h += '<div class="card"><h3 style="font-size:14px;margin:0 0 6px">特記事項・処置</h3><textarea data-f="remarks" placeholder="不具合の内容、処置、連絡先など">'+esc(r.remarks)+'</textarea></div>';
@@ -1389,21 +1472,16 @@ function importWbgtCsv(text, fname){
 }
 function judgeBadge(j){ return j==='NG' ? '<span class="badge b-ng">基準外</span>' : j==='注意' ? '<span class="badge b-warn">注意</span>' : j==='OK' ? '<span class="badge b-ok">OK</span>' : ''; }
 function renderMeasure(){
-  const m = cur.snap.measure;
-  let h = '<table class="mtbl"><thead><tr><th>時刻</th><th>測定場所</th><th>位置</th>'
-    + m.cols.map(c => '<th>'+esc(c.label)+'<br>'+esc(c.unit||'')+'</th>').join('') + '<th></th></tr></thead><tbody>';
-  cur.rows.forEach((rw, i) => {
-    h += '<tr><td><input type="time" data-row="'+i+'" data-rf="time" value="'+esc(rw.time)+'" style="min-width:92px"></td>'
-      + '<td>'+pkField('mplace', 'data-row="'+i+'" data-rf="place" style="min-width:90px"', rw.place, '立坑名', '測定場所')+'</td>'
-      + '<td><select data-row="'+i+'" data-rf="pos">'+['','上','中','下','坑内','切羽'].map(v => '<option'+(rw.pos===v?' selected':'')+'>'+v+'</option>').join('')+'</select></td>'
-      + m.cols.map(c => { const v = (rw.vals||{})[c.key] ?? '', j = judgeNum(v, c);
-          return '<td class="'+(j==='NG'?'ng':j==='注意'?'warn':'')+'">'+numBtn('data-wrow="'+i+'" data-wcol="'+c.key+'"', v, '').replace('押して選ぶ', '選ぶ')+'</td>'; }).join('')
-      + '<td><button class="btn sm" data-delrow="'+i+'">×</button></td></tr>';
-  });
-  h += '</tbody></table>';
-  $('#f-measure').innerHTML = h;
+  const m = cur.snap.measure; if(!cur.rows.length) cur.rows.push(blankRow());
+  measGroups(cur.rows).forEach(x => { const g = cur.rows[x.idx[0]].g || newId('g'); x.idx.forEach(i => { cur.rows[i].g = g; }); });
+  const gs = measGroups(cur.rows);
+  $('#f-measure').innerHTML = gs.map((x, k) => '<div class="mt"><div class="mth"><b>表'+(k+1)+'</b><div class="tm"><label>時刻</label><input type="time" data-tg="'+k+'" data-tf="time" value="'+esc(x.time)+'"></div>'
+    + '<div class="pl'+(x.place ? '' : ' need')+'"><label>測定場所</label>'+pkField('mplace', 'data-tg="'+k+'" data-tf="place"', x.place, '立坑名など', '測定場所')+'</div></div>'
+    + measTable(m.cols, x.idx.map(i => cur.rows[i]), x.idx)
+    + '<div class="mtf"><button class="btn sm" data-addrow="'+k+'">＋ 行を追加（位置）</button>'+(gs.length>1 ? '<button class="btn sm danger" data-deltbl="'+k+'">この表を消す</button>' : '')+'</div></div>').join('');
 }
 function updateProgress(){
+  if(!allItems(cur.snap).length && (cur.snap.variants||[]).length && !cur.variant){ $('#f-prog').innerHTML = '<span class="badge b-none">未点検</span>'; return; }
   const s = recStatus(cur);
   const done = s.total - Math.min(s.blank, s.total);
   $('#f-prog').innerHTML = badge(s)+'<div style="margin-top:3px;text-align:right">'+done+' / '+s.total+'</div>';
@@ -1434,7 +1512,12 @@ $('#v-form').addEventListener('click', e => {
     pickWheel(c.label, c, rw.vals[c.key], v => { rw.vals[c.key] = v; dirty = true; renderMeasure(); updateProgress(); }); return; }
   const sg = t.closest('[data-sign]'); if(sg){ openSign(+sg.dataset.sign); return; }
   const dr = t.closest('[data-delrow]'); if(dr){ cur.rows.splice(+dr.dataset.delrow, 1); dirty = true; renderMeasure(); updateProgress(); return; }
-  if(t.id==='f-addrow'){ const last = cur.rows[cur.rows.length-1]; const nr = blankRow(); if(last) nr.place = last.place; cur.rows.push(nr); dirty = true; renderMeasure(); return; }
+  const ag = t.closest('[data-addrow]'); if(ag){ const x = measGroups(cur.rows)[+ag.dataset.addrow], rs = x.idx.map(i => cur.rows[i]); cur.rows.splice(x.idx[x.idx.length-1]+1, 0, { time:x.time, place:x.place, pos:nextPos(rs), vals:{}, g:rs[0].g }); dirty = true; renderMeasure(); return; }
+  const dg = t.closest('[data-deltbl]'); if(dg){ const x = measGroups(cur.rows)[+dg.dataset.deltbl]; if(x.idx.some(i => hasVals(cur.rows[i])) && !confirm('表'+(+dg.dataset.deltbl+1)+'（'+[x.time, x.place].filter(Boolean).join(' ')+'）を消しますか？')) return; cur.rows = cur.rows.filter((_, i) => !x.idx.includes(i)); dirty = true; renderMeasure(); updateProgress(); return; }
+  if(t.id==='f-addtbl'){   /* 前の表と同じ位置の行を、値は空で用意する */
+    const gs = measGroups(cur.rows), last = gs[gs.length-1], g = newId('g'), tm = nowHM();
+    (last ? last.idx.map(i => cur.rows[i].pos||'') : ['']).forEach(pos => cur.rows.push({ time:tm, place:'', pos, vals:{}, g })); dirty = true; renderMeasure();
+    const b = $('#f-measure').lastElementChild; b.scrollIntoView({ block:'center' }); return; }
   if(t.id==='f-back'){ if(dirty && !confirm('保存していない入力があります。破棄して戻りますか？')) return; dirty = false; show(formBack); return; }
   if(t.id==='f-save'){ saveRecord(); return; }
   if(t.id==='f-copy'){ if(dirty) saveRecord(true); openCopy(); return; }
@@ -1449,15 +1532,22 @@ $('#v-form').addEventListener('input', e => {
     return; }
   if(t.dataset.note){ const a = cur.ans[t.dataset.note] || {}; a.note = t.value; cur.ans[t.dataset.note] = a; dirty = true; return; }
   if(t.dataset.signname!=null){ cur.signs[+t.dataset.signname].name = t.value; dirty = true; return; }
+  if(t.dataset.tf){ const x = measGroups(cur.rows)[+t.dataset.tg]; if(x) x.idx.forEach(i => { cur.rows[i][t.dataset.tf] = t.value; }); if(t.dataset.tf==='place') t.closest('.pl').classList.toggle('need', !t.value.trim()); dirty = true; return; }
   if(t.dataset.row!=null){
     const rw = cur.rows[+t.dataset.row];
     if(t.dataset.rf) rw[t.dataset.rf] = t.value;
     dirty = true;
   }
 });
+/* 方式を替える。種類ごとの点検表で名前が空（か、前の種類名のまま）なら、種類名を名前にする */
+function setVariant(v){
+  if(cur.snap.multi && (!cur.target.trim() || cur.snap.variants.includes(cur.target))) cur.target = v===cur.snap.noVariant ? '' : v;
+  cur.variant = v; cur.snap.sections = sectionsFor(cur.snap, v); dirty = true; renderForm();
+}
 $('#v-form').addEventListener('change', e => {
   if(e.target.hasAttribute('data-heat')){ cur.heatOn = e.target.checked; cur.heatManual = true; dirty = true; autoWbgt(); refreshHeatItems(); return; }
-  if(e.target.hasAttribute('data-variant')){ cur.variant = e.target.value; cur.snap.sections = sectionsFor(cur.snap, cur.variant); dirty = true; renderForm(); return; }
+  if(e.target.hasAttribute('data-variant')){ setVariant(e.target.value); return; }
+  if(e.target.dataset.f==='target' && cur.snap.multi && !cur.variant){ const v = kikaiVariant(cur.snap, e.target.value); if(v){ cur.target = e.target.value; setVariant(v); return; } }   /* 名前から種類が分かれば選んでおく */
   if(e.target.tagName==='SELECT' && e.target.dataset.rf){ cur.rows[+e.target.dataset.row][e.target.dataset.rf] = e.target.value; dirty = true; } if(e.target.tagName==='SELECT' && e.target.dataset.f){ cur[e.target.dataset.f] = e.target.value; dirty = true; if(e.target.dataset.f==='shift'){ autoWbgt(); refreshWbgtItems(); } }
   const wh = e.target.dataset.wbgth;
   if(wh && e.target.value){ const p = wbgtPick(cur.date, cur.shift, e.target.value==='max' ? 0 : +e.target.value);
@@ -1469,7 +1559,7 @@ $('#v-form').addEventListener('change', e => {
    開いている記録（保存済み）を元に、選んだ日の記録を作る。キーは 現場×日付×昼夜×点検表（×対象）。
    ============================================================ */
 let cp = null;
-function sameKey(r, b, date){ return r.tplId===b.tplId && r.site===b.site && r.shift===b.shift && (r.target||'')===(b.target||'') && r.date===date; }
+function sameKey(r, b, date){ return r.tplId===b.tplId && r.site===b.site && r.shift===b.shift && (r.target||'')===(b.target||'') && (!(b.snap||{}).multi || recVar(b.snap, r)===recVar(b.snap, b)) && r.date===date; }
 function openCopy(){
   cp = { ym: cur.date.slice(0,7), sel: new Set() };
   $('#cp-sign').checked = false; $('#cp-over').checked = false;
@@ -1538,7 +1628,7 @@ function saveRecord(silent){
   if(!r.id){ r.id = newId(); r.created = stamp; }
   r.updated = nextStamp(r.updated); rememberRec(r);
   if(cloudUser()) r.by = cloudUser();
-  r.rows = (r.rows||[]).filter(rw => Object.values(rw.vals||{}).some(v => v!=='' && v!=null) || rw.place);
+  r.rows = tidyRows(r.rows||[]);
   const i = db.records.findIndex(x => x.id===r.id);
   const copy = clone(r);
   if(i>=0) db.records[i] = copy; else db.records.push(copy);
@@ -1601,7 +1691,7 @@ function renderList(){
     .map(r => ({ r, s:recStatus(r) })).filter(o => !st || o.s.st===st)
     .sort((a,b) => (b.r.date+b.r.shift+b.r.updated).localeCompare(a.r.date+a.r.shift+a.r.updated));
   $('#l-body').innerHTML = rs.length ? rs.map(({r,s}) => '<div class="r" data-open="'+r.id+'"><div class="d">'+esc(r.date.slice(5).replace('-','/'))+' '+esc(r.shift)+'<br>'+esc(recTime(r))+'</div>'
-      + '<div class="t"><div><b>'+esc(r.tplName)+'</b>'+(r.target?'　'+esc(r.target):'')+'</div><div class="muted">'+esc(r.site)+'　'+esc((r.signs[0]||{}).name||'')+'</div></div>'+badge(s)+'</div>').join('')
+      + '<div class="t"><div><b>'+esc(r.tplName)+'</b>'+(r.target?'　'+esc(recTarget(r)):'')+'</div><div class="muted">'+esc(r.site)+'　'+esc((r.signs[0]||{}).name||'')+'</div></div>'+badge(s)+'</div>').join('')
     : '<p class="muted">この条件の記録はありません。</p>';
 }
 ['#l-month','#l-site','#l-tpl','#l-st'].forEach(s => $(s).addEventListener('change', renderList));
@@ -1616,7 +1706,7 @@ function monthData(){
   const target = t.target!=='none' ? $('#m-target').value : '';
   const [y, mo] = ym.split('-').map(Number), days = new Date(y, mo, 0).getDate();
   const hasV = t.variants && t.variants.length, variant = hasV ? $('#m-variant').value : '', shift = $('#m-shift').value;
-  const recs = db.records.filter(r => r.tplId===t.id && r.site===site && r.date.startsWith(ym) && (!shift || r.shift===shift) && (!target || r.target===target) && (!hasV || r.variant===variant))
+  const recs = db.records.filter(r => r.tplId===t.id && r.site===site && r.date.startsWith(ym) && (!shift || r.shift===shift) && (!target || r.target===target) && (!hasV || recVar(t, r)===variant))
     .sort((a,b) => (a.date+a.updated).localeCompare(b.date+b.updated));
   if(hasV) t = Object.assign({}, t, { sections: sectionsFor(t, variant) });   /* その方式の区分だけ並べる */
   const byDay = {};
@@ -1661,7 +1751,7 @@ function renderMonth(){
   if(hasV){
     $('#m-variantlabel').textContent = t.variantLabel || '方式';
     const v = $('#m-variant').value, tg = t.target!=='none' ? $('#m-target').value : '';
-    const used = new Set(db.records.filter(r => r.tplId===t.id && r.site===$('#m-site').value && r.date.startsWith($('#m-month').value) && (!tg || r.target===tg)).map(r => r.variant));
+    const used = new Set(db.records.filter(r => r.tplId===t.id && r.site===$('#m-site').value && r.date.startsWith($('#m-month').value) && (!tg || r.target===tg)).map(r => recVar(t, r)));
     const vs = t.variants.filter(x => used.has(x)).concat(t.variants.filter(x => !used.has(x)));
     $('#m-variant').innerHTML = vs.map(x => '<option>'+esc(x)+'</option>').join('');
     $('#m-variant').value = vs.includes(v) ? v : vs[0];
@@ -1724,7 +1814,7 @@ function monthHtml(d, forPrint){
 const mdText = day => +$('#m-month').value.slice(5)+'/'+day;
 function setMonthEdit(on){
   if(on===monthEdit) return;
-  monthEdit = on; mUndo = [];
+  monthEdit = on; mUndo = []; gs = null; gClose();
   if(on){   /* 昼と夜は別の記録なので、どちらかに決めて編集する */
     mShiftBack = $('#m-shift').value;
     if(!mShiftBack){ const d = monthData(), n = d ? d.recs.filter(r => r.shift==='夜').length : 0; $('#m-shift').value = d && n > d.recs.length-n ? '夜' : '昼'; }
@@ -1745,18 +1835,22 @@ function renderMonthEdit(d){
     + '<button class="btn sm" data-me="shift">'+esc(d.shift)+' ⇄</button>'
     + (need ? '<button class="btn sm" data-me="target">'+esc(d.target || targetLabel(d.t)+'を選ぶ')+' ▾</button>' : '')
     + (d.variant ? '<button class="btn sm" data-me="variant">'+esc(d.t.variantLabel||'方式')+' ▾</button>' : '')
-    + '<button class="btn sm" data-me="undo"'+(mUndo.length ? '' : ' disabled style="opacity:.4"')+'>元に戻す</button><button class="btn sm pri" data-me="end">終わる</button>';
-  if(need && !d.target){ body.innerHTML = '<p class="muted" style="padding:16px">上の「'+esc(targetLabel(d.t))+'を選ぶ」で、点検する対象を決めてください。</p>'; return; }
+    + '<button class="btn sm" data-me="undo"'+(mUndo.length ? '' : ' disabled style="opacity:.4"')+'>元に戻す</button><button class="btn sm pri" data-me="end">終わる</button>'
+    + '<div class="edhint">Alt+↓ 候補（〇 × －）　Shift+矢印・ドラッグ 範囲　Ctrl+クリック 飛び飛びに選ぶ　<b>Ctrl+Enter 選んだマスに同じ値</b>　Delete 空欄　O／X／- でも入る</div>';
+  if(need && !d.target){ body.innerHTML = '<p class="muted" style="padding:16px">上の「'+esc(targetLabel(d.t))+'を選ぶ」で、点検する対象を決めてください。</p>'; gs = null; gClose(); return; }
   body.innerHTML = monthEditHtml(d);
   const today = todayStr(), w = body.querySelector('.mgrid th.l').offsetWidth;
-  if(body.dataset.fresh){   /* 開いたとき：今月なら今日の列が見える所へ */
+  const fresh = !!body.dataset.fresh;
+  if(fresh){   /* 開いたとき：今月なら今日の列が見える所へ */
     delete body.dataset.fresh; body.scrollTop = 0; body.scrollLeft = 0;
     if(d.ym===today.slice(0,7)){ const th = body.querySelector('th[data-d="'+(+today.slice(8))+'"]'); if(th) body.scrollLeft = Math.max(0, th.offsetLeft + th.offsetWidth*2 - body.clientWidth); }
   } else { body.scrollLeft = sl; body.scrollTop = st; }
+  if(fresh) gStart(d); else { gPaint(); if(document.activeElement===document.body) gFocus(); }
 }
 function monthEditHtml(d){
   const today = todayStr(), dt = i => d.ym+'-'+pad2(i), fut = i => dt(i) > today, W = '日月火水木金土';
-  const row = (label, kind, f, cls) => { let h = '<tr><td class="l'+(cls||'')+'">'+label+'</td>'; for(let i=1;i<=d.days;i++){ const c = fut(i) ? { v:'' } : f(i); h += fut(i) ? '<td class="fut"></td>' : '<td data-mk="'+kind+'" data-d="'+i+'" class="'+(c.cls||'')+'"'+(c.st?' style="'+c.st+'"':'')+'>'+esc(c.v)+'</td>'; } return h+'</tr>'; };
+  let rn = -1;
+  const row = (label, kind, f, cls) => { rn++; let h = '<tr><td class="l'+(cls||'')+'" data-rl="'+rn+'">'+label+'</td>'; for(let i=1;i<=d.days;i++){ const c = fut(i) ? { v:'' } : f(i); h += fut(i) ? '<td class="fut"></td>' : '<td data-mk="'+kind+'" data-r="'+rn+'" data-d="'+i+'" class="'+(c.cls||'')+'"'+(c.st?' style="'+c.st+'"':'')+'>'+esc(c.v)+'</td>'; } return h+'</tr>'; };
   let h = '<table class="mgrid ed"><thead><tr><th class="l">点検項目</th>';
   for(let i=1;i<=d.days;i++){ const w = new Date(dt(i)+'T00:00').getDay(); h += '<th data-d="'+i+'"'+(fut(i) ? '' : ' data-mk="day"')+' class="'+(w===0?'sun':w===6?'sat':'')+(dt(i)===today?' tod':'')+(fut(i)?' fut':'')+'">'+i+'<br><small>'+W[w]+'</small></th>'; }
   h += '</tr></thead><tbody>';
@@ -1769,14 +1863,14 @@ function monthEditHtml(d){
     });
   });
   h += '<tr><td class="l secrow">記録</td><td class="secrow" colspan="'+d.days+'"></td></tr>';
-  if(d.t.measure) h += row('測定値（押して1行足す）', 'gas', i => { const n = ((d.byDay[i]||{}).rows||[]).length; return { v:n ? n+'行' : '＋', cls:n ? '' : 'add' }; });
+  if(d.t.measure) h += row('測定値（押して表を足す）', 'gas', i => { const n = measGroups((d.byDay[i]||{}).rows).length; return { v:n ? n+'回' : '＋', cls:n ? '' : 'add' }; });
   if(d.t.target==='machine') h += row('アワメーター（h）', 'meter', i => ({ v:(d.byDay[i]||{}).meter||'' }));
   h += row('点検時刻', 'time', i => ({ v:d.byDay[i] ? recTime(d.byDay[i]) : '', st:'font-size:12px' }));
   d.t.signers.forEach((role, si) => { h += row(esc(role), 's:'+si, i => { const sg = d.byDay[i] && d.byDay[i].signs[si]; return { v:sg ? surname(sg.name) : '', st:'font-size:12px' }; }); });
   h += row('特記事項・処置', 'rem', i => ({ v:(d.byDay[i]||{}).remarks ? '✎' : '' }));
   h += '</tbody></table>';
   if(d.rows.length){
-    h += '<h3 style="font-size:14px;margin:14px 0 4px 10px">測定値（押して直す）</h3><table class="mgrid ed"><thead><tr><th>日</th><th>時刻</th><th>測定場所</th><th>位置</th>'+d.t.measure.cols.map(c => '<th>'+esc(c.label)+'<br><small>'+esc(c.unit||'')+'</small></th>').join('')+'</tr></thead><tbody>';
+    h += '<h3 style="font-size:14px;margin:14px 0 4px 10px">測定値（押して直す。時刻・場所・位置を押すとその表が開く）</h3><table class="mgrid ed"><thead><tr><th>日</th><th>時刻</th><th>測定場所</th><th>位置</th>'+d.t.measure.cols.map(c => '<th>'+esc(c.label)+'<br><small>'+esc(c.unit||'')+'</small></th>').join('')+'</tr></thead><tbody>';
     d.rows.forEach(({r, rw}) => { const a = ' data-d="'+(+r.date.slice(8))+'" data-rec="'+esc(r.id)+'" data-ri="'+r.rows.indexOf(rw)+'"';
       h += '<tr>'+[mdText(+r.date.slice(8)), rw.time, rw.place, rw.pos].map(v => '<td data-mk="row"'+a+'>'+esc(v)+'</td>').join('')
         + d.t.measure.cols.map(c => { const v = rw.vals[c.key]??''; return '<td data-mk="val:'+esc(c.key)+'"'+a+(judgeNum(v, c)==='NG'?' class="x"':'')+'>'+esc(v)+'</td>'; }).join('')+'</tr>'; });
@@ -1785,33 +1879,42 @@ function monthEditHtml(d){
   return h;
 }
 /* その日の記録を1件直して保存する（無ければ作る）。fn(記録) が false を返したら何もしない */
-function monthApply(day, fn, recId){
-  const d = monthData(); if(!d) return false;
-  const date = d.ym+'-'+pad2(day); if(date > todayStr()){ toast('明日より先の日は入れられません'); return false; }
-  const old = recId ? db.records.find(x => x.id===recId) : d.byDay[day];
-  if(recId && !old){ toast('この記録は、ほかの人が消したようです'); renderMonth(); return false; }
-  if(!old){
-    const other = d.variant && db.records.find(x => x.tplId===d.t.id && x.site===d.site && x.date===date && x.shift===d.shift && (x.target||'')===d.target && x.variant!==d.variant);
-    if(other){ toast('この日は「'+(other.variant||'方式なし')+'」の記録があります。上の「'+(d.t.variantLabel||'方式')+'」を切り替えてください'); return false; }
+const monthApply = (day, fn, recId) => monthApplyMany([{ day, fn, recId }]);
+/* 何日分かをまとめて直す。保存・元に戻すは1回分 */
+function monthApplyMany(jobs){
+  const d = monthData(); if(!d || !jobs.length) return false;
+  const back = db.records.slice(), undo = [], other = []; let hist = null;
+  for(const { day, fn, recId } of jobs){
+    const date = d.ym+'-'+pad2(day); if(date > todayStr()){ toast('明日より先の日は入れられません'); continue; }
+    const old = recId ? db.records.find(x => x.id===recId) : d.byDay[day];
+    if(recId && !old){ toast('この記録は、ほかの人が消したようです'); renderMonth(); return false; }
+    if(!old){
+      const o = d.variant && !d.t.multi && db.records.find(x => x.tplId===d.t.id && x.site===d.site && x.date===date && x.shift===d.shift && (x.target||'')===d.target && x.variant!==d.variant);
+      if(o){ other.push(mdText(day)+'は「'+(o.variant||'方式なし')+'」'); continue; }
+    }
+    const r = old ? clone(old) : makeRecord(d.t.id, { date, shift:d.shift, site:d.site, target:d.target, variant:d.variant });
+    if(fn(r)===false) continue;
+    const stamp = nextStamp(r.updated); if(!r.id){ r.id = newId(); r.created = stamp; }
+    r.updated = stamp; if(cloudUser()) r.by = cloudUser();
+    const i = db.records.findIndex(x => x.id===r.id); if(i>=0) db.records[i] = r; else db.records.push(r);
+    undo.push({ id:r.id, before:old ? clone(old) : null }); hist = r;
   }
-  const r = old ? clone(old) : makeRecord(d.t.id, { date, shift:d.shift, site:d.site, target:d.target, variant:d.variant });
-  if(fn(r)===false) return false;
-  const stamp = nextStamp(r.updated); if(!r.id){ r.id = newId(); r.created = stamp; }
-  r.updated = stamp; if(cloudUser()) r.by = cloudUser();
-  const i = db.records.findIndex(x => x.id===r.id); if(i>=0) db.records[i] = r; else db.records.push(r);
-  rememberRec(r); markDirty(r.id, r.site);
-  if(!save()){ if(old) db.records[i] = old; else db.records.pop(); renderMonth(); return false; }
-  mUndo.push({ id:r.id, before:old ? clone(old) : null }); if(mUndo.length>50) mUndo.shift();
+  if(other.length) toast(other.join('、')+'の記録があります。上の「'+(d.t.variantLabel||'方式')+'」を切り替えてください');
+  if(!undo.length) return false;
+  rememberRec(hist); undo.forEach(u => markDirty(u.id, d.site));
+  if(!save()){ db.records = back; renderMonth(); return false; }
+  mUndo.push(undo); if(mUndo.length>50) mUndo.shift();
   cloudSoon(); renderMonth(); return true;
 }
 function monthUndo(){
-  const u = mUndo.pop(); if(!u) return;
-  const i = db.records.findIndex(x => x.id===u.id), now = i>=0 ? db.records[i] : null;
-  if(now){
+  const g = mUndo.pop(); if(!g) return; let n = 0;
+  g.forEach(u => {
+    const i = db.records.findIndex(x => x.id===u.id), now = i>=0 ? db.records[i] : null; if(!now) return;
     if(u.before){ const b = clone(u.before); b.updated = nextStamp(now.updated); db.records[i] = b; }
     else { db.records.splice(i, 1); db.deleted[u.id] = nextStamp(now.updated); }
-    markDirty(u.id, now.site); save(); cloudSoon(); toast('1つ元に戻しました');
-  }
+    markDirty(u.id, now.site); n++;
+  });
+  if(n){ save(); cloudSoon(); toast('1つ元に戻しました'); }
   renderMonth();
 }
 $('#m-edbar').onclick = e => {
@@ -1823,7 +1926,7 @@ $('#m-edbar').onclick = e => {
   else if(k==='shift') set('#m-shift', d.shift==='昼' ? '夜' : '昼');
   else if(k==='variant') pickOne(d.t.variantLabel||'方式', d.t.variants, d.variant, v => set('#m-variant', v));
   else if(k==='target') pickOne(targetLabel(d.t), [...$('#m-target').options].map(o => o.value).filter(Boolean), d.target, v => set('#m-target', v),
-    { label:'＋ 足す', fn:() => pickText(targetLabel(d.t)+'を足す', d.t.target==='machine' ? 'equip' : 'place:'+d.t.id, '', v => { if(!v) return; mTargets.push({ tpl:d.t.id, site:d.site, name:v }); renderMonth(); set('#m-target', v); }) });
+    { label:'＋ 足す', fn:() => pickText(targetLabel(d.t)+'を足す', d.t.target==='machine' ? 'equip' : 'place:'+d.t.id, '', v => { if(!v) return; mTargets.push({ tpl:d.t.id, site:d.site, name:v }); renderMonth(); $('#m-target').value = v; renderMonth(); const kv = kikaiVariant(d.t, v); if(kv) $('#m-variant').value = kv; set('#m-target', v); }) });
 };
 function pickOne(title, list, now, cb, extra){
   const w = openWin({ title, body:'<div class="pkl">'+(list.map(v => '<button type="button" class="pc'+(v===now?' sel':'')+'" data-v="'+esc(v)+'">'+esc(v)+'</button>').join('') || '<span class="muted">まだありません。「＋ 足す」で入れてください。</span>')+'</div>',
@@ -1839,6 +1942,11 @@ function pickInput(title, html, value, cb){
 }
 $('#m-edbody').onclick = e => {
   const c = e.target.closest('[data-mk]'); if(!c) return;
+  if(gPtr==='mouse' && c.dataset.r!=null && !COARSE && c.dataset.mk!=='gas') return;   /* マウスは選ぶだけ（grid の処理） */
+  gOpenWin(c);
+};
+/* マスの窓（指で触ったとき・候補で足りないとき） */
+function gOpenWin(c){
   const d = monthData(), day = +c.dataset.d, mk = c.dataset.mk, r = d.byDay[day], md = mdText(day);
   if(mk==='day'){ dayMenu(d, day); return; }
   if(mk.startsWith('i:')){ const it = d.items.find(x => x.id===mk.slice(2)); if(it) cellEdit(d, day, it, r); return; }
@@ -1851,7 +1959,261 @@ $('#m-edbody').onclick = e => {
   if(mk==='row'){ measureEdit(d, day, rec, ri); return; }
   if(mk.startsWith('val:')){ const col = d.t.measure.cols.find(x => x.key===mk.slice(4)), was = JSON.stringify(rec.rows[ri]);
     pickWheel(md+' '+(rec.rows[ri].time||'')+'　'+col.label, col, rec.rows[ri].vals[col.key], v => monthApply(day, x => { if(JSON.stringify(x.rows[ri])!==was){ toast('ほかの人がこの行を直しました。もう一度選んでください'); renderMonth(); return false; } x.rows[ri].vals[col.key] = v; }, rec.id)); }
-};
+}
+/* ============================================================
+   月間表の編集を Excel と同じ動きにする（Vr007・PC のマウスとキーボード）。指で触ったときは今までどおり窓が出る
+   クリック／矢印＝選ぶ　Shift+矢印・ドラッグ・Shift+クリック＝範囲　Ctrl+クリック＝飛び飛びの範囲　Ctrl+矢印＝端へ
+   Alt+↓・F2・ダブルクリック・右の▼＝候補　Ctrl+Enter＝選んだマスすべてに同じ値　Enter＝下　Tab＝右（Shift で逆）
+   O／X／- を打つ＝○×－　Delete＝空欄　Ctrl+C/X/V　Ctrl+D/R　Ctrl+Z　Ctrl+A
+   選んだマスの上に見えない入力欄 #m-cin を置き、キーと日本語の変換を受ける（○×－のマスでは readOnly）
+   ============================================================ */
+let gs = null;      /* 選択：{ a:今のマス, o:範囲の起点, e:範囲の端, ex:[Ctrl で足した範囲], tab:Tab を打ち始めた日 }。マスは { r:行, c:日 } */
+let gEdit = '';     /* ''＝選んでいるだけ／'type'＝打って上書き中／'f2'＝中を直している */
+let gDD = null;     /* 開いている候補 { items, i } */
+let gPtr = '', gDrag = false;
+const gIn = $('#m-cin'), gList = $('#m-dd'), gBody = $('#m-edbody');
+const gRows = d => d.items.map(it => 'i:'+it.id).concat(d.t.measure ? ['gas'] : [], d.t.target==='machine' ? ['meter'] : [], ['time'], d.t.signers.map((_, i) => 's:'+i), ['rem']);
+const gMax = d => { const t = todayStr(); return d.ym < t.slice(0,7) ? d.days : d.ym===t.slice(0,7) ? +t.slice(8) : 0; };   /* 明日より先は選べない */
+const gTd = p => gBody.querySelector('td[data-r="'+p.r+'"][data-d="'+p.c+'"]');
+const gItem = (d, mk) => mk.startsWith('i:') ? d.items.find(x => x.id===mk.slice(2)) : null;
+const gIsMark = (d, mk) => { const it = gItem(d, mk); return !!it && it.kind!=='num'; };
+const gRect = (p, q) => ({ r1:Math.min(p.r,q.r), r2:Math.max(p.r,q.r), c1:Math.min(p.c,q.c), c2:Math.max(p.c,q.c) });
+const gMain = () => gRect(gs.o, gs.e);
+function gCells(){
+  const seen = new Set(), out = [];
+  gs.ex.concat(gMain()).forEach(x => { for(let r=x.r1;r<=x.r2;r++) for(let c=x.c1;c<=x.c2;c++){ const k = r+','+c; if(!seen.has(k)){ seen.add(k); out.push({ r, c }); } } });
+  return out;
+}
+/* マスの値（文字）。特記事項は ✎ でなく中身 */
+function gVal(d, p){
+  const mk = gRows(d)[p.r], r = d.byDay[p.c], it = gItem(d, mk);
+  if(it){ const v = d.cell(it, p.c); return v==='／' ? '' : String(v); }
+  if(!r) return '';
+  if(mk==='meter') return String(r.meter||''); if(mk==='time') return recTime(r)||''; if(mk==='rem') return r.remarks||'';
+  if(mk.startsWith('s:')) return (r.signs[+mk.slice(2)]||{}).name||'';
+  return '';
+}
+/* 文字をそのマスに入れられる値に直す。入れられなければ undefined */
+function gNorm(d, mk, s){
+  s = String(s??''); const h = toHalf(s), it = gItem(d, mk);
+  if(it && it.kind!=='num') return h==='' ? '' : /^[○〇◯oO0良]$/.test(h) ? '良' : /^[×✕✖xX否]$/.test(h) ? '否' : /^[-‐−–—―ー－]$/.test(h) ? '－' : undefined;
+  if(it || mk==='meter'){ const v = h.replace(/\s*(ppm|%LEL|%|℃|h)$/i,''); return v==='' || /^-?\d+(\.\d+)?$/.test(v) || (it && BOUND.test(v)) ? v : undefined; }
+  if(mk==='time'){ const m = /^(\d{1,2})(?::?(\d{2}))?$/.exec(h); return m && +m[1]<24 && +(m[2]||0)<60 ? pad2(+m[1])+':'+(m[2]||'00') : undefined; }
+  if(mk==='gas') return undefined;
+  return s.trim();
+}
+function gPut(d, x, mk, v){
+  const it = gItem(d, mk);
+  if(it){
+    if(it.kind==='num'){ if((x.nums[it.id]??'')===v) return false; x.nums[it.id] = v; if(x.numSrc) delete x.numSrc[it.id]; return true; }
+    if(((x.ans[it.id]||{}).v||'')===v) return false; x.ans[it.id] = Object.assign({}, x.ans[it.id], { v }); return true;
+  }
+  if(mk==='meter'){ if((x.meter||'')===v) return false; x.meter = v; return true; }
+  if(mk==='time'){ if(x.time===v) return false; x.time = v; return true; }
+  if(mk==='rem'){ if((x.remarks||'')===v) return false; x.remarks = v; return true; }
+  const si = +mk.slice(2); if(!x.signs[si]) x.signs[si] = { role:d.t.signers[si], name:'', img:'' };
+  if((x.signs[si].name||'')===v) return false; x.signs[si].name = v; x.signs[si].img = ''; return true;   /* 名前を替えたら、前の人の署名の画像は外す */
+}
+/* [{ r, c, v:文字 }] をまとめて入れる。元に戻すのも1回で戻る */
+function gSet(list){
+  const d = monthData(), rows = gRows(d), max = gMax(d), days = {}; let bad = 0, off = 0;
+  list.forEach(x => {
+    if(x.r<0 || x.r>=rows.length || x.c<1 || x.c>max) return;
+    const mk = rows[x.r], v = gNorm(d, mk, x.v), it = gItem(d, mk), rec = d.byDay[x.c];
+    if(v===undefined){ bad++; return; }
+    if(it && (rec ? itemOff(rec, it) || !allItems(rec.snap).some(y => y.id===it.id) : isHeat(it) && !heatDefault(d.ym+'-'+pad2(x.c)))){ off++; return; }
+    if(v==='' && !rec) return;
+    (days[x.c] = days[x.c] || []).push([mk, v]);
+  });
+  const ok = monthApplyMany(Object.keys(days).map(c => ({ day:+c, fn:x => days[c].map(([mk, v]) => gPut(d, x, mk, v)).some(Boolean) })));
+  if(bad || off) toast((bad ? '入れられない値のマス '+bad+'個' : '')+(bad&&off ? '・' : '')+(off ? '対象外のマス '+off+'個' : '')+' はそのままにしました');
+  return ok;
+}
+/* --- 選択と表示 --- */
+function gStart(d){   /* 開いたとき・月や対象を替えたとき */
+  gClose(); const max = gMax(d); if(COARSE || !max){ gs = null; gPaint(); return; }
+  const p = { r:0, c:max }; gs = { a:p, o:p, e:p, ex:[], tab:0 }; gPaint(); gFocus();
+}
+function gPaint(){
+  gBody.querySelectorAll('td.gsel,td.gact').forEach(t => t.classList.remove('gsel','gact'));
+  gBody.querySelectorAll('.gdd').forEach(x => x.remove());
+  if(!gs) return;
+  const cs = gCells(); if(cs.length>1) cs.forEach(p => { const t = gTd(p); if(t) t.classList.add('gsel'); });
+  const t = gTd(gs.a); if(!t) return;
+  t.classList.add('gact'); const b = document.createElement('span'); b.className = 'gdd'; b.textContent = '▼'; b.title = '候補（Alt+↓）'; t.append(b);
+  gPlace();
+}
+function gPlace(){ const t = gs && gTd(gs.a); if(!t) return; const a = t.getBoundingClientRect(), z = $('#m-ed').getBoundingClientRect(); Object.assign(gIn.style, { left:(a.left-z.left)+'px', top:(a.top-z.top)+'px', height:a.height+'px', width:(gEdit ? Math.max(a.width, gEditWide ? 180 : 90) : a.width)+'px' }); }
+let gEditWide = false;
+function gFocus(){
+  if(!gs || !monthEdit || winStack.length || view!=='month') return;
+  const d = monthData(), mk = gRows(d)[gs.a.r]||''; if(!gEdit){ gIn.readOnly = gIsMark(d, mk) || mk==='gas' || mk==='rem'; gIn.value = ''; gIn.lang = mk.startsWith('s:') ? 'ja' : 'en'; }
+  gPlace(); gIn.focus({ preventScroll:true });
+}
+function gShow(p){   /* 見出しの下・左の列の右に入るように動かす */
+  const t = gTd(p); if(!t) return; const a = t.getBoundingClientRect(), b = gBody.getBoundingClientRect(), hd = gBody.querySelector('thead th.l').getBoundingClientRect();
+  const L = b.left+hd.width, T = b.top+hd.height, R = b.left+gBody.clientWidth-22, B = b.top+gBody.clientHeight;
+  if(a.left<L) gBody.scrollLeft -= L-a.left; else if(a.right>R) gBody.scrollLeft += a.right-R;
+  if(a.top<T) gBody.scrollTop -= T-a.top+(p.r===0 ? 60 : 0); else if(a.bottom>B) gBody.scrollTop += a.bottom-B;
+}
+function gGo(p, extend, keepTab){
+  const d = monthData(), n = gRows(d).length, max = gMax(d);
+  p = { r:Math.max(0, Math.min(n-1, p.r)), c:Math.max(1, Math.min(max, p.c)) };
+  if(extend) gs.e = p; else { gs.a = gs.o = gs.e = p; gs.ex = []; }
+  if(!keepTab) gs.tab = 0;
+  gPaint(); gShow(p); gFocus();
+}
+/* Enter／Tab。範囲を選んでいるときは、その中だけを回る */
+function gStep(key, back){
+  const m = gMain(), one = !gs.ex.length && m.r1===m.r2 && m.c1===m.c2, s = back ? -1 : 1, a = gs.a;
+  if(!one){
+    const cs = gCells().sort((p, q) => key==='Tab' ? p.r-q.r || p.c-q.c : p.c-q.c || p.r-q.r), i = cs.findIndex(p => p.r===a.r && p.c===a.c);
+    gs.a = cs[(i+s+cs.length)%cs.length]; gPaint(); gShow(gs.a); gFocus(); return;
+  }
+  if(key==='Tab'){ const t = gs.tab || a.c; gGo({ r:a.r, c:a.c+s }, false, true); gs.tab = t; }
+  else gGo({ r:a.r+s, c:!back && gs.tab ? gs.tab : a.c });
+}
+function gEdge(p, dr, dc){   /* Ctrl+矢印：記入の切れ目まで */
+  const d = monthData(), n = gRows(d).length, max = gMax(d), inn = q => q.r>=0 && q.r<n && q.c>=1 && q.c<=max, nx = q => ({ r:q.r+dr, c:q.c+dc }), f = q => gVal(d, q)!=='';
+  let q = nx(p); if(!inn(q)) return p;
+  if(f(p) && f(q)){ while(inn(nx(q)) && f(nx(q))) q = nx(q); return q; }
+  while(!f(q) && inn(nx(q))) q = nx(q);
+  return q;
+}
+/* --- 中を直す --- */
+function gBegin(mode, v){ gEdit = mode; gEditWide = /^s:/.test(gRows(monthData())[gs.a.r]); gIn.readOnly = false; if(v!==undefined) gIn.value = v; gIn.classList.add('on'); gPlace(); gIn.focus({ preventScroll:true }); if(v!==undefined) gIn.setSelectionRange(v.length, v.length); }
+function gClose(){ gEdit = ''; gIn.classList.remove('on'); gIn.value = ''; gDDclose(); }
+/* 打った値を決める。all＝選んだマスすべてへ。入れられない値なら false（打ったまま残す） */
+function gCommit(all){
+  if(!gEdit) return true;
+  const d = monthData(), mk = gRows(d)[gs.a.r], v = gIn.value;
+  if(gNorm(d, mk, v)===undefined){ toast(mk==='time' ? '時刻は 8:00 や 800 のように入れてください' : '数字を入れてください'); gIn.focus(); return false; }
+  const cs = all ? gCells() : [gs.a]; gClose();
+  if(mk.startsWith('s:') && v.trim()) remember('person', v.trim());
+  gSet(cs.map(p => ({ r:p.r, c:p.c, v }))); gFocus(); return true;
+}
+/* F2・Alt+↓・ダブルクリック・▼ */
+function gOpen(how){
+  const d = monthData(), p = gs.a, mk = gRows(d)[p.r], it = gItem(d, mk), r = d.byDay[p.c];
+  if(it && it.kind!=='num' && !(r ? itemOff(r, it) : isHeat(it) && !heatDefault(d.ym+'-'+pad2(p.c)))){
+    const v = gVal(d, p);
+    gDDopen([['○','〇','良い'],['×','×','不具合あり'],['－','－','該当なし'],['','　','空欄にする'],[null,'✎','× の内容を書く…']], v); return;
+  }
+  if(how==='f2' && mk!=='gas' && mk!=='rem' && !(it && it.kind!=='num')){ gBegin('f2', gVal(d, p)); return; }
+  if(mk.startsWith('s:')){ const c = candidates('person'); if(c.length){ gDDopen(c.map(n => [n, n, '']).concat([['', '', '空欄にする']]), gVal(d, p)); return; } gBegin('f2', gVal(d, p)); return; }
+  gOpenWin(gTd(p));
+}
+function gDDopen(items, now){
+  gDD = { items, i:Math.max(0, items.findIndex(x => x[0]===now && now!=='')) };
+  gList.innerHTML = items.map((x, i) => '<div data-i="'+i+'"><b>'+esc(x[1])+'</b><span>'+esc(x[2])+'</span></div>').join('');
+  gList.classList.add('on'); gDDmark();
+  const a = gTd(gs.a).getBoundingClientRect(), h = gList.offsetHeight, w = gList.offsetWidth;
+  gList.style.left = Math.max(4, Math.min(a.left, innerWidth-w-4))+'px'; gList.style.top = (a.bottom+h > innerHeight-4 && a.top-h > 4 ? a.top-h : Math.min(a.bottom, innerHeight-h-4))+'px';
+}
+function gDDmark(){ [...gList.children].forEach((x, i) => { x.classList.toggle('on', i===gDD.i); if(i===gDD.i) x.scrollIntoView({ block:'nearest' }); }); }
+function gDDclose(){ gDD = null; gList.classList.remove('on'); }
+function gDDpick(i, all){
+  const v = gDD.items[i][0], cs = all ? gCells() : [gs.a]; gDDclose();
+  if(v===null){ gOpenWin(gTd(gs.a)); return; }
+  gSet(cs.map(p => ({ r:p.r, c:p.c, v }))); gFocus();
+}
+gList.addEventListener('pointerdown', e => e.preventDefault());   /* 入力欄からフォーカスを外さない */
+gList.onclick = e => { const x = e.target.closest('[data-i]'); if(x && gDD) gDDpick(+x.dataset.i, e.ctrlKey || e.metaKey); };
+gList.addEventListener('pointermove', e => { const x = e.target.closest('[data-i]'); if(x && gDD && gDD.i!==+x.dataset.i){ gDD.i = +x.dataset.i; gDDmark(); } });
+/* --- マウス --- */
+gBody.addEventListener('pointerdown', e => {
+  gPtr = e.pointerType; if(gPtr!=='mouse' || e.button!==0) return;
+  if(e.target.closest('.gdd')){ e.preventDefault(); const was = gDD; if(gEdit && !gCommit()) return; gDDclose(); if(!was) gOpen('list'); gFocus(); return; }
+  const t = e.target.closest('td[data-r]'), l = e.target.closest('td[data-rl]');
+  if(!t && !l){ gDDclose(); return; }
+  e.preventDefault(); if(gEdit && !gCommit()) return; gDDclose();
+  const d = monthData(), max = gMax(d); if(!max) return;
+  if(l){ const r = +l.dataset.rl, p = { r, c:1 }; gs = { a:p, o:p, e:{ r, c:max }, ex:[], tab:0 }; gPaint(); gFocus(); return; }
+  const p = { r:+t.dataset.r, c:+t.dataset.d };
+  if(!gs) gs = { a:p, o:p, e:p, ex:[], tab:0 };
+  if(e.shiftKey) gs.e = p;
+  else { if(e.ctrlKey || e.metaKey) gs.ex.push(gMain()); else gs.ex = []; gs.a = gs.o = gs.e = p; }
+  gs.tab = 0; gDrag = true; gPaint(); gShow(p); gFocus();
+});
+gBody.addEventListener('pointermove', e => {
+  if(!gDrag || !(e.buttons & 1)){ gDrag = false; return; }
+  const t = e.target.closest('td[data-r]'); if(!t) return; const p = { r:+t.dataset.r, c:+t.dataset.d };
+  if(p.r!==gs.e.r || p.c!==gs.e.c){ gs.e = p; gPaint(); gShow(p); }
+});
+document.addEventListener('pointerup', () => { gDrag = false; });
+gBody.addEventListener('dblclick', e => { if(gPtr==='mouse' && gs && !gDD && !winStack.length && !e.ctrlKey && !e.shiftKey && e.target.closest('td[data-r]')) gOpen('f2'); });
+gBody.addEventListener('scroll', () => { if(gs){ gDDclose(); gPlace(); } });
+window.addEventListener('resize', () => { if(gs){ gDDclose(); gPlace(); } });
+/* --- キー --- */
+gIn.addEventListener('compositionstart', () => { if(!gEdit) gBegin('type'); });
+gIn.addEventListener('input', () => { if(!gEdit) gBegin('type'); });
+gIn.addEventListener('blur', () => { setTimeout(() => { if(gs && gEdit && document.activeElement!==gIn && !winStack.length) gCommit(); if(document.activeElement!==gIn) gDDclose(); }, 0); });
+const G_ARROW = { ArrowUp:[-1,0], ArrowDown:[1,0], ArrowLeft:[0,-1], ArrowRight:[0,1] };
+gIn.addEventListener('keydown', e => {
+  if(!gs || e.isComposing || winStack.length) return;
+  const k = e.key, ctrl = e.ctrlKey || e.metaKey, ar = G_ARROW[k], stop = () => { e.preventDefault(); e.stopPropagation(); };
+  if(gDD){
+    if(k==='ArrowDown' || k==='ArrowUp'){ stop(); if(e.altKey){ gDDclose(); return; } const n = gDD.items.length; gDD.i = (gDD.i+(k==='ArrowDown'?1:n-1))%n; gDDmark(); return; }
+    if(k==='Enter'){ stop(); gDDpick(gDD.i, ctrl); return; }
+    if(k==='Tab'){ stop(); gDDpick(gDD.i, false); if(!winStack.length) gStep('Tab', e.shiftKey); return; }
+    if(k==='Escape'){ stop(); gDDclose(); return; }
+    gDDclose();
+  }
+  if(gEdit){
+    if(k==='Enter'){ stop(); if(ctrl) gCommit(true); else if(gCommit()) gStep('Enter', e.shiftKey); return; }
+    if(k==='Tab'){ stop(); if(gCommit()) gStep('Tab', e.shiftKey); return; }
+    if(k==='Escape'){ stop(); gClose(); gFocus(); return; }
+    if(ar && gEdit==='type' && !ctrl && !e.shiftKey){ stop(); if(gCommit()) gGo({ r:gs.a.r+ar[0], c:gs.a.c+ar[1] }); }
+    return;
+  }
+  const d = monthData(), mk = gRows(d)[gs.a.r];
+  if((k==='ArrowDown' || k==='ArrowUp') && e.altKey){ stop(); if(k==='ArrowDown') gOpen('list'); return; }
+  if(ar){ stop(); const from = e.shiftKey ? gs.e : gs.a; gGo(ctrl ? gEdge(from, ar[0], ar[1]) : { r:from.r+ar[0], c:from.c+ar[1] }, e.shiftKey); return; }
+  if(k==='Enter' && ctrl){ stop();
+    const v = gVal(d, gs.a), cs = gCells(); if(cs.length<2) return;
+    if(v===''){ toast('白いマス（いまのマス）に値を入れてから Ctrl+Enter を押してください。空欄にするのは Delete です'); return; }
+    gSet(cs.map(p => ({ r:p.r, c:p.c, v }))); return; }
+  if(k==='Enter' || k==='Tab'){ stop(); gStep(k, e.shiftKey); return; }
+  if(k==='F2'){ stop(); gOpen('f2'); return; }
+  if(k==='Home' || k==='End'){ stop(); const n = gRows(d).length; gGo({ r:ctrl ? (k==='Home'?0:n-1) : (e.shiftKey?gs.e:gs.a).r, c:k==='Home'?1:gMax(d) }, e.shiftKey); return; }
+  if((k==='PageUp' || k==='PageDown') && !ctrl && !e.altKey){ stop(); const f = e.shiftKey?gs.e:gs.a; gGo({ r:f.r+(k==='PageUp'?-10:10), c:f.c }, e.shiftKey); return; }
+  if(k==='Delete' || (k==='Backspace' && gIn.readOnly)){ stop(); gSet(gCells().filter(p => !['time','gas'].includes(gRows(d)[p.r])).map(p => ({ r:p.r, c:p.c, v:'' }))); return; }
+  if(k==='Backspace'){ stop(); gBegin('type', ''); return; }
+  if(ctrl && !e.altKey){
+    const x = k.toLowerCase();
+    if(x==='z'){ stop(); monthUndo(); }
+    else if(x==='a'){ stop(); gs.ex = []; gs.o = { r:0, c:1 }; gs.e = { r:gRows(d).length-1, c:gMax(d) }; gPaint(); }
+    else if(x==='d' || x==='r'){ stop(); const m = gMain(), dn = x==='d', one = dn ? m.r1===m.r2 : m.c1===m.c2, l = [];
+      for(let r=m.r1;r<=m.r2;r++) for(let c=m.c1;c<=m.c2;c++){ const s = dn ? { r:one ? r-1 : m.r1, c } : { r, c:one ? c-1 : m.c1 }; if(s.r>=0 && s.c>=1 && !(s.r===r && s.c===c)) l.push({ r, c, v:gVal(d, s) }); } gSet(l); }
+    return;
+  }
+  if(gIsMark(d, mk) && !e.altKey){
+    const v = /^[oO0○〇]$/.test(k) || (k==='Process' && e.code==='KeyO') ? '○' : /^[xX×]$/.test(k) || (k==='Process' && e.code==='KeyX') ? '×' : /^[-ー－]$/.test(k) || (k==='Process' && /Minus|Subtract/.test(e.code)) ? '－' : '';
+    if(v){ stop(); gSet([{ r:gs.a.r, c:gs.a.c, v }]); }
+  }
+});
+/* --- コピー・貼り付け（Excel とも行き来できるタブ区切り） --- */
+const gIdle = () => gs && !gEdit && !winStack.length && document.activeElement===gIn;
+function gCopy(e){
+  if(!gIdle()) return; e.preventDefault(); const d = monthData(), m = gMain(), q = s => /[\t\n"]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s, l = [];
+  for(let r=m.r1;r<=m.r2;r++){ const a = []; for(let c=m.c1;c<=m.c2;c++) a.push(q(gVal(d, { r, c }))); l.push(a.join('\t')); }
+  e.clipboardData.setData('text/plain', l.join('\r\n'));
+  if(e.type==='cut') gSet(gCells().filter(p => !['time','gas'].includes(gRows(d)[p.r])).map(p => ({ r:p.r, c:p.c, v:'' })));
+}
+document.addEventListener('copy', gCopy); document.addEventListener('cut', gCopy);
+document.addEventListener('paste', e => {
+  if(!gIdle()) return; e.preventDefault();
+  const tx = e.clipboardData.getData('text/plain').replace(/\r\n?/g,'\n').replace(/\n$/,''), g = [[]]; let s = '', q = false;
+  for(let i=0;i<tx.length;i++){ const c = tx[i];
+    if(q){ if(c==='"'){ if(tx[i+1]==='"'){ s += c; i++; } else q = false; } else s += c; }
+    else if(c==='"' && s==='') q = true; else if(c==='\t'){ g[g.length-1].push(s); s = ''; } else if(c==='\n'){ g[g.length-1].push(s); s = ''; g.push([]); } else s += c; }
+  g[g.length-1].push(s);
+  if(g.length===1 && g[0].length===1){ gSet(gCells().map(p => ({ r:p.r, c:p.c, v:s }))); return; }
+  const m = gMain(), h = g.length, w = Math.max(...g.map(x => x.length)), H = m.r2-m.r1+1, W = m.c2-m.c1+1, R = H%h===0 ? H : h, C = W%w===0 ? W : w, l = [];   /* 選んだ範囲が倍数なら、くり返して貼る（Excel と同じ） */
+  for(let r=0;r<R;r++) for(let c=0;c<C;c++) if(g[r%h][c%w]!==undefined) l.push({ r:m.r1+r, c:m.c1+c, v:g[r%h][c%w] });
+  gs.a = gs.o = { r:m.r1, c:m.c1 }; gs.e = { r:Math.min(m.r1+R, gRows(monthData()).length)-1, c:Math.min(m.c1+C-1, gMax(monthData())) }; gs.ex = [];
+  gSet(l); gPaint(); gFocus();
+});
 /* 点検項目のマス */
 function cellEdit(d, day, it, r){
   const title = mdText(day)+'　'+it.text;
@@ -1888,22 +2250,36 @@ function dayMenu(d, day){
 }
 /* 測定値の1行（足す・直す） */
 function measureEdit(d, day, rec, ri){
-  const cols = d.t.measure.cols, isNew = !rec, was = rec ? JSON.stringify(rec.rows[ri]) : '', last = d.rows[d.rows.length-1];
-  const rw = rec ? clone(rec.rows[ri]) : { time:d.ym+'-'+pad2(day)===todayStr() ? nowHM() : '', place:last ? last.rw.place : '', pos:'', vals:{} };
+  const cols = d.t.measure.cols, isNew = !rec, g0 = rec ? measGroups(rec.rows).find(x => x.idx.includes(ri)) : null, pick = (x, k) => { const q = measGroups(x.rows).find(y => y.k===k); return q ? q.idx.map(i => x.rows[i]) : []; };
+  const was = g0 ? JSON.stringify(pick(rec, g0.k)) : '', last = d.rows[d.rows.length-1], lastG = last ? pick(last.r, (last.rw.g||'')+'|'+(last.rw.time||'')+'|'+(last.rw.place||'')) : [];
+  let rs = g0 ? clone(pick(rec, g0.k)) : (lastG.length ? lastG.map(x => x.pos||'') : ['']).map(pos => ({ pos, vals:{} }));   /* 新しい表は、前の表と同じ位置の行を用意する */
+  const g = (rs[0]||{}).g || newId('g');
+  const save1 = list => monthApply(day, x => {
+    x.rows = x.rows||[];
+    if(g0){ if(JSON.stringify(pick(x, g0.k))!==was){ toast('ほかの人がこの表を直しました。もう一度開いてください'); return false; } const del = measGroups(x.rows).find(y => y.k===g0.k).idx; x.rows = x.rows.filter((_, i) => !del.includes(i)); }
+    x.rows = tidyRows(x.rows.concat(list));
+  }, rec && rec.id);
   const ok = w => {
-    rw.time = w.body.querySelector('[data-g=time]').value; rw.place = w.body.querySelector('[data-pk]').value.trim(); rw.pos = w.body.querySelector('select').value;
-    if(!cols.some(c => rw.vals[c.key]!=null && rw.vals[c.key]!=='')){ toast('測定値を1つ以上入れてください'); return; }
-    if(!rw.time){ toast('測定した時刻を入れてください'); return; }
-    if(monthApply(day, x => { x.rows = x.rows||[]; if(isNew) x.rows.push(rw); else if(JSON.stringify(x.rows[ri])===was) x.rows[ri] = rw; else { toast('ほかの人がこの行を直しました。もう一度開いてください'); return false; } }, rec && rec.id)) w.close();
+    const time = w.body.querySelector('[data-g=time]').value, place = w.body.querySelector('[data-pk]').value.trim(), list = rs.filter(hasVals);
+    if(!list.length){ toast('測定値を1つ以上入れてください'); return; }
+    if(!time){ toast('測定した時刻を入れてください'); return; }
+    if(!place){ toast('測定場所を入れてください'); return; }
+    if(save1(list.map(x => Object.assign(x, { time, place, g })))) w.close();
   };
   const btn = [{ label:'やめる' }];
-  if(!isNew) btn.push({ label:'削除', danger:true, fn:w => { if(!confirm('この測定値の行を消しますか？')) return; monthApply(day, x => { if(JSON.stringify(x.rows[ri])!==was) return false; x.rows.splice(ri, 1); }, rec.id); w.close(); } });
+  if(!isNew) btn.push({ label:'表を削除', danger:true, fn:w => { if(!confirm('この表（'+[g0.time, g0.place].filter(Boolean).join(' ')+'）を消しますか？')) return; save1([]); w.close(); } });
   btn.push({ label:'決定', pri:true, fn:ok });
-  const w = openWin({ title:mdText(day)+'（'+d.shift+'）の測定値', buttons:btn, body:
-    '<div class="grid"><div><label>時刻</label><input type="time" data-g="time" value="'+esc(rw.time)+'"></div><div><label>位置</label><select>'+['','上','中','下','坑内','切羽'].map(v => '<option'+(rw.pos===v?' selected':'')+'>'+v+'</option>').join('')+'</select></div>'
-    + '<div style="grid-column:1/-1"><label>測定場所</label>'+pkField('mplace', '', rw.place, '立坑名', '測定場所')+'</div></div><div data-vs style="margin-top:10px"></div>' });
-  const draw = () => { w.body.querySelector('[data-vs]').innerHTML = cols.map(c => { const v = rw.vals[c.key]??''; return '<div class="irow" style="padding:6px 0;border-top:1px solid var(--line)"><div class="itxt">'+esc(c.label)+'<small>基準 '+esc(limitText(c)||'なし')+'</small></div>'+judgeBadge(judgeNum(v, c))+' '+numBtn('data-c="'+esc(c.key)+'"', v, c.unit)+'</div>'; }).join(''); };
-  w.body.addEventListener('click', e => { const b = e.target.closest('[data-c]'); if(!b) return; const c = cols.find(x => x.key===b.dataset.c); pickWheel(c.label, c, rw.vals[c.key], v => { rw.vals[c.key] = v; draw(); }); });
+  const w = openWin({ title:mdText(day)+'（'+d.shift+'）の測定値'+(isNew ? '：表を足す' : ''), width:640, buttons:btn, body:
+    '<div class="mth"><div class="tm"><label>時刻</label><input type="time" data-g="time" value="'+esc(g0 ? g0.time : d.ym+'-'+pad2(day)===todayStr() ? nowHM() : '')+'"></div><div class="pl"><label>測定場所</label>'+pkField('mplace', '', g0 ? g0.place : '', '立坑名など', '測定場所')+'</div></div>'
+    + '<div data-vs></div><div class="mtf"><button type="button" class="btn sm" data-ar>＋ 行を追加（位置）</button></div><p class="muted" style="margin-bottom:0">基準：'+cols.map(c => esc(c.label)+' '+esc(limitText(c)||'なし')).join('　')+'</p>' });
+  const draw = () => { w.body.querySelector('[data-vs]').innerHTML = measTable(cols, rs, rs.map((_, i) => i)); };
+  w.body.addEventListener('input', e => { if(e.target.dataset.rf) rs[+e.target.dataset.row].pos = e.target.value.trim(); });
+  w.body.addEventListener('click', e => {
+    if(e.target.closest('[data-ar]')){ rs.push({ pos:nextPos(rs), vals:{} }); draw(); return; }
+    const x = e.target.closest('[data-delrow]'); if(x){ rs.splice(+x.dataset.delrow, 1); draw(); return; }
+    const b = e.target.closest('[data-wrow]'); if(!b) return; const rw = rs[+b.dataset.wrow], c = cols.find(y => y.key===b.dataset.wcol);
+    pickWheel((rw.pos ? rw.pos+'　' : '')+c.label, c, rw.vals[c.key], v => { rw.vals[c.key] = v; draw(); });
+  });
   draw();
 }
 $('#m-pdf').onclick = () => {
@@ -1950,12 +2326,12 @@ function recordPrintHtml(r){
   h += '</tbody></table>';
   if(s.measure && (r.rows||[]).length){
     h += '<table class="pt"><thead><tr><th>時刻</th><th>測定場所</th><th>位置</th>'+s.measure.cols.map(c => '<th>'+esc(c.label)+'<br>'+esc(c.unit||'')+'</th>').join('')+'<th>判定</th></tr></thead><tbody>';
-    r.rows.forEach(rw => {
-      const js = s.measure.cols.map(c => judgeNum(rw.vals[c.key], c));
-      h += '<tr><td class="c">'+esc(rw.time)+'</td><td>'+esc(rw.place)+'</td><td class="c">'+esc(rw.pos)+'</td>'
+    measGroups(r.rows).forEach(x => x.idx.forEach((ri, n) => {   /* 表ごとに、時刻と測定場所のマスをつなぐ */
+      const rw = r.rows[ri], js = s.measure.cols.map(c => judgeNum(rw.vals[c.key], c)), jd = rowJudge(js), sp = x.idx.length>1 ? ' rowspan="'+x.idx.length+'"' : '';
+      h += '<tr>'+(n ? '' : '<td class="c"'+sp+'>'+esc(x.time)+'</td><td'+sp+'>'+esc(x.place)+'</td>')+'<td class="c">'+esc(rw.pos)+'</td>'
         + s.measure.cols.map((c,i) => '<td class="'+(js[i]==='NG'?'x':'c')+'">'+esc(rw.vals[c.key]??'')+'</td>').join('')
-        + '<td class="'+(js.includes('NG')?'x':'c')+'">'+(js.includes('NG')?'基準外':js.includes('注意')?'注意':'良')+'</td></tr>';
-    });
+        + '<td class="'+(jd==='基準外'?'x':'c')+'">'+jd+'</td></tr>';
+    }));
     h += '</tbody></table><div class="plaw" style="text-align:left">基準：'+s.measure.cols.map(c => esc(c.label)+' '+esc(limitText(c))).join('　')+'</div>';
   }
   if(r.remarks) h += '<table class="pt"><tr><th style="width:14%">特記事項</th><td style="white-space:pre-wrap">'+esc(r.remarks)+'</td></tr></table>';
@@ -2093,7 +2469,7 @@ function monthXlsx(d){
       const js = mc.map(c => judgeNum(rw.vals[c.key], c));
       mr.push([{v:r.date,s:4},{v:rw.time,s:4},{v:rw.place,s:6},{v:rw.pos,s:4}].concat(
         mc.map((c,i) => ({ v:rw.vals[c.key]??'', s:js[i]==='NG'?5:4, num:true })),
-        [{ v:js.includes('NG')?'基準外':js.includes('注意')?'注意':'良', s:js.includes('NG')?5:4 }, { v:(r.signs[0]||{}).name||'', s:4 }, { v:(r.signs[1]||{}).name||'', s:4 }]));
+        [{ v:rowJudge(js), s:js.includes('NG')?5:4 }, { v:(r.signs[0]||{}).name||'', s:4 }, { v:(r.signs[1]||{}).name||'', s:4 }]));
     });
     sheets.push({ name:'測定値', rows:mr, cols:[11,7,18,6].concat(mc.map(() => 11), [8,12,12]), landscape:true });
   }
@@ -2311,7 +2687,7 @@ $('#s-csv').onclick = () => {
   const lines = [['日付','昼夜','点検時刻','現場','点検表','対象','状態','異常数','未記入数','点検者','確認者','特記事項','保存日時'].map(q).join(',')];
   db.records.slice().sort((a,b) => (a.date+a.shift).localeCompare(b.date+b.shift)).forEach(r => {
     const s = recStatus(r);
-    lines.push([r.date, r.shift, recTime(r), r.site, r.tplName, r.target, {ng:'異常あり',inc:'未完了',ok:'異常なし'}[s.st], s.ng, s.blank, (r.signs[0]||{}).name, (r.signs[1]||{}).name, r.remarks, r.updated].map(q).join(','));
+    lines.push([r.date, r.shift, recTime(r), r.site, r.tplName, recTarget(r), {ng:'異常あり',inc:'未完了',ok:'異常なし'}[s.st], s.ng, s.blank, (r.signs[0]||{}).name, (r.signs[1]||{}).name, r.remarks, r.updated].map(q).join(','));
   });
   download('日常点検一覧_'+todayStr()+'.csv', new Blob(['﻿'+lines.join('\r\n')], { type:'text/csv' }));
 };
