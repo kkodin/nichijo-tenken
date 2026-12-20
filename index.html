@@ -1204,12 +1204,13 @@ function siteChoices(){
   activeSites().concat(db.records.map(r => r.site)).forEach(n => add(n, 'この端末だけ'));
   return out;
 }
-function siteByList(){ return !siteTyping && !!(cloudCfg().root || cloudSites().length); }
+/* 指の画面は、会社のフォルダにつないでいなくても候補の窓で選ぶ（iPhone の Chrome は打つ欄の候補＝datalist を出さない・2026-12-21） */
+function siteByList(){ return !siteTyping && !!(cloudCfg().root || cloudSites().length || COARSE); }
 function spOpen(){ return !$('#h-spop').classList.contains('hide'); }
 function renderSiteField(){ const i = $('#h-site'), l = siteByList(); i.readOnly = l; i.placeholder = l ? '押して現場を選ぶ ▾' : '現場名'; if(l) i.removeAttribute('list'); else i.setAttribute('list','dl-site'); if(!l && spOpen()) spShow(false); if(spOpen()) renderSitePop(); }
 function renderSitePop(){
   const now = ctx().site;
-  $('#h-spop').innerHTML = (siteChoices().map(x => '<button type="button" class="sopt'+(x.name===now?' sel':'')+'" data-site="'+esc(x.name)+'"><span>'+esc(x.name)+'</span><span class="muted">'+x.mark+'</span></button>').join('') || '<p class="muted">共有の現場がまだありません。</p>')
+  $('#h-spop').innerHTML = (siteChoices().map(x => '<button type="button" class="sopt'+(x.name===now?' sel':'')+'" data-site="'+esc(x.name)+'"><span>'+esc(x.name)+'</span><span class="muted">'+x.mark+'</span></button>').join('') || '<p class="muted">'+(cloudCfg().root || cloudSites().length ? '共有の現場がまだありません。' : 'このブラウザは、まだ会社のフォルダにつながっていません。Safari と Chrome は別々なので、使うブラウザごとに 設定 →「会社のフォルダをつなぐ」が必要です。')+'</p>'+(cloudCfg().root ? '' : '<button type="button" class="btn sm" data-siteset="1">設定を開く</button>'))
     + '<button type="button" class="btn sm" data-sitetype="1">一覧に無い現場名を打つ</button>';
 }
 function spShow(on){ if(on) renderSitePop(); $('#h-spop').classList.toggle('hide', !on); }
@@ -1217,6 +1218,7 @@ $('#h-site').addEventListener('click', () => { if(siteByList()) spShow(!spOpen()
 $('#h-site').addEventListener('keydown', e => { if(siteByList() && (e.key==='Enter' || e.key===' ' || e.key==='ArrowDown')){ e.preventDefault(); spShow(true); } });
 $('#h-spop').onclick = e => {
   if(e.target.closest('[data-sitetype]')){ siteTyping = true; spShow(false); renderSiteField(); $('#h-site').value = ''; $('#h-site').focus(); return; }
+  if(e.target.closest('[data-siteset]')){ spShow(false); const n = $('nav [data-v="set"]') || $('[data-v="set"]'); if(n) n.click(); return; }
   const b = e.target.closest('[data-site]'); if(!b) return;
   $('#h-site').value = b.dataset.site; spShow(false); $('#h-site').dispatchEvent(new Event('change'));
 };
