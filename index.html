@@ -187,6 +187,9 @@ body:has(.modal.on),body:has(#m-ed.on){overflow:hidden}
 .pkl .pc.sel{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
 #m-dd img,#m-dd i{width:34px;height:34px;flex:none} #m-dd div.stp{padding-top:3px;padding-bottom:3px;border-top:1px solid #e3e7ec} #m-dd div.stp.on img{background:#fff;border-radius:50%}
 .pkl .pst{display:inline-flex;align-items:center;gap:6px;padding:4px 14px 4px 6px} .pkl .pst img{width:38px;height:38px;background:#fff;border-radius:50%}
+.pkl .nmrow{display:flex;flex-wrap:wrap;gap:6px 28px;width:100%;margin-bottom:10px;border-radius:10px;padding:12px 16px;font-size:14px} .nmrow b{font-size:24px;margin-right:8px}
+.pkl.nmbig .pc{font-size:22px}
+.nmok{display:flex;gap:10px;align-items:center;justify-content:space-between;background:#e8f5ec;border:1px solid #b5dcc2;border-radius:8px;padding:10px 12px;margin-bottom:12px;font-weight:700}
 .pkl .pc.del{border-color:#efb4b4;color:var(--ng)}
 /* 数値のダイヤル */
 .wheel{position:relative;height:220px;max-width:240px;margin:0 auto;border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden}
@@ -3121,26 +3124,34 @@ function unifyNames(names, to, tx){
   if(!save()){ back(); return null; }
   cloudSoon(); return { recs:undo.length, nm, st, back };
 }
-function namesWin(){
-  const gs1 = nameGroups(), multi = gs1.filter(g => g.names.length>1), one = gs1.filter(g => g.names.length===1 && g.names[0][1]);
-  const row = g => '<button type="button" class="pc" style="display:block;width:100%;margin-bottom:8px;border-radius:10px" data-k="'+esc(g.key)+'">'+g.names.map(([n, c]) => '<b>'+esc(n)+'</b>（'+c+'か所）').join('　／　')+'</button>';
-  const w = openWin({ title:'名前の字をそろえる', buttons:[{ label:'閉じる' }], body:'<p style="margin-top:0">'+(multi.length ? '書き方が分かれている名前です。直す人を押してください。' : '書き方が分かれている名前はありません。')+'</p><div class="pkl" style="display:block">'+multi.map(row).join('')+(one.length ? '<p class="muted">ほかの名前（字を直すとき）</p>'+one.map(row).join('') : '')+'</div>' });
-  w.body.onclick = e => { const b = e.target.closest('[data-k]'); if(!b) return; w.close(); nameWin(gs1.find(g => g.key===b.dataset.k)); };
+function namesWin(){   /* 1人直しても閉じず、続けて次の人を直せる。「元に戻す」は、この窓を開いている間は順に戻せる */
+  const done = []; let gs1 = [];
+  const row = g => '<button type="button" class="pc nmrow" data-k="'+esc(g.key)+'">'+g.names.map(([n, c]) => '<span><b>'+esc(n)+'</b>'+c+'か所</span>').join('')+'</button>';
+  const w = openWin({ title:'名前の字をそろえる', width:680, buttons:[{ label:'閉じる' }], body:'<div data-ls></div>' }), box = w.body.querySelector('[data-ls]');
+  const draw = () => {
+    gs1 = nameGroups(); const multi = gs1.filter(g => g.names.length>1), one = gs1.filter(g => g.names.length===1 && g.names[0][1]), l = done[done.length-1];
+    box.innerHTML = (l ? '<div class="nmok"><span>✓ 「'+esc(l.to)+'」にそろえました（記録 '+l.recs+'件・名前 '+l.nm+'か所・印 '+l.st+'個）</span><button type="button" class="btn sm" data-undo>元に戻す</button></div>' : '')
+      + '<p style="margin-top:0">'+(multi.length ? '書き方が分かれている人が '+multi.length+'人います。直す人を押してください。' : '書き方が分かれている名前はありません。')+'</p><div class="pkl" style="display:block">'+multi.map(row).join('')+(one.length ? '<p class="muted">そろっている名前（字を直すときに押す）</p>'+one.map(row).join('') : '')+'</div>';
+    w.body.scrollTop = 0;
+  };
+  w.body.onclick = e => {
+    if(e.target.closest('[data-undo]')){ const l = done.pop(); l.back(); toast('「'+l.to+'」を元に戻しました'); draw(); renderSet(); return; }
+    const b = e.target.closest('[data-k]'), g = b && gs1.find(x => x.key===b.dataset.k); if(g) nameWin(g, r => { done.push(r); draw(); renderSet(); });
+  };
+  draw();
 }
-function nameWin(g){
+function nameWin(g, cb){
   const names = g.names.map(x => x[0]), first = names.find(n => /[\s　]/.test(n)) || names[0];
-  const w = openWin({ title:'正しい字を決める', body:'<div class="pkl" data-ns>'+g.names.map(([n, c]) => '<button type="button" class="pc" data-n="'+esc(n)+'">'+esc(n)+'（'+c+'）</button>').join('')+'</div>'
-    + '<div style="margin-top:12px"><label>正しい名前（名字と名前の間に空白を入れる）</label><input data-to lang="ja" value="'+esc(first)+'"></div>'
-    + '<div style="margin-top:10px;display:flex;gap:12px;align-items:end"><div style="flex:1"><label>印の文字</label><input data-tx lang="ja" value="'+esc(surname(first))+'"></div><div data-pv style="width:64px;height:64px"></div></div>'
+  const w = openWin({ title:'正しい字を決める', width:560, body:'<div class="pkl nmbig" data-ns>'+g.names.map(([n, c]) => '<button type="button" class="pc" data-n="'+esc(n)+'">'+esc(n)+'（'+c+'）</button>').join('')+'</div>'
+    + '<div style="margin-top:12px"><label>正しい名前（名字と名前の間に空白を入れる）</label><input data-to lang="ja" style="font-size:24px" value="'+esc(first)+'"></div>'
+    + '<div style="margin-top:10px;display:flex;gap:12px;align-items:end"><div style="flex:1"><label>印の文字</label><input data-tx lang="ja" style="font-size:24px" value="'+esc(surname(first))+'"></div><div data-pv style="width:88px;height:88px"></div></div>'
     + '<p class="muted">この端末に届いている全部の現場の記録を直し、共有にも送ります。印は新しい字で押し直します。手書きの署名はそのまま残ります。</p>',
     buttons:[{ label:'やめる' }, { label:'そろえる', pri:true, fn:() => {
       const to = I.value.trim(), tx = T.value.trim(); if(!to || !tx){ toast('名前と印の文字を入れてください'); return; }
       if(nameKey(to)!==g.key && !confirm('「'+names.join('」「')+'」を、字の違う「'+to+'」にします。同じ人で間違いありませんか？')) return;
-      w.close(); const r = unifyNames(names, to, tx); if(!r) return;
-      const q = openWin({ title:'そろえました', body:'<p style="margin:0">「'+esc(to)+'」にそろえました。<br>直した記録 '+r.recs+'件（名前 '+r.nm+'か所・印 '+r.st+'個）</p>', buttons:[{ label:'元に戻す', fn:() => { r.back(); q.close(); toast('元に戻しました'); renderSet(); } }, { label:'閉じる', pri:true }] });
-      renderSet();
+      w.close(); const r = unifyNames(names, to, tx); if(r) cb(Object.assign(r, { to }));
     } }] });
-  const I = w.body.querySelector('[data-to]'), T = w.body.querySelector('[data-tx]'), pv = () => { const u = drawStamp(T.value.trim(), 7); w.body.querySelector('[data-pv]').innerHTML = u ? '<img src="'+u+'" alt="印影" style="width:64px;height:64px">' : ''; };
+  const I = w.body.querySelector('[data-to]'), T = w.body.querySelector('[data-tx]'), pv = () => { const u = drawStamp(T.value.trim(), 7); w.body.querySelector('[data-pv]').innerHTML = u ? '<img src="'+u+'" alt="印影" style="width:88px;height:88px">' : ''; };
   I.oninput = () => { T.value = surname(I.value.trim()); pv(); }; T.oninput = pv;
   w.body.querySelector('[data-ns]').onclick = e => { const b = e.target.closest('[data-n]'); if(b){ I.value = b.dataset.n; I.oninput(); } };
   pv();
