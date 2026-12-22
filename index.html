@@ -487,6 +487,11 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
     <p class="muted">取り込みは上書きではなく合流します（同じ記録は新しく保存した方を残す）。スマホで付けた記録をPCへ集めるときに使います。</p>
   </div>
   <div class="card">
+    <h2>名前の字をそろえる</h2>
+    <p class="muted">同じ人の名前が「斎藤」「齋藤」「齊藤」や、空白のあり・なしで分かれているとき、記録の名前と印を1つの字にそろえます。</p>
+    <div class="btns"><button class="btn" id="s-names">名前の字をそろえる</button></div>
+  </div>
+  <div class="card">
     <h2>消去</h2>
     <div class="btns"><button class="btn danger" id="s-wipe">この端末の点検記録をすべて消す</button></div>
   </div>
@@ -3090,6 +3095,57 @@ $('#s-csv').onclick = () => {
   });
   download('日常点検一覧_'+todayStr()+'.csv', new Blob(['﻿'+lines.join('\r\n')], { type:'text/csv' }));
 };
+/* ============================================================
+   名前の字をそろえる（2026-12-22 ユーザー要望）：同じ人の書き方の違い（異体字・空白）を1つにする。印は新しい字で押し直す
+   ============================================================ */
+const KANJI_SAME = ['斉斎齊齋','沢澤','辺邊邉','高髙','崎﨑','浜濱濵','島嶋嶌','広廣','渡渉','桜櫻','国國','藤籐','吉𠮷','徳德','恵惠','真眞','竜龍','滝瀧','柳栁','館舘'];
+const nameKey = n => [...String(n||'').normalize('NFKC').replace(/\s/g,'')].map(c => { const g = KANJI_SAME.find(x => [...x].includes(c)); return g ? [...g][0] : c; }).join('');
+function nameGroups(){   /* [{ key, names:[[名前, 件数]] }] 件数＝その名前がある署名の数 */
+  const m = new Map(), add = (n, k) => { n = String(n||'').trim(); if(!n) return; const g = nameKey(n); if(!m.has(g)) m.set(g, new Map()); m.get(g).set(n, (m.get(g).get(n)||0)+k); };
+  db.records.forEach(r => (r.signs||[]).forEach(x => add(x.name, 1))); candidates('person').forEach(n => add(n, 0));
+  return [...m].map(([key, v]) => ({ key, names:[...v].sort((a, b) => b[1]-a[1]) })).sort((a, b) => (b.names.length>1)-(a.names.length>1) || a.key.localeCompare(b.key, 'ja'));
+}
+function unifyNames(names, to, tx){
+  const all = new Set(names.concat(to)), undo = [], bk = { stamp:clone(db.stamp||{}), hist:clone(db.hist||{}) }; let nm = 0, st = 0;
+  db.stamp = db.stamp||{}; names.forEach(n => delete db.stamp[n]); if(tx===surname(to)) delete db.stamp[to]; else db.stamp[to] = tx;
+  db.records.forEach((r, i) => {
+    if(!(r.signs||[]).some(x => all.has((x.name||'').trim()) && (x.name!==to || isStamp(x)))) return;
+    const y = clone(r);
+    y.signs.forEach(x => { if(!all.has((x.name||'').trim())) return; if(x.name!==to){ x.name = to; nm++; } if(isStamp(x)){ x.img = drawStamp(tx, Math.floor(Math.random()*1e6)+1); st++; } });   /* 手書きの署名は、そのまま残す */
+    y.updated = nextStamp(r.updated); if(cloudUser()) y.by = cloudUser();
+    undo.push(r); db.records[i] = y; markDirty(y.id, y.site);
+  });
+  const back = () => { undo.forEach(o => { const i = db.records.findIndex(x => x.id===o.id); if(i<0) return; const y = clone(o); y.updated = nextStamp(db.records[i].updated); db.records[i] = y; markDirty(y.id, y.site); }); db.stamp = bk.stamp; db.hist = bk.hist; save(); cloudSoon(); };
+  const h = (db.hist = db.hist||{}).person || []; db.hist.person = [to].concat(h.filter(n => !all.has(n)));
+  if(db.last && all.has(db.last.insp)){ db.last.insp = to; $('#h-insp').value = to; }
+  if(!save()){ back(); return null; }
+  cloudSoon(); return { recs:undo.length, nm, st, back };
+}
+function namesWin(){
+  const gs1 = nameGroups(), multi = gs1.filter(g => g.names.length>1), one = gs1.filter(g => g.names.length===1 && g.names[0][1]);
+  const row = g => '<button type="button" class="pc" style="display:block;width:100%;margin-bottom:8px;border-radius:10px" data-k="'+esc(g.key)+'">'+g.names.map(([n, c]) => '<b>'+esc(n)+'</b>（'+c+'か所）').join('　／　')+'</button>';
+  const w = openWin({ title:'名前の字をそろえる', buttons:[{ label:'閉じる' }], body:'<p style="margin-top:0">'+(multi.length ? '書き方が分かれている名前です。直す人を押してください。' : '書き方が分かれている名前はありません。')+'</p><div class="pkl" style="display:block">'+multi.map(row).join('')+(one.length ? '<p class="muted">ほかの名前（字を直すとき）</p>'+one.map(row).join('') : '')+'</div>' });
+  w.body.onclick = e => { const b = e.target.closest('[data-k]'); if(!b) return; w.close(); nameWin(gs1.find(g => g.key===b.dataset.k)); };
+}
+function nameWin(g){
+  const names = g.names.map(x => x[0]), first = names.find(n => /[\s　]/.test(n)) || names[0];
+  const w = openWin({ title:'正しい字を決める', body:'<div class="pkl" data-ns>'+g.names.map(([n, c]) => '<button type="button" class="pc" data-n="'+esc(n)+'">'+esc(n)+'（'+c+'）</button>').join('')+'</div>'
+    + '<div style="margin-top:12px"><label>正しい名前（名字と名前の間に空白を入れる）</label><input data-to lang="ja" value="'+esc(first)+'"></div>'
+    + '<div style="margin-top:10px;display:flex;gap:12px;align-items:end"><div style="flex:1"><label>印の文字</label><input data-tx lang="ja" value="'+esc(surname(first))+'"></div><div data-pv style="width:64px;height:64px"></div></div>'
+    + '<p class="muted">この端末に届いている全部の現場の記録を直し、共有にも送ります。印は新しい字で押し直します。手書きの署名はそのまま残ります。</p>',
+    buttons:[{ label:'やめる' }, { label:'そろえる', pri:true, fn:() => {
+      const to = I.value.trim(), tx = T.value.trim(); if(!to || !tx){ toast('名前と印の文字を入れてください'); return; }
+      if(nameKey(to)!==g.key && !confirm('「'+names.join('」「')+'」を、字の違う「'+to+'」にします。同じ人で間違いありませんか？')) return;
+      w.close(); const r = unifyNames(names, to, tx); if(!r) return;
+      const q = openWin({ title:'そろえました', body:'<p style="margin:0">「'+esc(to)+'」にそろえました。<br>直した記録 '+r.recs+'件（名前 '+r.nm+'か所・印 '+r.st+'個）</p>', buttons:[{ label:'元に戻す', fn:() => { r.back(); q.close(); toast('元に戻しました'); renderSet(); } }, { label:'閉じる', pri:true }] });
+      renderSet();
+    } }] });
+  const I = w.body.querySelector('[data-to]'), T = w.body.querySelector('[data-tx]'), pv = () => { const u = drawStamp(T.value.trim(), 7); w.body.querySelector('[data-pv]').innerHTML = u ? '<img src="'+u+'" alt="印影" style="width:64px;height:64px">' : ''; };
+  I.oninput = () => { T.value = surname(I.value.trim()); pv(); }; T.oninput = pv;
+  w.body.querySelector('[data-ns]').onclick = e => { const b = e.target.closest('[data-n]'); if(b){ I.value = b.dataset.n; I.oninput(); } };
+  pv();
+}
+$('#s-names').onclick = async () => { if(msalAcc && cloudOn() && navigator.onLine!==false) await syncAll(true); namesWin(); };   /* ほかの人の新しい記録を受け取ってから */
 $('#s-wipe').onclick = () => {
   if(!confirm('この端末の点検記録 '+db.records.length+'件をすべて消します。先にバックアップを書き出しましたか？')) return;
   if(!confirm('本当に消しますか？（元に戻せません）')) return;
