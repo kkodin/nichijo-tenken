@@ -154,6 +154,10 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent-w);border
 #gate{position:fixed;inset:0;z-index:50;background:var(--bg,#f4f5f7);display:flex;align-items:center;justify-content:center;padding:20px;text-align:center}
 #gate.hide{display:none} #gate .gbox{max-width:380px;width:100%} #gate h1{font-size:26px;margin:0 0 12px} #gate p{font-size:16px;margin:10px 0}
 #gate .btn{display:block;width:100%;margin:12px 0;box-sizing:border-box;text-decoration:none;text-align:center} #gate .btn.pri{font-size:20px;padding:16px} #gate .btn.sm{margin-top:28px} #gate .btn.hide{display:none}
+#h-shift.night{background:#26324a;color:#fff;font-weight:700}
+#h-dcal i.ot{position:absolute;right:2px;bottom:0;font-size:10px;line-height:1.2;font-style:normal;color:var(--accent);font-weight:700}
+#h-dcal button{position:relative}
+.prevrec{background:var(--accent-w);border:1px solid #c9dcf3;border-radius:8px;padding:8px 10px;margin:8px 0;font-size:14px}
 .cl-err{color:var(--ng);font-weight:700;margin:4px 0}
 .cloudoffer a.btn{display:block;text-align:center;text-decoration:none;margin:8px 0}
 #h-spop .btn{margin:4px 6px 4px 0}
@@ -1187,16 +1191,17 @@ function renderDateBtn(){
   $('#h-datebtn').textContent = c.date.replace(/-/g,'/')+'（'+'日月火水木金土'[d.getDay()]+'）▾';
   if(dpOpen()) renderDatePop();
 }
+function nightMark(){ $('#h-shift').classList.toggle('night', $('#h-shift').value==='夜'); }
 function renderDatePop(){
   const c = ctx(), [y, m] = dpYm.split('-').map(Number), days = new Date(y, m, 0).getDate(), first = new Date(y, m-1, 1).getDay(), today = todayStr();
   $('#h-dym').textContent = y+'年'+m+'月';
   let h = '日月火水木金土'.split('').map(w => '<div class="w">'+w+'</div>').join('') + '<div></div>'.repeat(first);
   for(let d=1; d<=days; d++){
-    const ds = dpYm+'-'+pad2(d), s = dayState(ds, c.site, c.shift);
-    h += '<button type="button" data-dd="'+ds+'" class="'+[s, ds===c.date?'sel':'', ds===today?'today':''].filter(Boolean).join(' ')+'" aria-label="'+m+'月'+d+'日'+(s==='fin'?' 点検完了':s==='has'?' 途中':'')+'">'+d+'</button>';
+    const ds = dpYm+'-'+pad2(d), s = dayState(ds, c.site, c.shift), ot = c.shift==='夜' ? '昼' : '夜', os = !!(c.site && dayState(ds, c.site, ot));
+    h += '<button type="button" data-dd="'+ds+'" class="'+[s, ds===c.date?'sel':'', ds===today?'today':''].filter(Boolean).join(' ')+'" aria-label="'+m+'月'+d+'日'+(s==='fin'?' 点検完了':s==='has'?' 途中':'')+(os?' '+ot+'の記録あり':'')+'">'+d+(os?'<i class="ot">'+ot+'</i>':'')+'</button>';
   }
   $('#h-dcal').innerHTML = h;
-  $('#h-dnote').textContent = c.site ? c.shift+'の点検　〇 完了　● 途中' : '現場を選ぶと〇が出ます';
+  $('#h-dnote').textContent = c.site ? c.shift+'の点検　〇 完了　● 途中　小さい「'+(c.shift==='夜'?'昼':'夜')+'」＝'+(c.shift==='夜'?'昼':'夜')+'の記録あり' : '現場を選ぶと〇が出ます';
 }
 function dpShow(on){
   if(on){ dpYm = ctx().date.slice(0,7); renderDatePop(); }
@@ -1265,7 +1270,7 @@ document.addEventListener('keydown', e => { if(e.key==='Escape' && spOpen()) spS
 let weatherAuto = false;   /* 天候を日誌から自動で入れたか */
 $('#h-weather').addEventListener('change', () => { weatherAuto = false; });
 function renderHome(){
-  fillDatalists();
+  fillDatalists(); nightMark();
   const c = ctx(); renderCtx(); renderDateBtn(); renderSiteField();
   const np = c.site ? nippouFor(c.date, c.site, c.shift) : null;
   const wk = np ? (np.workers||[]).map(w => w.name).filter(Boolean) : [];
@@ -1292,6 +1297,14 @@ function renderHome(){
   let h = '';
   if(c.site) h += '<p class="planinfo">左のチェックを外すと、その日は点検しない（未点検に数えない）。'
     + (plan.from ? '<br>この日はまだ選んでいないので、'+esc(plan.from.slice(5).replace('-','/').replace('|',' '))+' の選び方を引き継いでいます。' : '') + '</p>';
+  if(c.site){   /* 前の記録：日付を押すとその日に移る（今日を開くと記録が消えたように見えた・2026-12-22） */
+    const days = new Map();
+    db.records.filter(r => r.site===c.site && !(r.date===c.date && r.shift===c.shift)).forEach(r => { const k = r.date+'|'+r.shift; days.set(k, (days.get(k)||0)+1); });
+    const ks = [...days.keys()].sort().reverse();
+    if(ks.length) h += '<div class="prevrec"><b>'+(recsToday.length ? '' : esc(c.date.slice(5).replace('-','/'))+' の記録はまだありません。')+'ほかの日の記録</b><div class="chips">'
+      + ks.slice(0, 6).map(k => '<button type="button" class="chip" data-goday="'+esc(k)+'">'+esc(k.slice(5).replace('-','/').replace('|',' '))+'（'+days.get(k)+'件）</button>').join('')
+      + '<button type="button" class="chip" data-goday="all">すべて見る</button></div></div>';
+  }
   db.tpls.forEach(t => {
     const rs = recsToday.filter(r => r.tplId===t.id);
     const on = !plan.off.includes(t.id);
@@ -1323,6 +1336,11 @@ $('#h-list').onclick = e => {
   if(e.target.closest('.use')){   /* チェックボックス：点検を始めない */
     const u = e.target.closest('[data-use]'); if(!u) return;
     const c = ctx(); setPlan(c.date, c.site, c.shift, u.dataset.use, u.checked); renderHome(); return;
+  }
+  const g = e.target.closest('[data-goday]');
+  if(g){
+    if(g.dataset.goday==='all'){ const site = ctx().site; siteOptions($('#l-site'), true); $('#l-site').value = site; $('#l-month').value = ''; listNoMonth = true; $('#l-tpl').value = ''; $('#l-st').value = ''; $('nav [data-v="list"]').click(); return; }
+    const [d, sh] = g.dataset.goday.split('|'); if($('#h-shift').value!==sh){ $('#h-shift').value = sh; $('#h-shift').dispatchEvent(new Event('change')); } $('#h-date').value = d; $('#h-date').dispatchEvent(new Event('change')); return;
   }
   const o = e.target.closest('[data-open]'); if(o){ e.preventDefault(); openRecord(o.dataset.open); return; }
   const n = e.target.closest('[data-newtpl]'); if(!n) return;
@@ -1814,8 +1832,9 @@ function tplOptions(sel, withAll){
   sel.innerHTML = (withAll?'<option value="">すべて</option>':'') + db.tpls.map(t => '<option value="'+t.id+'">'+esc(t.name)+'</option>').join('');
   if(v && db.tpls.some(t => t.id===v)) sel.value = v; else if(withAll) sel.value = '';
 }
+let listNoMonth = false;   /* 「すべて見る」から来たときは月で絞らない */
 function renderList(){
-  if(!$('#l-month').value) $('#l-month').value = ctx().date.slice(0,7);
+  if(!$('#l-month').value && !listNoMonth) $('#l-month').value = ctx().date.slice(0,7);
   siteOptions($('#l-site'), true); tplOptions($('#l-tpl'), true);
   const m = $('#l-month').value, site = $('#l-site').value, tp = $('#l-tpl').value, st = $('#l-st').value;
   const rs = db.records.filter(r => (!m || r.date.startsWith(m)) && (!site || r.site===site) && (!tp || r.tplId===tp))
@@ -3244,11 +3263,14 @@ async function syncSite(name){
   const s = cloudCfg().sites[name]; s.tags = s.tags || {};
   const files = await listChildren(s);
   await syncPlan(name, s, files.find(k => k.name==='plan.json'));
-  const kids = files.filter(k => /^tenken-[\w-]+\.json$/.test(k.name) && s.tags[k.name]!==k.cTag);
-  let down = 0, up = 0;
+  /* 変わったものと、この端末に無いものを読む（読んだ印だけ残って記録が無いと、いつまでも出てこなかった・2026-12-22） */
+  const have = new Set(db.records.map(r => r.id));
+  const kids = files.filter(k => /^tenken-[\w-]+\.json$/.test(k.name) && (s.tags[k.name]!==k.cTag || (!have.has(k.name.slice(7, -5)) && !db.deleted[k.name.slice(7, -5)])));
+  let down = 0, up = 0, bad = 0, badMsg = '';
   for(let g=0; g<kids.length; g+=6){
-    const got = await Promise.all(kids.slice(g, g+6).map(async k => ({ k, r: await readItem(s, k.id) })));
-    got.forEach(({ k, r }) => {
+    const got = await Promise.all(kids.slice(g, g+6).map(async k => {   /* 1件読めなくても、ほかの記録は出す */
+      try{ return { k, r: await readItem(s, k.id) }; }catch(e){ if(e instanceof TypeError || needSign) throw e; bad++; badMsg = e.message; return null; } }));
+    got.filter(Boolean).forEach(({ k, r }) => {
       s.tags[k.name] = k.cTag;
       const id = k.name.slice(7, -5);
       if(!r || r.id!==id) return;
@@ -3276,6 +3298,7 @@ async function syncSite(name){
     up++;
   }
   s.last = stampNow(); save();
+  if(bad) throw Error('記録 '+bad+'件を読めませんでした。次の同期でもう一度読みます（'+badMsg+'）');
   return { down, up };
 }
 async function syncAll(quiet){
@@ -3457,7 +3480,11 @@ window.addEventListener('beforeunload', e => { if(view==='form' && dirty){ e.pre
 $('#ver').textContent = APP_VER;
 if(PWA && 'serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 $('#h-date').value = todayStr();
-if(db.last.shift) $('#h-shift').value = db.last.shift;
+/* 昼夜は、開いたらいつも「昼」。前に選んだ「夜」を持ち越さない（夜のままで昼の記録が消えたように見えた・2026-12-22 ユーザー）。
+   同じ画面の読み直し（サインインから戻ったときなど）では、選んだものを残す */
+try{ if(sessionStorage.getItem('tenken-shift')==='夜') $('#h-shift').value = '夜'; }catch(e){}
+$('#h-shift').addEventListener('change', () => { try{ sessionStorage.setItem('tenken-shift', $('#h-shift').value); }catch(e){} });
+nightMark();
 if(db.last.site) $('#h-site').value = db.last.site;
 if(db.last.insp) $('#h-insp').value = db.last.insp;
 if(db.last.weather && db.last.weatherDate===todayStr()) $('#h-weather').value = db.last.weather;
