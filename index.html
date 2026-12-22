@@ -164,6 +164,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent-w);border
 #h-dcal i.ot{position:absolute;right:2px;bottom:0;font-size:10px;line-height:1.2;font-style:normal;color:var(--accent);font-weight:700}
 #h-dcal button{position:relative}
 .prevrec{background:var(--accent-w);border:1px solid #c9dcf3;border-radius:8px;padding:8px 10px;margin:8px 0;font-size:14px}
+.tmx{width:100%;min-width:90px}
 .euse{display:flex;align-items:center;gap:5px;font-size:13px;white-space:nowrap;cursor:pointer;margin:0} .euse input{width:22px;height:22px}
 .ed-item[data-ii]{grid-template-columns:auto 1fr auto;align-items:center}
 @media(max-width:560px){ .ed-item[data-ii]{grid-template-columns:auto 1fr} .ed-item[data-ii] .btns{grid-column:1/-1;justify-content:flex-end} }
@@ -192,6 +193,7 @@ body:has(.modal.on),body:has(#m-ed.on){overflow:hidden}
 #m-dd img,#m-dd i{width:34px;height:34px;flex:none} #m-dd div.stp{padding-top:3px;padding-bottom:3px;border-top:1px solid #e3e7ec} #m-dd div.stp.on img{background:#fff;border-radius:50%}
 .pkl .pst{display:inline-flex;align-items:center;gap:6px;padding:4px 14px 4px 6px} .pkl .pst img{width:38px;height:38px;background:#fff;border-radius:50%}
 .nmtabs{display:flex;gap:6px;margin-bottom:14px;border-bottom:2px solid var(--line)} .nmtabs button{flex:1;border:0;background:none;font:inherit;font-size:17px;padding:10px 6px;color:var(--sub);cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px} .nmtabs button.on{color:var(--accent);font-weight:700;border-color:var(--accent)} .nmcnt{background:var(--ng);color:#fff;border-radius:10px;font-size:12px;padding:1px 7px;margin-left:6px}
+.dupg{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:12px} .dupg>b{font-size:17px} .dupr{display:flex;gap:10px;align-items:center;justify-content:space-between;border-top:1px solid #eceef1;padding:8px 0;flex-wrap:wrap}
 .pkl .nmrow{display:flex;flex-wrap:wrap;gap:6px 28px;width:100%;margin-bottom:10px;border-radius:10px;padding:12px 16px;font-size:14px} .nmrow b{font-size:24px;margin-right:8px}
 .pkl.nmbig .pc{font-size:22px}
 .nmok{display:flex;gap:10px;align-items:center;justify-content:space-between;background:#e8f5ec;border:1px solid #b5dcc2;border-radius:8px;padding:10px 12px;margin-bottom:12px;font-weight:700}
@@ -213,6 +215,7 @@ body:has(.modal.on),body:has(#m-ed.on){overflow:hidden}
 .mth{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:flex-end;margin-bottom:8px}
 .mth>b{align-self:center;font-size:14px} .mth label{margin:0 0 2px} .mth .pl{flex:1 1 170px;min-width:0} .mth .tm{flex:0 0 116px}
 .mth .need input{border-color:var(--ng)}
+.mtt{border-top:1px dashed var(--line);padding-top:8px;margin-top:8px}
 .mtf{display:flex;gap:8px;justify-content:space-between;margin-top:8px}
 .mtbl .numbtn{width:100%;min-width:66px;padding:7px 3px;font-size:15px}
 .bigseg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
@@ -495,9 +498,9 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
     <p class="muted">取り込みは上書きではなく合流します（同じ記録は新しく保存した方を残す）。スマホで付けた記録をPCへ集めるときに使います。</p>
   </div>
   <div class="card">
-    <h2>字をそろえる</h2>
-    <p class="muted">同じ人の名前が「斎藤」「齋藤」「齊藤」や、空白のあり・なしで分かれているとき、記録の名前と印を1つの字にそろえます。測点・立坑名・機械名の「№1」「No.1」や全角・半角の違いも、同じようにそろえられます。</p>
-    <div class="btns"><button class="btn" id="s-names">字をそろえる</button></div>
+    <h2>字をそろえる・ダブりを直す</h2>
+    <p class="muted">同じ人の名前が「斎藤」「齋藤」「齊藤」や、空白のあり・なしで分かれているとき、記録の名前と印を1つの字にそろえます。測点・立坑名・機械名の「№1」「No.1」や全角・半角の違いも、同じようにそろえられます。同じ日・同じ昼夜に同じ点検が2件以上あるとき、1件にまとめられます。</p>
+    <div class="btns"><button class="btn" id="s-names">字をそろえる・ダブりを直す</button></div>
   </div>
   <div class="card">
     <h2>消去</h2>
@@ -999,8 +1002,8 @@ function rememberRec(r){
 if(!db.hist){ db.hist = {}; db.records.slice().sort((a,b) => (a.updated||'').localeCompare(b.updated||'')).forEach(rememberRec); }
 /* いま見ている現場 */
 function nowSite(){ return view==='form' && cur ? cur.site : view==='month' ? $('#m-site').value : ctx().site; }
-/* 「№1」「No.1」「Ｎｏ．１」や空白の違いは同じものとみなす */
-const sameKeyOf = v => String(v).normalize('NFKC').replace(/(\d)\.(?=\d)/g,'$1\u0003').replace(/[\s.・]/g,'').replace(/[‐‑–—−ー](?=\d)/g,'-').toLowerCase();   /* 2.5t と 25t は別のもの（数字の間の点は残す） */
+/* 「№1」「No.1」「Ｎｏ．１」「ナンバー1」や空白の違いは同じものとみなす */
+const sameKeyOf = v => String(v).normalize('NFKC').replace(/(?:ナンバー|ナンバ|number)(?=[\s.]*\d)/gi,'No').replace(/(\d)\.(?=\d)/g,'$1\u0003').replace(/[\s.・]/g,'').replace(/[‐‑–—−ー](?=\d)/g,'-').toLowerCase();   /* 2.5t と 25t は別のもの（数字の間の点は残す） */
 /* その現場の記録に出てくる名前・場所（共有で受け取った分も。打った端末でしか候補が出なかった・2026-12-22 ユーザー指摘）。[[名前, 件数]] 多い順 */
 function recCands(kind){
   const site = nowSite(), m = new Map(), add = (v, k) => { v = String(v||'').trim(); if(v) m.set(v, (m.get(v)||0)+k); }; if(!site) return [];
@@ -1055,6 +1058,22 @@ function pickText(title, kind, value, cb, stamped){   /* stamped：印も選べ�
   w.body.querySelector('[data-wr] input').addEventListener('keydown', e => { if(e.key==='Enter' && !e.isComposing) w.btns[2].click(); });
   draw();
 }
+/* 時刻の欄。指の画面は端末の時刻選び、PC はキーボードで 830・8:30・8時30分 と打てる（2026-12-22 ユーザー要望） */
+function parseTime(s){ const h = toHalf(s).replace(/\s/g,''); if(h==='') return ''; const m = /^(\d{1,2})(?:[:時.](\d{1,2})?分?)?$/.exec(h) || /^(\d{1,2})(\d{2})$/.exec(h); return m && +m[1]<24 && +(m[2]||0)<60 ? String(+m[1]).padStart(2,'0')+':'+String(+(m[2]||0)).padStart(2,'0') : undefined; }
+const timeField = (attrs, value, style) => COARSE ? '<input type="time" '+attrs+' value="'+esc(value||'')+'"'+(style ? ' style="'+style+'"' : '')+'>'
+  : '<input type="text" class="tmx" inputmode="numeric" autocomplete="off" placeholder="例 830" title="830 や 8:30 と打てます。↑↓で1分ずつ（Shift で10分）" '+attrs+' value="'+esc(value||'')+'" data-ok="'+esc(value||'')+'"'+(style ? ' style="'+style+'"' : '')+'>';
+function tmFix(i){   /* 打った字を 08:30 の形に。だめなら前の時刻に戻す */
+  const v = parseTime(i.value);
+  if(v===undefined){ toast('時刻は 830 や 8:30 のように入れてください'); i.value = i.dataset.ok||''; } else i.value = i.dataset.ok = v;
+  i.dataset.go = 1; i.dispatchEvent(new Event('input', { bubbles:true })); i.dispatchEvent(new Event('change', { bubbles:true })); delete i.dataset.go;
+}
+['input','change'].forEach(t => document.addEventListener(t, e => { const i = e.target; if(!i.classList || !i.classList.contains('tmx') || i.dataset.go) return; e.stopPropagation(); if(t==='change') tmFix(i); }, true));   /* 打っている途中の字は記録に入れない */
+document.addEventListener('focusin', e => { if(e.target.classList && e.target.classList.contains('tmx')) e.target.select(); });
+document.addEventListener('keydown', e => {
+  const i = e.target; if(!i.classList || !i.classList.contains('tmx') || e.isComposing) return;
+  if(e.key==='Enter') tmFix(i);
+  if(e.key==='ArrowUp' || e.key==='ArrowDown'){ e.preventDefault(); const v = parseTime(i.value) || nowHM(), [h, m] = v.split(':').map(Number), n = (h*60+m+(e.key==='ArrowUp' ? 1 : -1)*(e.shiftKey ? 10 : 1)+1440)%1440; i.value = String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0'); tmFix(i); i.select(); }
+}, true);
 /* 候補ボタンの付いた入力欄。指で触る画面では、欄を押しても候補の窓を出す（キーボードが候補を隠すため） */
 const pkField = (kind, attrs, value, ph, label) => '<div class="pkw"><input '+attrs+' data-pk="'+esc(kind)+'" data-pkt="'+esc(label||'候補')+'"'+(COARSE?' readonly':'')+' value="'+esc(value)+'"'+(ph?' placeholder="'+esc(ph)+'"':'')+'><button type="button" data-pkb title="候補から選ぶ">▾</button></div>';
 if(COARSE){ $('#h-insp').readOnly = true; }
@@ -1445,7 +1464,7 @@ function openRecord(id, back){
   const r = db.records.find(x => x.id===id); if(!r) return;
   cur = clone(r); cur.snap.sections = viewSecs(cur.snap); dirty = false; formBack = back || 'home'; renderForm(); show('form');
 }
-function blankRow(){ return { time:nowHM(), place:'', pos:'', vals:{}, g:newId('g') }; }
+function blankRow(){ return { time:nowHM(), place:'', pos:'', vals:{}, g:newId('g'), auto:1 }; }   /* auto＝初めから出ている空の行。保存には残さない */
 /* 測定値は「表」に分かれる（Vr007）。1回の測定＝1つの表：時刻と測定場所は表で1つ、行は位置（上・中・下…）。
    記録の中では今までどおり rows に1行ずつ並べ、同じ表の行は g（表の番号）・時刻・測定場所が同じ。g の無い前の記録は時刻と場所でまとめる */
 const MPOS = ['上','中','下','坑内','切羽'];   /* 位置の初めからある候補。自由に書けて、書いた言葉も次から候補に出る */
@@ -1457,6 +1476,7 @@ function measGroups(rows){
 const hasVals = rw => Object.values(rw.vals||{}).some(v => v!=='' && v!=null);
 /* 保存の前の整理：値の無い行を外し（場所だけ書いた表は1行残す）、表を時刻の順に並べる */
 function tidyRows(rows){
+  (rows||[]).forEach(w => { delete w.auto; });
   return measGroups(rows).map(x => { const rs = x.idx.map(i => rows[i]), v = rs.filter(hasVals); return { time:x.time||'99', rs:v.length ? v : x.place ? rs.slice(0, 1) : [] }; })
     .sort((a, b) => a.time<b.time ? -1 : a.time>b.time ? 1 : 0).flatMap(x => x.rs);
 }
@@ -1491,7 +1511,7 @@ function renderForm(){
   h += '<div class="card"><div class="grid">';
   h += '<div><label>日付</label><input type="date" data-f="date" value="'+esc(r.date)+'"></div>';
   h += '<div><label>昼夜</label><select data-f="shift">'+['昼','夜'].map(v => '<option'+(r.shift===v?' selected':'')+'>'+v+'</option>').join('')+'</select></div>';
-  h += '<div><label>点検時刻</label><input type="time" data-f="time" value="'+esc(recTime(r))+'"></div>';
+  h += '<div><label>点検時刻</label>'+timeField('data-f="time"', recTime(r))+'</div>';
   const vh = !(s.variants && s.variants.length) ? '' :
     '<div style="grid-column:1/-1"><label>'+esc(s.variantLabel||'方式')+'</label><select data-variant'+(r.variant?'':' style="border-color:var(--ng);color:var(--ng);font-weight:700"')+'><option value="">選んでください</option>'
       + s.variants.map(v => '<option'+(r.variant===v?' selected':'')+'>'+esc(v)+'</option>').join('') + '</select></div>';
@@ -1522,7 +1542,7 @@ function renderForm(){
     h += '</div>';
   });
 
-  if(s.measure){ h += '<div class="card"><div class="sech"><h3>測定値</h3><span class="muted">時刻・測定場所ごとに表を分けます</span></div><div id="f-measure"></div><button class="btn" id="f-addtbl" style="width:100%;margin-bottom:8px">＋ 表を追加（別の時刻・測定場所）</button>'
+  if(s.measure){ h += '<div class="card"><div class="sech"><h3>測定値</h3><span class="muted">1つの測定場所に、時刻をいくつでも足せます</span></div><div id="f-measure"></div><button class="btn" id="f-addtbl" style="width:100%;margin-bottom:8px">＋ 別の測定場所を足す</button>'
     + '<p class="muted">'+s.measure.cols.map(c => esc(c.label)+'：'+esc(limitText(c)||'基準なし')).join('　')+'</p></div>'; }
 
   h += '<div class="card"><h3 style="font-size:14px;margin:0 0 6px">特記事項・処置</h3><textarea data-f="remarks" placeholder="不具合の内容、処置、連絡先など">'+esc(r.remarks)+'</textarea></div>';
@@ -1629,14 +1649,38 @@ function importWbgtCsv(text, fname){
   return n;
 }
 function judgeBadge(j){ return j==='NG' ? '<span class="badge b-ng">基準外</span>' : j==='注意' ? '<span class="badge b-warn">注意</span>' : j==='OK' ? '<span class="badge b-ok">OK</span>' : ''; }
+function measPlaces(gs){
+  const m = new Map(); gs.forEach((x, i) => { const k = sameKeyOf(x.place)||'\u0001'+i; if(!m.has(k)) m.set(k, { place:x.place, gs:[] }); m.get(k).gs.push(x); });
+  return [...m.values()].map(p => (p.gs.sort((a, b) => (a.time||'99').localeCompare(b.time||'99')), p));
+}
+/* 同じ測定場所に、時刻をまとめて足す */
+function addTimes(p){
+  const have = new Set(p.gs.map(x => x.time)), sel = new Set(), cnt = new Map(), pos = p.gs[0].idx.map(i => cur.rows[i].pos||'');
+  ['08:00','10:00','13:00','15:00'].forEach(t => cnt.set(t, 1)); db.records.forEach(r => { if(r.site===cur.site) measGroups(r.rows).forEach(x => { if(x.time) cnt.set(x.time, (cnt.get(x.time)||0)+1); }); });
+  const base = [...cnt].sort((a, b) => b[1]-a[1]).slice(0, 10).map(x => x[0]);
+  const w = openWin({ title:(p.place||'測定場所')+'：時刻を足す', width:520, body:'<p style="margin-top:0">足す時刻を押して選んでください。いくつでも選べます。</p><div class="pkl" data-ts></div>'
+    + '<div style="margin-top:14px"><label>ほかの時刻（空けて並べると、まとめて入ります）</label><div style="display:flex;gap:8px"><input data-in '+(COARSE ? 'type="time"' : 'placeholder="例 830 1015 1330"')+' style="font-size:20px"><button type="button" class="btn" data-ad>追加</button></div></div>',
+    buttons:[{ label:'やめる' }, { label:'決定', pri:true, fn:() => {
+      if(I.value.trim() && !take()) return; if(!sel.size){ toast('時刻を選んでください'); return; }
+      [...sel].sort().forEach(time => { const g = newId('g'); pos.forEach(q => cur.rows.push({ time, place:p.place, pos:q, vals:{}, g })); });
+      /* 初めの空の表（値なし・今の時刻が入っただけ）は、選んだ時刻に置き換える */
+      if(p.gs.length===1 && !p.gs[0].idx.some(i => hasVals(cur.rows[i])) && auto){ const g0 = cur.rows[p.gs[0].idx[0]].g; cur.rows = cur.rows.filter(r => r.g!==g0); }
+      dirty = true; w.close(); renderMeasure(); updateProgress(); toast(sel.size+'つの時刻を足しました'); } }] });
+  const auto = cur.rows[p.gs[0].idx[0]].auto===1;
+  const I = w.body.querySelector('[data-in]'), draw = () => { w.body.querySelector('[data-ts]').innerHTML = [...new Set(base.concat([...sel]))].sort().map(t => '<button type="button" class="pc'+(sel.has(t) ? ' sel' : '')+'" data-t="'+t+'"'+(have.has(t) ? ' disabled style="opacity:.4"' : '')+'>'+t.replace(/^0/,'')+'</button>').join(''); };
+  const take = () => { const l = toHalf(I.value).split(/[\s、,・/]+/).filter(Boolean).map(parseTime); if(!l.length || l.includes(undefined)){ toast('時刻は 830 や 8:30 のように入れてください'); return false; } l.forEach(t => { if(!have.has(t)) sel.add(t); }); I.value = ''; draw(); return true; };
+  w.body.querySelector('[data-ts]').onclick = e => { const b = e.target.closest('[data-t]'); if(!b) return; const t = b.dataset.t; if(sel.has(t)) sel.delete(t); else sel.add(t); draw(); };
+  w.body.querySelector('[data-ad]').onclick = take; I.addEventListener('keydown', e => { if(e.key==='Enter' && !e.isComposing){ e.preventDefault(); take(); } });
+  draw();
+}
 function renderMeasure(){
   const m = cur.snap.measure; if(!cur.rows.length) cur.rows.push(blankRow());
-  measGroups(cur.rows).forEach(x => { const g = cur.rows[x.idx[0]].g || newId('g'); x.idx.forEach(i => { cur.rows[i].g = g; }); });
-  const gs = measGroups(cur.rows);
-  $('#f-measure').innerHTML = gs.map((x, k) => '<div class="mt"><div class="mth"><b>表'+(k+1)+'</b><div class="tm"><label>時刻</label><input type="time" data-tg="'+k+'" data-tf="time" value="'+esc(x.time)+'"></div>'
-    + '<div class="pl'+(x.place ? '' : ' need')+'"><label>測定場所</label>'+pkField('mplace', 'data-tg="'+k+'" data-tf="place"', x.place, '立坑名など', '測定場所')+'</div></div>'
-    + measTable(m.cols, x.idx.map(i => cur.rows[i]), x.idx)
-    + '<div class="mtf"><button class="btn sm" data-addrow="'+k+'">＋ 行を追加（位置）</button>'+(gs.length>1 ? '<button class="btn sm danger" data-deltbl="'+k+'">この表を消す</button>' : '')+'</div></div>').join('');
+  const seen = new Set(); measGroups(cur.rows).forEach(x => { let g = cur.rows[x.idx[0]].g; if(!g || seen.has(g)) g = newId('g'); seen.add(g); x.idx.forEach(i => { cur.rows[i].g = g; }); });
+  /* 測定場所ごとに1つの枠。中に時刻をいくつでも並べる（2026-12-22 ユーザー要望） */
+  const gs = measGroups(cur.rows), pl = measPlaces(gs);
+  $('#f-measure').innerHTML = pl.map((p, n) => '<div class="mt"><div class="mth"><b>場所'+(n+1)+'</b><div class="pl'+(p.place ? '' : ' need')+'"><label>測定場所</label>'+pkField('mplace', 'data-gl="'+esc(p.gs.map(x => cur.rows[x.idx[0]].g).join(' '))+'" data-tf="place"', p.place, '立坑名など', '測定場所')+'</div></div>'
+    + p.gs.map(x => { const k = gs.indexOf(x); return '<div class="mtt"><div class="mth"><div class="tm"><label>時刻</label>'+timeField('data-tg="'+k+'" data-tf="time"', x.time)+'</div><div class="btns" style="margin-left:auto"><button class="btn sm" data-addrow="'+k+'">＋ 位置</button>'+(gs.length>1 ? '<button class="btn sm danger" data-deltbl="'+k+'">この時刻を消す</button>' : '')+'</div></div>'+measTable(m.cols, x.idx.map(i => cur.rows[i]), x.idx)+'</div>'; }).join('')
+    + '<button class="btn" data-addtime="'+n+'" style="width:100%;margin-top:8px">＋ この場所に時刻を足す（いくつでも）</button></div>').join('');
 }
 function updateProgress(){
   if(!allItems(cur.snap).length && (cur.snap.variants||[]).length && !cur.variant){ $('#f-prog').innerHTML = '<span class="badge b-none">未点検</span>'; return; }
@@ -1672,7 +1716,8 @@ $('#v-form').addEventListener('click', e => {
   const sg = t.closest('[data-sign]'); if(sg){ openSign(+sg.dataset.sign); return; }
   const dr = t.closest('[data-delrow]'); if(dr){ cur.rows.splice(+dr.dataset.delrow, 1); dirty = true; renderMeasure(); updateProgress(); return; }
   const ag = t.closest('[data-addrow]'); if(ag){ const x = measGroups(cur.rows)[+ag.dataset.addrow], rs = x.idx.map(i => cur.rows[i]); cur.rows.splice(x.idx[x.idx.length-1]+1, 0, { time:x.time, place:x.place, pos:nextPos(rs), vals:{}, g:rs[0].g }); dirty = true; renderMeasure(); return; }
-  const dg = t.closest('[data-deltbl]'); if(dg){ const x = measGroups(cur.rows)[+dg.dataset.deltbl]; if(x.idx.some(i => hasVals(cur.rows[i])) && !confirm('表'+(+dg.dataset.deltbl+1)+'（'+[x.time, x.place].filter(Boolean).join(' ')+'）を消しますか？')) return; cur.rows = cur.rows.filter((_, i) => !x.idx.includes(i)); dirty = true; renderMeasure(); updateProgress(); return; }
+  const dg = t.closest('[data-deltbl]'); if(dg){ const x = measGroups(cur.rows)[+dg.dataset.deltbl]; if(x.idx.some(i => hasVals(cur.rows[i])) && !confirm([x.time, x.place].filter(Boolean).join(' ')+' の測定値を消しますか？')) return; cur.rows = cur.rows.filter((_, i) => !x.idx.includes(i)); dirty = true; renderMeasure(); updateProgress(); return; }
+  const at = t.closest('[data-addtime]'); if(at){ addTimes(measPlaces(measGroups(cur.rows))[+at.dataset.addtime]); return; }
   if(t.id==='f-addtbl'){   /* 前の表と同じ位置の行を、値は空で用意する */
     const gs = measGroups(cur.rows), last = gs[gs.length-1], g = newId('g'), tm = nowHM();
     (last ? last.idx.map(i => cur.rows[i].pos||'') : ['']).forEach(pos => cur.rows.push({ time:tm, place:'', pos, vals:{}, g })); dirty = true; renderMeasure();
@@ -1691,7 +1736,8 @@ $('#v-form').addEventListener('input', e => {
     return; }
   if(t.dataset.note){ const a = cur.ans[t.dataset.note] || {}; a.note = t.value; cur.ans[t.dataset.note] = a; dirty = true; return; }
   if(t.dataset.signname!=null){ cur.signs[+t.dataset.signname].name = t.value; dirty = true; return; }
-  if(t.dataset.tf){ const x = measGroups(cur.rows)[+t.dataset.tg]; if(x) x.idx.forEach(i => { cur.rows[i][t.dataset.tf] = t.value; }); if(t.dataset.tf==='place') t.closest('.pl').classList.toggle('need', !t.value.trim()); dirty = true; return; }
+  if(t.dataset.gl){ const gl = new Set(t.dataset.gl.split(' ')); cur.rows.forEach(w => { if(gl.has(w.g)) w.place = t.value; }); t.closest('.pl').classList.toggle('need', !t.value.trim()); dirty = true; return; }
+  if(t.dataset.tf){ const x = measGroups(cur.rows)[+t.dataset.tg]; if(x) x.idx.forEach(i => { cur.rows[i][t.dataset.tf] = t.value; delete cur.rows[i].auto; }); if(t.dataset.tf==='place') t.closest('.pl').classList.toggle('need', !t.value.trim()); dirty = true; return; }
   if(t.dataset.row!=null){
     const rw = cur.rows[+t.dataset.row];
     if(t.dataset.rf) rw[t.dataset.rf] = t.value;
@@ -2266,7 +2312,7 @@ function pickOne(title, list, now, cb, extra){
 /* 1行の入力（時刻・アワメーター・特記事項） */
 function pickInput(title, html, value, cb){
   const w = openWin({ title, body:html, buttons:[{ label:'やめる' }, { label:'決定', pri:true, fn:w => { const v = w.body.querySelector('input,textarea').value; if(cb(v)!==false) w.close(); } }] });
-  const i = w.body.querySelector('input,textarea'); i.value = value||'';
+  const i = w.body.querySelector('input,textarea'); i.value = value||''; if(i.classList.contains('tmx')) i.dataset.ok = i.value;
   i.addEventListener('keydown', e => { if(e.key==='Enter' && i.tagName==='INPUT' && !e.isComposing) w.btns[1].click(); });
   if(!COARSE) i.focus();
 }
@@ -2281,7 +2327,7 @@ function gOpenWin(c){
   if(mk==='day'){ dayMenu(d, day); return; }
   if(mk.startsWith('i:')){ const it = d.items.find(x => x.id===mk.slice(2)); if(it) cellEdit(d, day, it, r); return; }
   if(mk.startsWith('s:')){ const si = +mk.slice(2); pickText(md+'　'+d.t.signers[si], 'person', r && r.signs[si] ? r.signs[si].name : '', v => { if(v[0]===ST && !r){ toast(NO_REC); return; } monthApply(day, x => setSign(x.signs, si, d.t.signers[si], v)); }, isStamp(r && r.signs[si])); return; }
-  if(mk==='time'){ pickInput(md+'　点検時刻', '<input type="time" style="font-size:20px">', r ? recTime(r) : nowHM(), v => v ? monthApply(day, x => { x.time = v; }) : (toast('時刻を入れてください'), false)); return; }
+  if(mk==='time'){ pickInput(md+'　点検時刻', timeField('', '', 'font-size:20px'), r ? recTime(r) : nowHM(), v => v ? monthApply(day, x => { x.time = v; }) : (toast('時刻を入れてください'), false)); return; }
   if(mk==='meter'){ pickInput(md+'　アワメーター（h）', '<input inputmode="decimal" style="ime-mode:disabled;font-size:20px">', r ? r.meter : '', v => { v = toHalf(v); if(v && !/^\d+(\.\d+)?$/.test(v)){ toast('数字を入れてください'); return false; } return monthApply(day, x => { x.meter = v; }); }); return; }
   if(mk==='rem'){ pickInput(md+'　特記事項・処置', '<textarea lang="ja" style="ime-mode:active;min-height:120px" placeholder="不具合の内容、処置、連絡先など"></textarea>', r ? r.remarks : '', v => monthApply(day, x => { x.remarks = v; })); return; }
   if(mk==='gas'){ measureEdit(d, day, null, -1, c.dataset.pl); return; }
@@ -2695,7 +2741,7 @@ function measureEdit(d, day, rec, ri, pl0){
   if(!isNew) btn.push({ label:'表を削除', danger:true, fn:w => { if(!confirm('この表（'+[g0.time, g0.place].filter(Boolean).join(' ')+'）を消しますか？')) return; save1([]); w.close(); } });
   btn.push({ label:'決定', pri:true, fn:ok });
   const w = openWin({ title:mdText(day)+'（'+d.shift+'）の測定値'+(isNew ? '：表を足す' : ''), width:640, buttons:btn, body:
-    '<div class="mth"><div class="tm"><label>時刻</label><input type="time" data-g="time" value="'+esc(g0 ? g0.time : d.ym+'-'+pad2(day)===todayStr() ? nowHM() : '')+'"></div><div class="pl"><label>測定場所</label>'+pkField('mplace', '', g0 ? g0.place : splitLabel(pl0||'').place, '立坑名など', '測定場所')+'</div></div>'
+    '<div class="mth"><div class="tm"><label>時刻</label>'+timeField('data-g="time"', g0 ? g0.time : d.ym+'-'+pad2(day)===todayStr() ? nowHM() : '')+'</div><div class="pl"><label>測定場所</label>'+pkField('mplace', '', g0 ? g0.place : splitLabel(pl0||'').place, '立坑名など', '測定場所')+'</div></div>'
     + '<div data-vs></div><div class="mtf"><button type="button" class="btn sm" data-ar>＋ 行を追加（位置）</button></div><p class="muted" style="margin-bottom:0">基準：'+cols.map(c => esc(c.label)+' '+esc(limitText(c)||'なし')).join('　')+'</p>' });
   const draw = () => { w.body.querySelector('[data-vs]').innerHTML = measTable(cols, rs, rs.map((_, i) => i)); };
   w.body.addEventListener('input', e => { if(e.target.dataset.rf) rs[+e.target.dataset.row].pos = e.target.value.trim(); });
@@ -3212,23 +3258,71 @@ function unifyPlaces(site, names, to){
   const dup = []; db.records.filter(r => hit.has(r.id)).forEach(r => { const same = db.records.filter(x => sameKey(x, r, r.date)); if(same.length>1 && !dup.some(d => d.includes(r.id))) dup.push(same.map(x => x.id)); });
   return { recs:undo.length, nm, st:0, back, dup };
 }
+/* 同じ日・昼夜・現場・点検表・対象・方式の記録が2件以上あるもの（対象の書き方の違いは同じとみなす） */
+const filled = r => Object.values(r.ans||{}).filter(a => a && a.v).length + Object.values(r.nums||{}).filter(v => v!=='' && v!=null).length;
+const signed = r => (r.signs||[]).filter(x => x.name || x.img).length;
+function dupGroups(){
+  const m = new Map();
+  db.records.forEach(r => { const k = [r.site, r.date, r.shift, r.tplId, sameKeyOf(r.target||''), r.variant||''].join('\u0001'); if(!m.has(k)) m.set(k, []); m.get(k).push(r); });
+  return [...m].filter(([, v]) => v.length>1).map(([key, v]) => ({ key, recs:v.slice().sort((a, b) => filled(b)+(b.rows||[]).length*3-filled(a)-(a.rows||[]).length*3 || signed(b)-signed(a) || (b.updated||'').localeCompare(a.updated||'')) }))
+    .sort((a, b) => (b.recs[0].site===ctx().site)-(a.recs[0].site===ctx().site) || b.recs[0].date.localeCompare(a.recs[0].date));
+}
+/* 消す方にだけあって、残す方に無い記入 */
+function lostIn(keep, o){
+  const names = new Map(allItems(o.snap).map(it => [it.id, it.text])), out = [];
+  Object.entries(o.ans||{}).forEach(([id, a]) => { const k = (keep.ans||{})[id]||{}; if(a && a.v && !k.v) out.push((names.get(id)||'項目')+'：'+(a.v==='良' ? '○' : a.v==='否' ? '×' : a.v)); else if(a && a.v && k.v!==a.v) out.push((names.get(id)||'項目')+'：'+(a.v==='良' ? '○' : a.v==='否' ? '×' : a.v)+'（残す方は'+(k.v==='良' ? '○' : k.v==='否' ? '×' : k.v)+'）'); else if(a && a.note && a.note!==k.note) out.push((names.get(id)||'項目')+' の書き込み'); });
+  Object.entries(o.nums||{}).forEach(([id, v]) => { if(v!=='' && v!=null && String((keep.nums||{})[id]??'')!==String(v)) out.push((names.get(id)||'数値')+'：'+v); });
+  if(o.remarks && o.remarks!==keep.remarks) out.push('特記事項'); if(o.meter && o.meter!==keep.meter) out.push('アワメーター '+o.meter);
+  (o.signs||[]).forEach((x, i) => { const k = (keep.signs||[])[i]||{}; if((x.name && !k.name) || (x.img && !k.img)) out.push(x.role+'の'+(x.img ? '署名・印' : '名前')); });
+  return out;
+}
+/* 1件だけ残す。測定値（ガスなど）は消さずに、残す方へ移す */
+function keepOne(g, id){
+  const keep = g.recs.find(r => r.id===id), rest = g.recs.filter(r => r.id!==id), before = clone(keep), sig = w => JSON.stringify([w.time, w.place, w.pos, w.vals]), y = clone(keep), have = new Set((y.rows||[]).map(sig)); let mv = 0;
+  rest.forEach(o => (o.rows||[]).forEach(w => { if(!have.has(sig(w))){ y.rows = (y.rows||[]).concat(clone(w)); have.add(sig(w)); mv++; } }));
+  if(mv){ if(typeof tidyRows==='function') y.rows = tidyRows(y.rows); y.updated = nextStamp(keep.updated); if(cloudUser()) y.by = cloudUser(); db.records[db.records.findIndex(x => x.id===id)] = y; markDirty(id, y.site); }
+  const gone = new Set(rest.map(o => o.id)); db.records = db.records.filter(x => !gone.has(x.id));
+  rest.forEach(o => { db.deleted[o.id] = nextStamp(o.updated); markDirty(o.id, o.site); });
+  const back = () => {
+    rest.forEach(o => { const z = clone(o); z.updated = nextStamp(db.deleted[o.id]||o.updated); delete db.deleted[o.id]; db.records = db.records.filter(x => x.id!==o.id).concat(z); markDirty(o.id, o.site); });
+    if(mv){ const i = db.records.findIndex(x => x.id===id); if(i>=0){ const z = clone(before); z.updated = nextStamp(db.records[i].updated); db.records[i] = z; markDirty(id, z.site); } }
+    save(); cloudSoon(); };
+  if(!save()){ back(); return null; }
+  cloudSoon(); return { recs:rest.length, mv, back, title:keep.date.slice(5).replace('-','/')+' '+keep.shift+' '+keep.tplName };
+}
+function dupHtml(l, gs2){
+  const h = l ? '<div class="nmok"><span>✓ '+esc(l.title)+' を1件にしました（'+l.recs+'件を削除'+(l.mv ? '・測定値 '+l.mv+'行を移しました' : '')+'）</span><button type="button" class="btn sm" data-undo>元に戻す</button></div>' : '';
+  if(!gs2.length) return h+'<p style="margin-top:0">同じ日・同じ昼夜でダブっている点検はありません。</p>';
+  return h+'<p style="margin-top:0">同じ日・同じ昼夜に、同じ点検が2件以上あるものが '+gs2.length+'組あります。残す方の「これを残す」を押してください。</p>'
+    + gs2.map((g, i) => '<div class="dupg"><b>'+esc(g.recs[0].date.slice(5).replace('-','/')+' '+g.recs[0].shift+'　'+g.recs[0].tplName)+'</b><div class="muted">'+esc(g.recs[0].site+(g.recs[0].target ? '　'+g.recs[0].target : '')+(g.recs[0].variant ? '　'+g.recs[0].variant : ''))+'</div>'
+      + g.recs.map((r, k) => { const q = recStatus(r); return '<div class="dupr"><div><span class="badge '+(q.st==='inc' ? 'b-inc' : q.st==='ng' ? 'b-ng' : 'b-ok')+'">'+(q.st==='inc' ? '未記入あり' : q.st==='ng' ? '異常あり' : '記入済み')+'</span>'+(k ? '' : ' <b style="color:var(--ok)">記入が多い方</b>')
+        + '<div>'+esc([recTarget(r), '点検 '+(recTime(r)||'－'), '記入 '+filled(r)+'項目', (r.rows||[]).length ? '測定 '+r.rows.length+'行' : ''].filter(Boolean).join('　'))+'</div><div class="muted">'+esc((r.signs||[]).map(x => x.name && surname(x.name)).filter(Boolean).join('・')||'署名なし')+'　保存 '+esc((r.updated||'').slice(5,16).replace('-','/'))+'</div></div>'
+        + '<div class="btns"><button type="button" class="btn sm" data-rec="'+esc(r.id)+'">開く</button><button type="button" class="btn sm'+(k ? '' : ' pri')+'" data-keep="'+i+'" data-id="'+esc(r.id)+'">これを残す</button></div></div>'; }).join('')+'</div>').join('');
+}
 function namesWin(){   /* タブ：人の名前／測点・立坑・機械 */
-  let place = false;   /* 1人直しても閉じず、続けて次の人を直せる。「元に戻す」は、この窓を開いている間は順に戻せる */
-  const done = [[], []]; let gs1 = [];
+  let place = 0, gs2 = [];   /* 1人直しても閉じず、続けて次の人を直せる。「元に戻す」は、この窓を開いている間は順に戻せる */
+  const done = [[], [], []]; let gs1 = [];
   const row = g => '<button type="button" class="pc nmrow" data-k="'+esc(g.key)+'">'+(place ? '<small style="flex-basis:100%" class="muted">'+esc(g.site)+'</small>' : '')+g.names.map(([n, c]) => '<span><b style="white-space:pre-wrap">'+esc(n)+'</b>'+c+'か所</span>').join('')+'</button>';
-  const w = openWin({ title:'字をそろえる', width:680, buttons:[{ label:'閉じる' }], body:'<div data-ls></div>' }), box = w.body.querySelector('[data-ls]');
+  const w = openWin({ title:'字をそろえる・ダブりを直す', width:680, buttons:[{ label:'閉じる' }], body:'<div data-ls></div>' }), box = w.body.querySelector('[data-ls]');
   const draw = () => {
     gs1 = place ? placeGroups() : nameGroups(); const multi = gs1.filter(g => g.names.length>1), one = gs1.filter(g => g.names.length===1 && g.names[0][1]), l = done[+place][done[+place].length-1];
     const cnt = f => { const n = f().filter(g => g.names.length>1).length; return n ? '<b class="nmcnt">'+n+'</b>' : ''; };
-    box.innerHTML = '<div class="nmtabs"><button type="button" data-tb="0"'+(place ? '' : ' class="on"')+'>人の名前'+cnt(nameGroups)+'</button><button type="button" data-tb="1"'+(place ? ' class="on"' : '')+'>測点・立坑・機械'+cnt(placeGroups)+'</button></div>'
-      + (l ? '<div class="nmok"><span>✓ 「'+esc(l.to)+'」にそろえました（記録 '+l.recs+'件・名前 '+l.nm+'か所'+(place ? '' : '・印 '+l.st+'個')+'）</span><button type="button" class="btn sm" data-undo>元に戻す</button></div>' : '')
+    box.innerHTML = '<div class="nmtabs"><button type="button" data-tb="0"'+(place ? '' : ' class="on"')+'>人の名前'+cnt(nameGroups)+'</button><button type="button" data-tb="1"'+(place===1 ? ' class="on"' : '')+'>測点・立坑・機械'+cnt(placeGroups)+'</button><button type="button" data-tb="2"'+(place===2 ? ' class="on"' : '')+'>ダブり'+((gs2 = dupGroups()).length ? '<b class="nmcnt">'+gs2.length+'</b>' : '')+'</button></div>'
+      ; if(place===2){ box.innerHTML += dupHtml(l, gs2); w.body.scrollTop = 0; return; }
+    box.innerHTML += (l ? '<div class="nmok"><span>✓ 「'+esc(l.to)+'」にそろえました（記録 '+l.recs+'件・名前 '+l.nm+'か所'+(place ? '' : '・印 '+l.st+'個')+'）</span><button type="button" class="btn sm" data-undo>元に戻す</button></div>' : '')
       + (l && l.dup && l.dup.length ? '<div class="cloudoffer"><b>同じ日の点検が2件以上になりました。</b>両方を開いて、要らない方を「削除」してください。'+l.dup.map(ids => '<div class="btns" style="margin-top:6px">'+ids.map(id => { const r = db.records.find(x => x.id===id); if(!r) return ''; const q = recStatus(r); return '<button type="button" class="btn sm" data-rec="'+esc(id)+'">'+esc(r.date.slice(5).replace('-','/')+' '+r.shift+' '+r.tplName+' '+(recTime(r)||''))+'（'+(q.st==='inc' ? '未記入あり' : '記入済み')+'）を開く</button>'; }).join('')+'</div>').join('')+'</div>' : '')
       + '<p style="margin-top:0">'+(multi.length ? '書き方が分かれている'+(place ? '名前' : '人')+'が '+multi.length+(place ? 'つ' : '人')+'あります。直すものを押してください。' : '書き方が分かれている名前はありません。')+'</p><div class="pkl" style="display:block">'+multi.map(row).join('')+(one.length ? '<p class="muted">そろっている名前（字を直すときに押す）</p>'+one.map(row).join('') : '')+'</div>';
     w.body.scrollTop = 0;
   };
   w.body.onclick = e => {
-    if(e.target.closest('[data-undo]')){ const l = done[+place].pop(); l.back(); toast('「'+l.to+'」を元に戻しました'); draw(); renderSet(); return; }
-    const tb = e.target.closest('[data-tb]'); if(tb){ place = tb.dataset.tb==='1'; draw(); return; }
+    if(e.target.closest('[data-undo]')){ const l = done[+place].pop(); l.back(); toast('「'+(l.to||l.title)+'」を元に戻しました'); draw(); renderSet(); return; }
+    const tb = e.target.closest('[data-tb]'); if(tb){ place = +tb.dataset.tb; draw(); return; }
+    const kb = e.target.closest('[data-keep]');
+    if(kb){
+      const g = gs2[+kb.dataset.keep], keep = g.recs.find(r => r.id===kb.dataset.id), rest = g.recs.filter(r => r!==keep), lost = rest.flatMap(o => lostIn(keep, o));
+      if(!confirm('ほかの '+rest.length+'件を削除します。'+(cloudCfg().sites[keep.site] ? '（共有している人の端末からも消えます）' : '')+(lost.length ? '\n\n消す方にだけある記入・違う記入が '+lost.length+'か所あります：\n・'+lost.slice(0, 8).join('\n・')+(lost.length>8 ? '\n…ほか '+(lost.length-8)+'か所' : '') : '\n\n消す方にだけある記入はありません。'))) return;
+      const r = keepOne(g, keep.id); if(r){ done[2].push(r); draw(); renderSet(); } return;
+    }
     const rb = e.target.closest('[data-rec]'); if(rb){ w.close(); openRecord(rb.dataset.rec); return; }
     const b = e.target.closest('[data-k]'), g = b && gs1.find(x => x.key===b.dataset.k); if(g) (place ? placeWin : nameWin)(g, r => { done[+place].push(r); draw(); renderSet(); });
   };
