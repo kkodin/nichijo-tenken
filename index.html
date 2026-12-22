@@ -687,7 +687,8 @@ const targetLabel = t => t.targetLabel || TARGET_LABEL[t.target];
 /* 記録の方式。機械の種類ができる前の機械設備点検は「設備一般」とみなす */
 const recVar = (t, r) => r.variant || (t.noVariant && !((r.snap||{}).variants||[]).length ? t.noVariant : '');
 /* 一覧に出す対象の名前。種類ごとに記録が分かれる点検表は、名前に種類が入っていなければ添える */
-const recTarget = r => { const v = r.snap && r.snap.multi ? r.variant : ''; return v && v!==r.snap.noVariant && !(r.target||'').includes(v) ? (r.target||'')+'（'+v+'）' : r.target||''; };
+const recTarget0 = r => { const v = r.snap && r.snap.multi ? r.variant : ''; return v && v!==r.snap.noVariant && !(r.target||'').includes(v) ? (r.target||'')+'（'+v+'）' : r.target||''; };
+const recTarget = r => recTarget0(r)+(r.extra ? '（臨時）' : '');   /* 臨時＝同じ日に、大雨・地震のあとなどでもう一度点検したもの */
 /* 機械の名前から機械の種類を読み取る（分からなければ空） */
 function kikaiVariant(t, name){
   if(!t.multi || !name) return '';
@@ -1369,11 +1370,11 @@ function renderHome(){
   if(c.site) h += '<p class="planinfo">左のチェックを外すと、その日は点検しない（未点検に数えない）。'
     + (plan.from ? '<br>この日はまだ選んでいないので、'+esc(plan.from.slice(5).replace('-','/').replace('|',' '))+' の選び方を引き継いでいます。' : '') + '</p>';
   if(c.site){   /* 前の記録：日付を押すとその日に移る（今日を開くと記録が消えたように見えた・2026-12-22） */
-    const days = new Map();
-    db.records.filter(r => r.site===c.site && !(r.date===c.date && r.shift===c.shift)).forEach(r => { const k = r.date+'|'+r.shift; days.set(k, (days.get(k)||0)+1); });
-    const ks = [...days.keys()].sort().reverse();
+    /* 件数は「点検表の種類の数」。同じ点検のダブりは別に赤で出す（「2件」がダブりに見えた・2026-12-22 ユーザー指摘） */
+    const days = new Map(); db.records.filter(r => r.site===c.site && !(r.date===c.date && r.shift===c.shift)).forEach(r => { const k = r.date+'|'+r.shift; if(!days.has(k)) days.set(k, []); days.get(k).push(r); });
+    const ks = [...days.keys()].sort().reverse(), dup = new Set(dupGroups().filter(g => g.recs[0].site===c.site).map(g => g.recs[0].date+'|'+g.recs[0].shift));
     if(ks.length) h += '<div class="prevrec"><b>'+(recsToday.length ? '' : esc(c.date.slice(5).replace('-','/'))+' の記録はまだありません。')+'ほかの日の記録</b><div class="chips">'
-      + ks.slice(0, 6).map(k => '<button type="button" class="chip" data-goday="'+esc(k)+'">'+esc(k.slice(5).replace('-','/').replace('|',' '))+'（'+days.get(k)+'件）</button>').join('')
+      + ks.slice(0, 6).map(k => '<button type="button" class="chip" data-goday="'+esc(k)+'" title="'+esc([...new Set(days.get(k).map(r => r.tplName))].join('・'))+'">'+esc(k.slice(5).replace('-','/').replace('|',' '))+'（点検 '+new Set(days.get(k).map(r => r.tplId)).size+'種類）'+(dup.has(k) ? '<b class="nmcnt">ダブり</b>' : '')+'</button>').join('')
       + '<button type="button" class="chip" data-goday="all">すべて見る</button></div></div>';
   }
   db.tpls.forEach(t => {
@@ -1421,15 +1422,21 @@ $('#h-list').onclick = e => {
      もう記録があれば新しく作らず、いちばん新しい記録を開いて続きを書く（2026-12-18 ユーザー指摘：開き直すたびに記録が増えた） */
   const t = tplById(n.dataset.newtpl);
   if(t && (t.target||'none')==='none'){
-    const ex = db.records.filter(r => r.tplId===t.id && r.date===c.date && r.site===c.site && r.shift===c.shift)
+    const ex = db.records.filter(r => r.tplId===t.id && r.date===c.date && r.site===c.site && r.shift===c.shift && !r.extra)
       .sort((a,b) => (a.updated||'').localeCompare(b.updated||'')).pop();
     if(ex){ openRecord(ex.id); return; }
   }
   /* 機械・場所の点検表でも、同じ対象（機械ボタン）の記録があればそれを開く */
   if(n.dataset.target){
-    const ex = db.records.filter(r => r.tplId===n.dataset.newtpl && r.date===c.date && r.site===c.site && r.shift===c.shift && r.target===n.dataset.target)
+    const ex = db.records.filter(r => r.tplId===n.dataset.newtpl && r.date===c.date && r.site===c.site && r.shift===c.shift && !r.extra && sameKeyOf(r.target||'')===sameKeyOf(n.dataset.target))
       .sort((a,b) => (a.updated||'').localeCompare(b.updated||'')).pop();
     if(ex){ openRecord(ex.id); return; }
+  }
+  const td = !n.dataset.target && t ? db.records.filter(r => r.tplId===t.id && r.date===c.date && r.site===c.site && r.shift===c.shift) : [];
+  if(td.length){
+    const w = openWin({ title:t.name, width:480, body:'<p style="margin-top:0">この日の記録があります。</p><div style="display:grid;gap:10px">'+td.map(r => '<button type="button" class="btn pri" data-o="'+esc(r.id)+'">'+esc(recTarget(r)||'記録')+(r.extra ? '（臨時）' : '')+' を開く<br><small>'+esc((recTime(r)||'')+'　'+(recStatus(r).st==='inc' ? '未記入あり' : '記入済み'))+'</small></button>').join('')+'<button type="button" class="btn" data-o="">別の'+esc(targetLabel(t))+'の点検を新しく付ける</button></div>', buttons:[{ label:'やめる' }] });
+    w.body.onclick = e => { const b = e.target.closest('[data-o]'); if(!b) return; w.close(); if(b.dataset.o) openRecord(b.dataset.o); else newRecord(t.id, ''); };
+    return;
   }
   newRecord(n.dataset.newtpl, n.dataset.target||'');
 };
@@ -1441,7 +1448,7 @@ let cur = null, dirty = false;
 function newRecord(tplId, target){
   cur = makeRecord(tplId, Object.assign(ctx(), { target }));
   if(cur.snap.measure) cur.rows.push(blankRow());
-  dirty = false; formBack = 'home'; renderForm(); show('form');
+  dirty = false; formBack = 'home'; dupAsked = ''; renderForm(); show('form'); checkDupNow();
 }
 /* 空の記録。c = { date, shift, site, weather, insp, target, variant } */
 function makeRecord(tplId, c){
@@ -1751,7 +1758,8 @@ function setVariant(v){
 }
 $('#v-form').addEventListener('change', e => {
   if(e.target.hasAttribute('data-heat')){ cur.heatOn = e.target.checked; cur.heatManual = true; dirty = true; autoWbgt(); refreshHeatItems(); return; }
-  if(e.target.hasAttribute('data-variant')){ setVariant(e.target.value); return; }
+  if(e.target.hasAttribute('data-variant')){ setVariant(e.target.value); checkDupNow(); return; }
+  if(/^(target|date|shift)$/.test(e.target.dataset.f||'')) setTimeout(checkDupNow, 0);
   if(e.target.dataset.f==='target' && cur.snap.multi && !cur.variant){ const v = kikaiVariant(cur.snap, e.target.value); if(v){ cur.target = e.target.value; setVariant(v); return; } }   /* 名前から種類が分かれば選んでおく */
   if(e.target.tagName==='SELECT' && e.target.dataset.rf){ cur.rows[+e.target.dataset.row][e.target.dataset.rf] = e.target.value; dirty = true; } if(e.target.tagName==='SELECT' && e.target.dataset.f){ cur[e.target.dataset.f] = e.target.value; dirty = true; if(e.target.dataset.f==='shift'){ autoWbgt(); refreshWbgtItems(); } }
   const wh = e.target.dataset.wbgth;
@@ -1764,7 +1772,7 @@ $('#v-form').addEventListener('change', e => {
    開いている記録（保存済み）を元に、選んだ日の記録を作る。キーは 現場×日付×昼夜×点検表（×対象）。
    ============================================================ */
 let cp = null;
-function sameKey(r, b, date){ return r.tplId===b.tplId && r.site===b.site && r.shift===b.shift && (r.target||'')===(b.target||'') && (!(b.snap||{}).multi || recVar(b.snap, r)===recVar(b.snap, b)) && r.date===date; }
+function sameKey(r, b, date){ return !r.extra && r.tplId===b.tplId && r.site===b.site && r.shift===b.shift && (r.target||'')===(b.target||'') && (!(b.snap||{}).multi || recVar(b.snap, r)===recVar(b.snap, b)) && r.date===date; }
 function openCopy(){
   cp = { ym: cur.date.slice(0,7), sel: new Set() };
   $('#cp-sign').checked = false; $('#cp-over').checked = false;
@@ -1802,7 +1810,7 @@ $('#cp-ok').onclick = () => {
   dates.forEach(ds => {
     const ex = db.records.find(r => r.id!==base.id && sameKey(r, base, ds));
     if(ex && !over){ skipped.push(ds); return; }
-    const r = clone(base);
+    const r = clone(base); delete r.extra;
     r.id = ex ? ex.id : newId(); r.created = ex ? ex.created : stamp; r.updated = stamp; r.date = ds; r.copiedFrom = base.id;
     r.time = recTime(base); r.weather = '';
     r.heatOn = base.heatManual ? base.heatOn : heatDefault(ds);
@@ -1822,6 +1830,23 @@ $('#cp-ok').onclick = () => {
   toast((made ? made+'日に入れました' : '') + (upd ? (made?'・':'')+upd+'日を上書き' : '') + (skipped.length ? '（記録がある '+skipped.map(md).join('・')+' は飛ばしました）' : '') || '入れた日はありません');
 };
 
+/* 同じ現場・日・昼夜・点検表・対象・方式の、別の記録（臨時点検は除く）。1日1件にする（2026-12-22 ユーザー指摘「そもそも打てるのがおかしい」） */
+const dupKey = r => [r.site, r.date, r.shift, r.tplId, sameKeyOf(r.target||''), r.variant||''].join('\u0001');
+function sameDayRec(r){ if(r.extra || (r.snap.target!=='none' && !String(r.target||'').trim())) return null; const k = dupKey(r); return db.records.filter(x => x.id!==r.id && !x.extra && dupKey(x)===k).sort((a, b) => filled(b)-filled(a) || (b.updated||'').localeCompare(a.updated||''))[0] || null; }
+let dupAsked = '';
+function askDup(ex, saving){
+  const r = cur, q = recStatus(ex), name = [r.date.slice(5).replace('-','/'), r.shift, r.tplName, recTarget(r)].filter(Boolean).join(' ');
+  const w = openWin({ title:'もう記録があります', width:520, body:'<p style="margin-top:0;font-size:17px"><b>'+esc(name)+'</b> は、もう記録があります。</p><p>'+esc('点検 '+(recTime(ex)||'－')+'　'+(q.st==='inc' ? '未記入あり' : q.st==='ng' ? '異常あり' : '記入済み')+'　'+((ex.signs||[]).map(x => surname(x.name)).filter(Boolean).join('・')))+'</p>'
+      + '<div style="display:grid;gap:10px"><button type="button" class="btn pri" data-a="open">前の記録を開いて続きを書く</button><button type="button" class="btn" data-a="extra">臨時の点検として別に付ける<br><small>大雨・地震のあとなど、同じ日にもう一度点検したとき</small></button></div>'
+      + (saving ? '<p class="muted" style="margin-bottom:0">「やめる」を押すと、保存せずに入力の画面に戻ります。日付・昼夜・場所が違うときは、そこを直してください。</p>' : ''), buttons:[{ label:'やめる' }] });
+  w.body.onclick = e => { const b = e.target.closest('[data-a]'); if(!b) return;
+    if(b.dataset.a==='extra'){ w.close(); cur.extra = 1; dirty = true; if(saving) saveRecord(); else renderForm(); return; }
+    if((filled(cur) || (cur.rows||[]).some(hasVals)) && !confirm('いま入力した内容は保存されません。前の記録を開きますか？')) return;
+    const back = formBack; w.close(); dirty = false; openRecord(ex.id, back);
+  };
+}
+/* 新しい点検で、場所・日付・方式を決めたところで知らせる（全部書いたあとで気づかないように） */
+function checkDupNow(){ if(!cur || cur.id || view!=='form') return; const ex = sameDayRec(cur), k = dupKey(cur); if(ex && dupAsked!==k){ dupAsked = k; askDup(ex, false); } }
 function saveRecord(silent){
   const r = cur, s = recStatus(r);
   if(!silent && r.snap.target!=='none' && !r.target.trim()){ toast(targetLabel(r.snap)+'を入れてください'); return; }
@@ -1829,6 +1854,7 @@ function saveRecord(silent){
   if(!silent && s.ng && !r.remarks.trim() && !Object.values(r.ans).some(a => a.v==='否' && a.note)){
     if(!confirm('異常がありますが、不具合の内容・処置が書かれていません。このまま保存しますか？')) return;
   }
+  if(!silent){ const ex = sameDayRec(r), old = r.id && db.records.find(x => x.id===r.id); if(ex && !(old && dupKey(old)===dupKey(r))){ askDup(ex, true); return; } }   /* 前からダブっている記録の直しは止めない */
   const now = new Date(); const stamp = now.getFullYear()+'-'+pad2(now.getMonth()+1)+'-'+pad2(now.getDate())+' '+pad2(now.getHours())+':'+pad2(now.getMinutes())+':'+pad2(now.getSeconds());
   if(!r.id){ r.id = newId(); r.created = stamp; }
   r.updated = nextStamp(r.updated); rememberRec(r);
@@ -1979,7 +2005,7 @@ function monthData(){
   t = Object.assign({}, t, { sections: liveSecs(t.sections.map(x => Object.assign({}, x, { items:x.items.map(it => it.off && used(it) ? Object.assign({}, it, { off:false }) : it) }))) });
   const byDay = {};
   const blankRec = r => !Object.values(r.ans||{}).some(a => a && a.v) && !Object.values(r.nums||{}).some(v => v!=='' && v!=null) && !(r.rows||[]).length;
-  recs.forEach(r => { const k = +r.date.slice(8); if(byDay[k] && blankRec(r) && !blankRec(byDay[k])) return; byDay[k] = r; });  /* 同じ日は最後に保存したもの */
+  recs.forEach(r => { const k = +r.date.slice(8); const b = byDay[k]; if(b && ((r.extra && !b.extra) || (!(b.extra && !r.extra) && blankRec(r) && !blankRec(b)))) return; byDay[k] = r; });  /* 同じ日は最後に保存したもの */
   const items = allItems(t);
   const cell = (it, d) => {
     const r = byDay[d]; if(!r) return '';
@@ -1989,6 +2015,7 @@ function monthData(){
   };
   const issues = [];
   recs.forEach(r => {
+    if(r.extra && byDay[+r.date.slice(8)]!==r){ const q = recStatus(r); issues.push([r.date, '臨時の点検', [recTime(r), q.st==='ng' ? '異常あり' : q.st==='inc' ? '未記入あり' : '異常なし', surname((r.signs[0]||{}).name)].filter(Boolean).join('　')]); }
     allItems(r.snap).filter(it => !itemOff(r, it)).forEach(it => {
       if(it.kind==='num'){ const v = (r.nums||{})[it.id]; if(judgeNum(v, it)==='NG') issues.push([r.date, it.text, fmtNum(v, it.unit)+'（基準外）']); }
       else { const a = (r.ans||{})[it.id]; if(a && a.v==='否') issues.push([r.date, it.text, a.note||'']); }
@@ -3263,7 +3290,7 @@ const filled = r => Object.values(r.ans||{}).filter(a => a && a.v).length + Obje
 const signed = r => (r.signs||[]).filter(x => x.name || x.img).length;
 function dupGroups(){
   const m = new Map();
-  db.records.forEach(r => { const k = [r.site, r.date, r.shift, r.tplId, sameKeyOf(r.target||''), r.variant||''].join('\u0001'); if(!m.has(k)) m.set(k, []); m.get(k).push(r); });
+  db.records.forEach(r => { if(r.extra) return; const k = dupKey(r); if(!m.has(k)) m.set(k, []); m.get(k).push(r); });
   return [...m].filter(([, v]) => v.length>1).map(([key, v]) => ({ key, recs:v.slice().sort((a, b) => filled(b)+(b.rows||[]).length*3-filled(a)-(a.rows||[]).length*3 || signed(b)-signed(a) || (b.updated||'').localeCompare(a.updated||'')) }))
     .sort((a, b) => (b.recs[0].site===ctx().site)-(a.recs[0].site===ctx().site) || b.recs[0].date.localeCompare(a.recs[0].date));
 }
