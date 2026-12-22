@@ -164,6 +164,10 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent-w);border
 #h-dcal i.ot{position:absolute;right:2px;bottom:0;font-size:10px;line-height:1.2;font-style:normal;color:var(--accent);font-weight:700}
 #h-dcal button{position:relative}
 .prevrec{background:var(--accent-w);border:1px solid #c9dcf3;border-radius:8px;padding:8px 10px;margin:8px 0;font-size:14px}
+.euse{display:flex;align-items:center;gap:5px;font-size:13px;white-space:nowrap;cursor:pointer;margin:0} .euse input{width:22px;height:22px}
+.ed-item[data-ii]{grid-template-columns:auto 1fr auto;align-items:center}
+@media(max-width:560px){ .ed-item[data-ii]{grid-template-columns:auto 1fr} .ed-item[data-ii] .btns{grid-column:1/-1;justify-content:flex-end} }
+.ed-item.off input[data-tf=text]{color:#a8aeb8;text-decoration:line-through;background:#f5f6f8}
 .cl-err{color:var(--ng);font-weight:700;margin:4px 0}
 .cloudoffer a.btn{display:block;text-align:center;text-decoration:none;margin:8px 0}
 #h-spop .btn{margin:4px 6px 4px 0}
@@ -515,6 +519,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <datalist id="dl-site"></datalist>
 <datalist id="dl-worker"></datalist>
 <datalist id="dl-equip"></datalist>
+<datalist id="dl-place"></datalist>
 
 <div class="modal" id="signmodal"><div class="box fw">
   <div class="fwh"><b class="fwt" id="sign-title">署名</b><span class="fwb"><button class="btn sm" id="sign-clear">書き直す</button><button class="btn sm" id="sign-cancel">やめる</button><button class="btn sm pri" id="sign-ok">決定</button></span></div>
@@ -991,7 +996,31 @@ function rememberRec(r){
   (r.rows||[]).forEach(w => { remember('mplace', w.place); if(!MPOS.includes(w.pos)) remember('mpos', w.pos); });
 }
 if(!db.hist){ db.hist = {}; db.records.slice().sort((a,b) => (a.updated||'').localeCompare(b.updated||'')).forEach(rememberRec); }
+/* いま見ている現場 */
+function nowSite(){ return view==='form' && cur ? cur.site : view==='month' ? $('#m-site').value : ctx().site; }
+/* 「№1」「No.1」「Ｎｏ．１」や空白の違いは同じものとみなす */
+const sameKeyOf = v => String(v).normalize('NFKC').replace(/[\s.．・]/g,'').toLowerCase();
+/* その現場の記録に出てくる名前・場所（共有で受け取った分も。打った端末でしか候補が出なかった・2026-12-22 ユーザー指摘）。[[名前, 件数]] 多い順 */
+function recCands(kind){
+  const site = nowSite(), m = new Map(), add = (v, k) => { v = String(v||'').trim(); if(v) m.set(v, (m.get(v)||0)+k); }; if(!site) return [];
+  const tid = kind.startsWith('place:') ? kind.slice(6) : '';
+  db.records.forEach(r => { if(r.site!==site) return; const tg = (r.snap||{}).target;
+    if(kind==='person') (r.signs||[]).forEach(x => add(x.name, 1));
+    else if(kind==='equip'){ if(tg==='machine') add(r.target, 1); }
+    else if(kind==='mpos') (r.rows||[]).forEach(w => { if(!MPOS.includes(w.pos)) add(w.pos, 1); });
+    else if(tid==='kikai'){ if(r.tplId==='kikai') add(r.target, 1); }   /* 機械設備点検の名前は機械なので、立坑名と混ぜない */
+    else if(tid || kind==='mplace'){ if(tg==='place' && r.tplId!=='kikai') add(r.target, r.tplId===tid ? 1000 : 1); (r.rows||[]).forEach(w => add(w.place, 1)); }
+  });
+  return [...m].sort((a, b) => b[1]-a[1]);
+}
 function candidates(kind){
+  const rc = recCands(kind); let l = histCands(kind);
+  if(kind==='person') return [...new Set(l.concat(rc.map(x => x[0])))];
+  const n = new Map(rc); l = [...new Set(rc.map(x => x[0]).concat(l))];
+  const best = new Map(); l.forEach(v => { const k = sameKeyOf(v), b = best.get(k); if(b===undefined || (n.get(v)||0)>(n.get(b)||0)) best.set(k, v); });   /* 書き方違いは、記録でいちばん多い方だけ出す */
+  return [...best.values()];
+}
+function histCands(kind){
   const out = [], add = v => { v = String(v||'').trim(); if(v && !out.includes(v)) out.push(v); }, h = db.hist || {};
   (h[kind]||[]).forEach(add);
   if(kind==='person'){ const c = ctx(), np = c.site ? nippouFor(c.date, c.site, c.shift) : null; (np ? np.workers||[] : []).forEach(w => add(w.name)); activeWorkers().forEach(add); }
@@ -1107,8 +1136,10 @@ function limitText(it){
   return a.join('・');
 }
 /* 記録に残っている昔の「測定前の確認」は出さない（Vr008 で廃止。答えは記録の中に残る） */
+/* 点検表で「使う」のチェックを外した項目（off）を除く。項目が無くなった区分も除く */
+const liveSecs = secs => secs.map(x => x.items.some(it => it.off) ? Object.assign({}, x, { items:x.items.filter(it => !it.off) }) : x).filter(x => x.items.length);
 const viewSecs = s => !s.measure ? s.sections : s.sections.map(x => Object.assign({}, x, { items:x.items.filter(it => !/^gas-[1-5]$/.test(it.id)) })).filter(x => x.items.length);
-const allItems = snap => viewSecs(snap).flatMap(s => s.items);
+const allItems = snap => viewSecs(snap).flatMap(s => s.items).filter(it => !it.off);
 /* ============================================================
    熱中症対策の期間（既定 4月〜10月）。期間外、またはチェックを外した記録では
    熱中症・WBGT の項目を「対象外」にする（未記入に数えない・PDF/月間表は「対象外」「／」）
@@ -1395,8 +1426,8 @@ function newRecord(tplId, target){
 /* 空の記録。c = { date, shift, site, weather, insp, target, variant } */
 function makeRecord(tplId, c){
   const t = tplById(tplId), target = c.target||'';
-  const snap = clone({ name:t.name, law:t.law, target:t.target, targetLabel:t.targetLabel, targetPh:t.targetPh, signers:t.signers, sections:t.sections, measure:t.measure,
-                       variantLabel:t.variantLabel, variants:t.variants, multi:t.multi, noVariant:t.noVariant, sectionsAll: t.variants && t.variants.length ? t.sections : undefined });
+  const snap = clone({ name:t.name, law:t.law, target:t.target, targetLabel:t.targetLabel, targetPh:t.targetPh, signers:t.signers, sections:liveSecs(t.sections), measure:t.measure,
+                       variantLabel:t.variantLabel, variants:t.variants, multi:t.multi, noVariant:t.noVariant, sectionsAll: t.variants && t.variants.length ? liveSecs(t.sections) : undefined });
   let variant = '';
   if(snap.variants && snap.variants.length){
     const prev = db.records.filter(r => r.tplId===tplId && r.site===c.site && (t.multi ? target && r.target===target : !target || r.target===target) && r.variant).sort((a,b) => (a.date+a.updated).localeCompare(b.date+b.updated)).pop();
@@ -1438,6 +1469,19 @@ function measTable(cols, rs, no){
       + cols.map(c => { const v = (rw.vals||{})[c.key] ?? '', j = judgeNum(v, c); return '<td class="'+(j==='NG'?'ng':j==='注意'?'warn':'')+'">'+numBtn('data-wrow="'+i+'" data-wcol="'+c.key+'"', v, '').replace('押して選ぶ', '選ぶ')+'</td>'; }).join('')
       + '<td>'+(rs.length>1 ? '<button class="btn sm" data-delrow="'+i+'" title="この行を消す">×</button>' : '')+'</td></tr>'; }).join('')+'</tbody></table></div>';
 }
+/* この記録の項目と、今の点検表の違い。記入のある項目は、使わなくなっていても残す */
+const answered = (r, id) => !!((r.ans||{})[id]||{}).v || ((r.nums||{})[id]??'')!=='';
+function tplDiff(r){
+  const t = tplById(r.tplId); if(!t || ((t.variants||[]).length && !r.variant)) return null;
+  const secs = liveSecs((t.variants||[]).length ? sectionsFor(t, r.variant) : t.sections), now = new Set(secs.flatMap(x => x.items.map(it => it.id))), old = new Set(allItems(r.snap).map(it => it.id));
+  return { secs, del:[...old].filter(id => !now.has(id) && !answered(r, id)), add:[...now].filter(id => !old.has(id)) };
+}
+function fitTpl(r){
+  const t = tplById(r.tplId), df = tplDiff(r); if(!df) return;
+  const del = new Set(df.del), secs = clone(df.secs), now = new Set(secs.flatMap(x => x.items.map(it => it.id)));
+  r.snap.sections.forEach(o => { const rest = o.items.filter(it => !now.has(it.id) && !del.has(it.id)); if(!rest.length) return; const x = secs.find(y => y.title===o.title); if(x) x.items.push(...clone(rest)); else secs.push(Object.assign({}, clone(o), { items:clone(rest) })); });
+  r.snap.sections = secs; if((t.variants||[]).length) r.snap.sectionsAll = clone(liveSecs(t.sections));
+}
 function renderForm(){
   const r = cur, s = r.snap;
   let h = '<div class="formhead"><div style="flex:1"><h2>'+esc(s.name)+'</h2><div class="muted">'+esc(s.law||'')+'</div>'
@@ -1456,12 +1500,14 @@ function renderForm(){
     h += '<div><label>管理番号・リース№</label><input data-f="lno" value="'+esc(r.lno||'')+'"></div>';
     h += '<div><label>アワメーター（h）</label><input data-f="meter" inputmode="decimal" value="'+esc(r.meter)+'"></div>';
   } else if(s.target==='place'){
-    h += '<div style="grid-column:1/-1"><label>'+esc(targetLabel(s))+'</label>'+pkField('place:'+r.tplId, 'data-f="target"', r.target, s.targetPh||'例：発進立坑 分電盤', targetLabel(s))+'</div>';
+    $('#dl-place').innerHTML = candidates('place:'+r.tplId).map(v => '<option value="'+esc(v)+'">').join('');
+    h += '<div style="grid-column:1/-1"><label>'+esc(targetLabel(s))+'</label>'+pkField('place:'+r.tplId, 'data-f="target"'+(COARSE?'':' list="dl-place"'), r.target, s.targetPh||'例：発進立坑 分電盤', targetLabel(s))+'</div>';
   }
   if(!s.multi) h += vh;
   h += '</div></div>';
 
   if(vh && !r.variant && !s.sections.length) h += '<div class="card"><p class="muted" style="margin:0">上の「'+esc(s.variantLabel||'方式')+'」を選ぶと、点検項目が出ます。</p></div>';
+  const df = !r.id || recStatus(r).st==='inc' ? tplDiff(r) : null; if(df && (df.del.length || df.add.length)) h += '<div class="cloudoffer">点検表の項目が変わっています（'+[df.del.length ? '使わない項目 '+df.del.length : '', df.add.length ? '足りない項目 '+df.add.length : ''].filter(Boolean).join('・')+'）。<button type="button" class="btn pri sm" data-fit>今の点検表に合わせる</button></div>';
   s.sections.forEach((sec, si) => {
     h += '<div class="card sec"><div class="sech"><h3>'+esc(sec.title)+'</h3>';
     if(sec.items.some(it => it.kind!=='num')) h += '<span><button class="btn sm" data-allna="'+si+'">未記入を－</button> <button class="btn sm" data-allok="'+si+'">未記入をすべて良</button></span>';
@@ -1608,6 +1654,7 @@ function setAns(id, v){
   dirty = true; updateProgress();
 }
 $('#v-form').addEventListener('click', e => {
+  if(e.target.closest('[data-fit]')){ fitTpl(cur); dirty = true; const y = window.scrollY; renderForm(); window.scrollTo(0, y); toast('今の点検表に合わせました。「保存」を押すと残ります'); return; }
   const t = e.target;
   const ab = t.closest('[data-ans]'); if(ab){ setAns(ab.dataset.ans, ab.dataset.v); return; }
   const ak = t.closest('[data-allok]');
@@ -1873,12 +1920,16 @@ $('#l-body').onclick = e => { const o = e.target.closest('[data-open]'); if(o) o
 function monthData(){
   let t = tplById($('#m-tpl').value); const ym = $('#m-month').value, site = $('#m-site').value;
   if(!ym || !t) return null;
+  t = fillOff(clone(t));   /* 消した標準の項目も、その月に記入があれば出すため */
   const target = t.target!=='none' ? $('#m-target').value : '';
   const [y, mo] = ym.split('-').map(Number), days = new Date(y, mo, 0).getDate();
   const hasV = t.variants && t.variants.length, variant = hasV ? $('#m-variant').value : '', shift = $('#m-shift').value;
   const recs = db.records.filter(r => r.tplId===t.id && r.site===site && r.date.startsWith(ym) && (!shift || r.shift===shift) && (!target || r.target===target) && (!hasV || recVar(t, r)===variant))
     .sort((a,b) => (a.date+a.updated).localeCompare(b.date+b.updated));
   if(hasV) t = Object.assign({}, t, { sections: sectionsFor(t, variant) });   /* その方式の区分だけ並べる */
+  /* 使わない項目は出さない。ただし、その月に記入がある項目は出す */
+  const used = it => recs.some(r => ((r.ans||{})[it.id]||{}).v || ((r.nums||{})[it.id]??'')!=='');
+  t = Object.assign({}, t, { sections: liveSecs(t.sections.map(x => Object.assign({}, x, { items:x.items.map(it => it.off && used(it) ? Object.assign({}, it, { off:false }) : it) }))) });
   const byDay = {};
   recs.forEach(r => { byDay[+r.date.slice(8)] = r; });  /* 同じ日は最後に保存したもの */
   const items = allItems(t);
@@ -2896,6 +2947,15 @@ function renderTplList(){
   h += '<div class="btns" style="margin-top:10px"><button class="btn pri" id="t-new">＋ 点検表を追加</button><button class="btn" id="t-reset">標準の点検表を足し戻す</button></div></div>';
   $('#v-tpl').innerHTML = h;
 }
+const stdItem = (t, id) => { const s = STD_TPLS.find(x => x.id===t.id); return !!s && s.sections.some(x => x.items.some(it => it.id===id)); };
+/* 前に「×」で消した標準の項目も、「使わない」項目として元の場所に出す（戻せるように） */
+function fillOff(t){
+  const std = STD_TPLS.find(x => x.id===t.id); if(!std) return t;
+  const have = new Set(t.sections.flatMap(x => x.items.map(it => it.id)));
+  std.sections.forEach(ss => { const ts = t.sections.find(x => x.title===ss.title); if(!ts) return;
+    ss.items.forEach((it, k) => { if(have.has(it.id)) return; const prev = ss.items.slice(0, k).reverse().map(x => ts.items.findIndex(y => y.id===x.id)).find(i => i>=0); ts.items.splice(prev==null ? 0 : prev+1, 0, Object.assign(clone(it), { off:true })); }); });
+  return t;
+}
 function renderTplEdit(){
   const t = edTpl;
   const numF = (o, k, ph) => '<input data-tf="'+k+'" placeholder="'+ph+'" inputmode="decimal" value="'+esc(o[k]??'')+'">';
@@ -2905,14 +2965,15 @@ function renderTplEdit(){
     + '<div><label>署名欄（「、」区切り）</label><input data-t="signers" value="'+esc(t.signers.join('、'))+'"></div>'
     + '<div><label>方式の名前（例：土留方式）</label><input data-t="variantLabel" value="'+esc(t.variantLabel||'')+'"></div>'
     + '<div><label>方式の選択肢（「、」区切り・空欄なら無し）</label><input data-t="variants" value="'+esc((t.variants||[]).join('、'))+'"></div></div></div>';
+  h += '<p class="muted">点検しない項目は「使う」のチェックを外して、下の「保存」を押してください。外した項目は薄く残り、いつでも戻せます。</p>';
   t.sections.forEach((sec, si) => {
     h += '<div class="card ed-sec"><div class="irow"><input data-sec="'+si+'" value="'+esc(sec.title)+'" style="font-weight:700">'
       + '<button class="btn sm" data-secup="'+si+'">↑</button><button class="btn sm danger" data-secdel="'+si+'">区分を削除</button></div>'
       + ((t.variants && t.variants.length) || (sec.only && sec.only.length) ? '<div style="margin-top:4px"><input data-seconly="'+si+'" placeholder="この区分を出す方式（「、」区切り・空欄＝共通）" value="'+esc((sec.only||[]).join('、'))+'" style="font-size:14px"></div>' : '');
     sec.items.forEach((it, ii) => {
-      h += '<div class="ed-item" data-si="'+si+'" data-ii="'+ii+'"><input data-tf="text" value="'+esc(it.text)+'">'
+      h += '<div class="ed-item'+(it.off?' off':'')+'" data-si="'+si+'" data-ii="'+ii+'"><label class="euse"><input type="checkbox" data-iuse'+(it.off?'':' checked')+'>使う</label><input data-tf="text" value="'+esc(it.text)+'">'
         + '<div class="btns"><select data-tf="kind" style="width:auto"><option value="check"'+(it.kind!=='num'?' selected':'')+'>○×</option><option value="num"'+(it.kind==='num'?' selected':'')+'>数値</option></select>'
-        + '<button class="btn sm" data-iup>↑</button><button class="btn sm" data-idel>×</button></div>'
+        + '<button class="btn sm" data-iup>↑</button>'+(it.off && !stdItem(t, it.id) ? '<button class="btn sm danger" data-idel>消す</button>' : '')+'</div>'
         + (it.kind==='num' ? '<div class="opts">'+'<input data-tf="unit" placeholder="単位" value="'+esc(it.unit||'')+'">'+numF(it,'min','下限')+numF(it,'max','上限')+numF(it,'warnMin','注意下限')+numF(it,'warnMax','注意上限')+'</div>' : '')
         + '</div>';
     });
@@ -2935,7 +2996,7 @@ const numOrNull = v => (v===''||v==null) ? null : (isFinite(parseFloat(v)) ? par
 $('#v-tpl').addEventListener('click', e => {
   const t = e.target;
   if(!edTpl){
-    const ed = t.closest('[data-edtpl]'); if(ed){ edTpl = clone(db.tpls[+ed.dataset.edtpl]); edTpl._i = +ed.dataset.edtpl; renderTplEdit(); window.scrollTo(0,0); return; }
+    const ed = t.closest('[data-edtpl]'); if(ed){ edTpl = fillOff(clone(db.tpls[+ed.dataset.edtpl])); edTpl._i = +ed.dataset.edtpl; renderTplEdit(); window.scrollTo(0,0); return; }
     if(t.id==='t-new'){ edTpl = { id:newId('t'), name:'新しい点検表', target:'none', law:'', signers:['点検者','確認者'], measure:null, sections:[{ title:'点検項目', items:[{ id:newId('i'), text:'', kind:'check' }] }], _i:-1 }; renderTplEdit(); return; }
     if(t.id==='t-reset'){
       const missing = STD_TPLS.filter(s => !db.tpls.some(x => x.id===s.id));
@@ -2947,6 +3008,7 @@ $('#v-tpl').addEventListener('click', e => {
   }
   const row = t.closest('.ed-item');
   if(t.hasAttribute('data-iup') && row){ const s = edTpl.sections[+row.dataset.si].items, i = +row.dataset.ii; if(i>0){ [s[i-1], s[i]] = [s[i], s[i-1]]; renderTplEdit(); } return; }
+  if(t.hasAttribute('data-iuse') && row){ const it = edTpl.sections[+row.dataset.si].items[+row.dataset.ii]; if(t.checked) delete it.off; else it.off = true; row.classList.toggle('off', !t.checked); if(!stdItem(edTpl, it.id)){ const y = window.scrollY; renderTplEdit(); window.scrollTo(0, y); } return; }
   if(t.hasAttribute('data-idel') && row){ edTpl.sections[+row.dataset.si].items.splice(+row.dataset.ii, 1); renderTplEdit(); return; }
   if(t.hasAttribute('data-mdel') && row){ edTpl.measure.cols.splice(+row.dataset.mc, 1); renderTplEdit(); return; }
   if(t.dataset.iadd!=null){ edTpl.sections[+t.dataset.iadd].items.push({ id:newId('i'), text:'', kind:'check' }); renderTplEdit(); const ins = $$('#v-tpl [data-si="'+t.dataset.iadd+'"] [data-tf="text"]'); ins[ins.length-1].focus(); return; }
@@ -2967,11 +3029,11 @@ $('#v-tpl').addEventListener('click', e => {
     const tp = edTpl, i = tp._i; delete tp._i;
     tp.sections.forEach(s => { s.items = s.items.filter(it => it.text.trim()); });
     tp.sections = tp.sections.filter(s => s.items.length);
-    if(!tp.sections.length && !(tp.measure && tp.measure.cols.some(c => c.label.trim()))){ toast('項目が1つもありません'); tp._i = i; return; }
+    if(!liveSecs(tp.sections).length && !(tp.measure && tp.measure.cols.some(c => c.label.trim()))){ toast('項目が1つもありません'); tp._i = i; return; }
     if(tp.measure){ tp.measure.cols = tp.measure.cols.filter(c => c.label.trim()); if(!tp.measure.cols.length) tp.measure = null; }
     if(!tp.signers.length) tp.signers = ['点検者'];
     if(i>=0) db.tpls[i] = tp; else db.tpls.push(tp);
-    save(); toast('点検表を保存しました'); renderTplList(); return;
+    save(); toast('点検表を保存しました（この端末で、これから付ける点検に出ます）'); renderTplList(); return;
   }
 });
 $('#v-tpl').addEventListener('input', e => {
