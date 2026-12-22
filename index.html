@@ -151,6 +151,10 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent-w);border
 /* 署名モーダル */
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100;display:none;align-items:center;justify-content:center;padding:12px}
 .modal.on{display:flex}
+.cl-err{color:var(--ng);font-weight:700;margin:4px 0}
+.cloudoffer a.btn{display:block;text-align:center;text-decoration:none;margin:8px 0}
+#h-spop .btn{margin:4px 6px 4px 0}
+#h-spop p{margin:6px 4px;font-size:14px} #h-joinurl{margin-bottom:6px}
 .cloudbar{font-size:14px;background:var(--accent-w);border:1px solid #c9dcf3;border-radius:8px;padding:6px 10px;margin-bottom:10px}
 .cloudoffer{font-size:14px;background:var(--warn-w);border:1px solid #f3d19c;border-radius:8px;padding:8px 10px;margin-bottom:10px}
 .cl-site{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--line);padding:8px 0;flex-wrap:wrap}
@@ -1205,20 +1209,39 @@ function siteChoices(){
   return out;
 }
 /* 指の画面は、会社のフォルダにつないでいなくても候補の窓で選ぶ（iPhone の Chrome は打つ欄の候補＝datalist を出さない・2026-12-21） */
-function siteByList(){ return !siteTyping && !!(cloudCfg().root || cloudSites().length || COARSE); }
+const PHONE = COARSE || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+function siteByList(){ return !siteTyping && !!(cloudCfg().root || cloudSites().length || PHONE); }
 function spOpen(){ return !$('#h-spop').classList.contains('hide'); }
 function renderSiteField(){ const i = $('#h-site'), l = siteByList(); i.readOnly = l; i.placeholder = l ? '押して現場を選ぶ ▾' : '現場名'; if(l) i.removeAttribute('list'); else i.setAttribute('list','dl-site'); if(!l && spOpen()) spShow(false); if(spOpen()) renderSitePop(); }
 function renderSitePop(){
   const now = ctx().site;
-  $('#h-spop').innerHTML = (siteChoices().map(x => '<button type="button" class="sopt'+(x.name===now?' sel':'')+'" data-site="'+esc(x.name)+'"><span>'+esc(x.name)+'</span><span class="muted">'+x.mark+'</span></button>').join('') || '<p class="muted">'+(cloudCfg().root || cloudSites().length ? '共有の現場がまだありません。' : 'このブラウザは、まだ会社のフォルダにつながっていません。Safari と Chrome は別々なので、使うブラウザごとに 設定 →「会社のフォルダをつなぐ」が必要です。')+'</p>'+(cloudCfg().root ? '' : '<button type="button" class="btn sm" data-siteset="1">設定を開く</button>'))
+  $('#h-spop').innerHTML = siteHelp() + siteChoices().map(x => '<button type="button" class="sopt'+(x.name===now?' sel':'')+'" data-site="'+esc(x.name)+'"><span>'+esc(x.name)+'</span><span class="muted">'+x.mark+'</span></button>').join('')
     + '<button type="button" class="btn sm" data-sitetype="1">一覧に無い現場名を打つ</button>';
+}
+/* 現場の一覧が出ないとき、なぜ出ないかと次に押すボタンを、窓の中に出す（ほかの人のスマホで選べなかった・2026-12-22） */
+function siteHelp(){
+  const c = cloudCfg(), btn = (act, t) => '<button type="button" class="btn pri sm" data-siteact="'+act+'">'+t+'</button>';
+  const err = cloudErr ? '<p class="cl-err">'+esc(cloudErr)+'</p>' : '';
+  if(!PWA) return c.root || siteChoices().length ? '' : '<p class="muted">共有の現場がまだありません。</p>';
+  if(shareOffer) return err+'<p>受け取ったURLの現場につなぐと、ここに一覧が出ます。</p>'+btn('join', 'つなぐ（Microsoft にサインイン）');
+  if(cloudOn() && (!msalAcc || needSign)) return err+'<p>現場の一覧を読むには、サインインが必要です。</p>'+btn('sign', 'サインイン');
+  if(c.root && !(c.list||[]).length) return err+'<p class="muted">'+(cloudBusy ? '現場の一覧を読んでいます…' : '現場の一覧をまだ読めていません。')+'</p>'+btn('sync', 'もう一度読む');
+  if(cloudOn()) return err;
+  return err+'<p>このスマホ（このブラウザ）は、まだ会社の現場につながっていません。管理する人から受け取ったURLを開くか、下に貼って「つなぐ」を押してください。</p>'
+    + '<input id="h-joinurl" placeholder="受け取ったURLを貼る" autocomplete="off">'+btn('paste', 'つなぐ');
+}
+function siteAct(act){
+  if(act==='join'){ const ref = shareOffer; spShow(false); joinShare(ref, ''); }
+  else if(act==='sign') signIn(false).catch(err => alert(err.message));
+  else if(act==='sync') syncAll();
+  else if(act==='paste'){ const ref = parseJoin($('#h-joinurl').value); if(!ref){ toast('受け取ったURLを、そのまま貼り付けてください'); return; } setOffer(ref); spShow(false); joinShare(ref, ''); }
 }
 function spShow(on){ if(on) renderSitePop(); $('#h-spop').classList.toggle('hide', !on); }
 $('#h-site').addEventListener('click', () => { if(siteByList()) spShow(!spOpen()); });
 $('#h-site').addEventListener('keydown', e => { if(siteByList() && (e.key==='Enter' || e.key===' ' || e.key==='ArrowDown')){ e.preventDefault(); spShow(true); } });
 $('#h-spop').onclick = e => {
   if(e.target.closest('[data-sitetype]')){ siteTyping = true; spShow(false); renderSiteField(); $('#h-site').value = ''; $('#h-site').focus(); return; }
-  if(e.target.closest('[data-siteset]')){ spShow(false); const n = $('nav [data-v="set"]') || $('[data-v="set"]'); if(n) n.click(); return; }
+  const a = e.target.closest('[data-siteact]'); if(a){ siteAct(a.dataset.siteact); return; }
   const b = e.target.closest('[data-site]'); if(!b) return;
   $('#h-site').value = b.dataset.site; spShow(false); $('#h-site').dispatchEvent(new Event('change'));
 };
@@ -2980,7 +3003,9 @@ $('#s-wipe').onclick = () => {
 const CLOUD_PRESET = { tenant:'acd238cd-b6aa-4b5a-8056-44ed0177515f', client:'2eac4f50-fcd6-4534-b5b7-0e40ba18fe0a' };
 const GRAPH = 'https://graph.microsoft.com/v1.0';
 const SCOPES = ['https://graph.microsoft.com/Files.ReadWrite.All'];
-let msalApp = null, msalKey = '', msalAcc = null, cloudBusy = false, cloudMsg = '', cloudTimer = 0, shareOffer = null, cloudAgain = false;
+let msalApp = null, msalKey = '', msalAcc = null, cloudBusy = false, cloudMsg = '', cloudTimer = 0, shareOffer = null, cloudAgain = false, cloudErr = '', needSign = false;
+/* 受け取ったURL。つながるまで端末に残す（サインインに失敗しても、開き直しても、もう一度「つなぐ」を押せる） */
+function setOffer(ref){ shareOffer = ref; if(ref) db.cloudOffer = ref; else delete db.cloudOffer; save(); }
 function cloudCfg(){ db.cloud = db.cloud || {}; db.cloud.sites = db.cloud.sites || {}; db.cloud.want = db.cloud.want || {}; db.cloud.planDirty = db.cloud.planDirty || {}; db.dirty = db.dirty || {}; db.deleted = db.deleted || {}; return db.cloud; }
 function cloudIds(){ const c = cloudCfg(); return { tenant:c.tenant || CLOUD_PRESET.tenant, client:c.client || CLOUD_PRESET.client }; }
 function cloudUser(){ return cloudCfg().user || ''; }
@@ -3013,12 +3038,12 @@ async function msalInit(){
   else { const all = msalApp.getAllAccounts(); msalAcc = all.find(a => a.homeAccountId===cloudCfg().account) || (all.length===1 ? all[0] : null); }
   return res;
 }
-function setAccount(a){ msalAcc = a; const c = cloudCfg(); c.account = a.homeAccountId; c.user = a.name || a.username || ''; c.mail = a.username || ''; save(); }
+function setAccount(a){ msalAcc = a; needSign = false; cloudErr = ''; const c = cloudCfg(); c.account = a.homeAccountId; c.user = a.name || a.username || ''; c.mail = a.username || ''; save(); }
 /* 画面が Microsoft のサインインへ移り、終わるとこのアプリに戻る。戻ったあとにやること（現場をつなぐ）は db.cloudPending に置いておく */
 async function signIn(select, pending){
   await msalInit();
   if(pending){ db.cloudPending = pending; save(); }
-  await msalApp.acquireTokenRedirect({ scopes:SCOPES, prompt: select || !msalAcc ? 'select_account' : undefined, account: select ? undefined : (msalAcc || undefined) });
+  await msalApp.acquireTokenRedirect({ scopes:SCOPES, prompt: select || !msalAcc ? 'select_account' : undefined, loginHint: !select && !msalAcc && cloudCfg().mail || undefined, account: select ? undefined : (msalAcc || undefined) });
 }
 async function signOut(){
   cloudCfg().account = ''; cloudCfg().user = ''; cloudCfg().mail = ''; msalAcc = null; save();
@@ -3028,7 +3053,8 @@ async function token(force){
   await msalInit();
   if(!msalAcc) throw Error('サインインしていません（設定タブ → 共有）');
   try{ return (await msalApp.acquireTokenSilent({ scopes:SCOPES, account:msalAcc, forceRefresh:!!force })).accessToken; }
-  catch(e){ throw Error('サインインし直してください（設定タブ → 共有 → サインイン）'); }
+  catch(e){ if(e instanceof TypeError || navigator.onLine===false || /network|timed_out|timeout/i.test((e.errorCode||'')+' '+(e.message||'')) && !/interaction/i.test(e.name||'')) throw TypeError('network');   /* 圏外はサインイン切れにしない */
+    needSign = true; throw Error('サインインの期限が切れました。「サインイン」を押してください'); }
 }
 async function graph(path, opt){
   opt = opt || {};
@@ -3142,7 +3168,8 @@ async function refreshRoot(force){
   for(let g=0; g<dirs.length; g+=6)
     out.push(...await Promise.all(dirs.slice(g, g+6).map(async k => {
       const o = old.get(k.id); if(o && o.json) return Object.assign(o, { url:k.webUrl || '' });
-      const n = await readSiteName({ drive:root.drive, id:k.id });   /* site.json が無ければフォルダ名を現場名にする（選んだときに site.json を置く） */
+      let n = '', bad = false; try{ n = await readSiteName({ drive:root.drive, id:k.id }); }catch(e){ if(!e.status && needSign || e instanceof TypeError) throw e; bad = true; }   /* 1つ読めなくても、ほかの現場は出す。 site.json が無ければフォルダ名を現場名にする（選んだときに site.json を置く） */
+      if(bad && o) return o;
       return { id:k.id, name:n || k.name.trim(), json:!!n, url:k.webUrl || '' };
     })));
   if(c.root!==root) return;   /* 読んでいる間に外された */
@@ -3242,6 +3269,7 @@ async function syncAll(quiet){
   cloudBusy = true; cloudAgain = false; cloudMsg = '同期中…'; renderCloudBar();
   let down = 0, up = 0, errs = [];
   if(cloudCfg().root) try{ await refreshRoot(!quiet); await connectWanted(); }catch(e){ errs.push('会社のフォルダ：'+(e instanceof TypeError ? '電波がありません' : e.message)); }
+  if(cloudCfg().root) cloudErr = errs[0] || '';
   for(const n of cloudSites()){
     try{ const r = await syncSite(n); down += r.down; up += r.up; }catch(e){ errs.push(n+'：'+(e instanceof TypeError ? '電波がありません（つながったら送ります）' : e.message)); }
   }
@@ -3256,7 +3284,8 @@ async function syncAll(quiet){
   if(cloudAgain && !errs.length) cloudSoon();
 }
 /* 送る URL：#root=（社員用・会社のフォルダ）／ #share=（ゲスト用・現場1つ）。d・i はフォルダの番号（リンクで開けないときの控え） */
-function joinUrl(kind, f){ return location.origin+location.pathname+'#'+kind+'='+encodeURIComponent(f.link || f.url)+'&d='+encodeURIComponent(f.drive)+'&i='+encodeURIComponent(f.id); }
+const LINE_APP = /\bLine\//i.test(navigator.userAgent);   /* LINE の中の画面。openExternalBrowser=1 を付けると LINE が Safari／Chrome で開く */
+function joinUrl(kind, f){ return location.origin+location.pathname+'?openExternalBrowser=1#'+kind+'='+encodeURIComponent(f.link || f.url)+'&d='+encodeURIComponent(f.drive)+'&i='+encodeURIComponent(f.id); }
 function parseJoin(s){
   const m = String(s).match(/#(root|share)=([^&\s]+)(?:&d=([^&\s]+)&i=([^&\s]+))?/);
   try{ return m ? { kind:m[1], link:decodeURIComponent(m[2]), drive:decodeURIComponent(m[3]||''), id:decodeURIComponent(m[4]||'') } : null; }catch(e){ return null; }
@@ -3266,38 +3295,45 @@ function renderCloudBar(){
   const el = $('#h-cloud'); if(!el) return;
   const site = ctx().site, cs = cloudCfg().sites;
   let h = '';
-  if(shareOffer) h += '<div class="cloudoffer">'+(shareOffer.kind==='root' ? '社員用の共有URL（会社の現場すべて）' : '現場の共有URL')+'から開きました。<button class="btn pri sm" id="hc-join">つなぐ</button> <button class="btn sm" id="hc-nojoin">やめる</button></div>';
-  if(cloudCfg().root && !msalAcc && !cs[site]) h += '<div class="cloudbar">☁ 会社の現場の一覧を使うには、サインインしてください。 <button class="btn sm" id="hc-sync">サインイン</button></div>';
+  if(shareOffer) h += '<div class="cloudoffer">'+(shareOffer.kind==='root' ? '社員用の共有URL（会社の現場すべて）' : '現場の共有URL')+'から開きました。「つなぐ」を押してサインインすると、現場を選べます。'
+    + (LINE_APP ? '<br><b>いま LINE の中の画面です。</b>ここでつないでも Safari や Chrome では使えません。 <a class="btn pri sm" href="'+esc(joinUrl(shareOffer.kind, shareOffer))+'">いつものブラウザで開く</a>' : '')
+    + (cloudErr ? '<div class="cl-err">'+esc(cloudErr)+'</div>' : '')
+    + ' <button class="btn'+(LINE_APP ? '' : ' pri')+' sm" id="hc-join">つなぐ</button> <button class="btn sm" id="hc-nojoin">やめる</button></div>';
+  if(cloudCfg().root && (!msalAcc || needSign) && !cs[site]) h += '<div class="cloudbar">☁ 会社の現場の一覧を使うには、サインインしてください。 <button class="btn sm" id="hc-sync">サインイン</button></div>';
   else if(cloudCfg().want[site]) h += '<div class="cloudbar">☁ 共有の現場につないでいます…　<span class="muted">'+esc(cloudMsg)+'</span> <button class="btn sm" id="hc-sync">同期</button></div>';
+  else if(cloudErr && !shareOffer && !cs[site]) h += '<div class="cloudbar"><span class="cl-err">'+esc(cloudErr)+'</span>'+(cloudOn() ? ' <button class="btn sm" id="hc-sync">もう一度</button>' : '')+'</div>';
   if(cs[site]){
     const n = Object.values(db.dirty).filter(v => v===site).length;
-    h += '<div class="cloudbar">☁ 共有中'+(msalAcc ? '' : '（サインインしていません）')+'　<span class="muted">'+esc(cloudMsg || (cs[site].last ? '同期 '+cs[site].last.slice(5,16).replace('-','/') : '未同期'))+(n ? '　未送信 '+n+'件' : '')+'</span>'
-      + ' <button class="btn sm" id="hc-sync">'+(msalAcc ? '同期' : 'サインイン')+'</button></div>';
+    h += '<div class="cloudbar">☁ 共有中'+(msalAcc ? (needSign ? '（サインインの期限切れ）' : '') : '（サインインしていません）')+'　<span class="muted">'+esc(cloudMsg || (cs[site].last ? '同期 '+cs[site].last.slice(5,16).replace('-','/') : '未同期'))+(n ? '　未送信 '+n+'件' : '')+'</span>'
+      + ' <button class="btn sm" id="hc-sync">'+(msalAcc && !needSign ? '同期' : 'サインイン')+'</button></div>';
   }
   el.innerHTML = h;
+  if(spOpen() && !$('#h-joinurl')) renderSitePop();
 }
 $('#h-cloud').onclick = async e => {
   const id = e.target.id;
-  if(id==='hc-sync'){ if(!msalAcc){ try{ await signIn(false); }catch(err){ alert(err.message); } return; } syncAll(); return; }
-  if(id==='hc-nojoin'){ shareOffer = null; renderCloudBar(); return; }
-  if(id==='hc-join'){ const ref = shareOffer; shareOffer = null; await joinShare(ref, ''); }
+  if(id==='hc-sync'){ if(!msalAcc || needSign){ try{ await signIn(false); }catch(err){ alert(err.message); } return; } syncAll(); return; }
+  if(id==='hc-nojoin'){ setOffer(null); cloudErr = ''; renderCloudBar(); return; }
+  if(id==='hc-join')await joinShare(shareOffer, '');
 };
 async function joinShare(ref, site){
+  cloudErr = '';
   try{
     await msalInit();
-    if(!msalAcc){ await signIn(true, { ref, site }); return; }   /* サインインのあと、戻ってきてから続ける */
+    if(!msalAcc || needSign){ await signIn(!msalAcc, { ref, site }); return; }   /* サインインのあと、戻ってきてから続ける */
     if(ref.kind==='root'){
-      await connectRoot(ref);
+      await connectRoot(ref); setOffer(null);
       toast('会社のフォルダにつなぎました（現場 '+cloudCfg().list.length+'件）');
       if(view==='set') renderSet(); else { renderHome(); if(!ctx().site) spShow(true); }
       siteChosen(ctx().site); await syncAll(true); return;
     }
     const name = await connectSite(ref, site);
     if(!name){ renderCloudBar(); return; }
+    setOffer(null);
     toast('「'+name+'」を共有でつなぎました');
     $('#h-site').value = name; $('#h-site').dispatchEvent(new Event('change'));
     await syncAll();
-  }catch(err){ alert('つなげませんでした：'+err.message); renderCloudBar(); if(view==='set') renderSet(); }
+  }catch(err){ cloudErr = 'つなげませんでした：'+(err instanceof TypeError ? '電波がありません' : err.message)+(msalAcc ? '（サインイン中：'+(cloudCfg().mail || cloudUser())+'）' : ''); alert(cloudErr); renderCloudBar(); if(view==='set') renderSet(); }
 }
 /* 設定タブ */
 function renderCloudSet(){
@@ -3360,14 +3396,15 @@ $('#s-cl-ids').onclick = () => { cloudCfg().tenant = $('#s-cl-tenant').value.tri
 async function cloudBoot(){
   cloudCfg();
   const ref = parseJoin(location.hash);
-  if(ref){ history.replaceState(null, '', location.pathname+location.search);
+  if(ref){ history.replaceState(null, '', location.pathname);
     const c = cloudCfg(), same = x => x && (x.link===ref.link || (ref.id && x.id===ref.id));
-    if(!(ref.kind==='root' ? same(c.root) : Object.values(c.sites).some(same))) shareOffer = ref; }
+    if(!(ref.kind==='root' ? same(c.root) : Object.values(c.sites).some(same))) setOffer(ref); }
+  if(!shareOffer && db.cloudOffer) shareOffer = db.cloudOffer;
   const needMsal = cloudOn() || db.cloudPending || cloudCfg().account || /[#&?](code|error)=/.test(location.hash+location.search);
   if(needMsal && PWA){
-    try{ await msalInit(); }catch(e){ cloudMsg = e.message; }
+    try{ await msalInit(); }catch(e){ cloudMsg = e.message; cloudErr = 'サインインできませんでした：'+(/access_denied|user_cancelled/i.test((e.errorCode||'')+e.message) ? '取り消されたか、このアカウントは会社に招待されていません。' : '')+e.message; }
     if(db.cloudPending && msalAcc){ const p = db.cloudPending; delete db.cloudPending; save(); await joinShare(p.ref || { kind:'share', link:p.link }, p.site); return; }
-    if(db.cloudPending && !msalAcc){ delete db.cloudPending; save(); }
+    if(db.cloudPending && !msalAcc){ const p = db.cloudPending; delete db.cloudPending; if(p.ref && p.ref.link) setOffer(p.ref); save(); cloudErr = cloudErr || 'サインインが終わっていません。もう一度「つなぐ」を押してください。'; }
   }
   renderCloudBar();
   if(msalAcc && cloudOn()) syncAll(true);
