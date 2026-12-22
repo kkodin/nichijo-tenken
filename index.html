@@ -292,6 +292,16 @@ body:has(.modal.on),body:has(#m-ed.on){overflow:hidden}
 .dcal button.fin::before{content:'';position:absolute;left:50%;top:50%;width:32px;height:32px;margin:-16px 0 0 -16px;border:2.5px solid var(--ok);border-radius:50%}
 .dcal button.finng::before{content:'';position:absolute;left:50%;top:50%;width:32px;height:32px;margin:-16px 0 0 -16px;border:2.5px solid var(--ng);border-radius:50%}
 .dfoot .btn{white-space:nowrap;flex:none}
+#h-dpop{width:min(400px,calc(100vw - 50px));scroll-margin:70px 0 calc(80px + env(safe-area-inset-bottom))}
+.dcal button.part{padding-bottom:12px} .dcal .dd{position:absolute;left:2px;right:2px;bottom:4px;display:flex;flex-wrap:wrap;justify-content:center;gap:2px;pointer-events:none}
+.dd u,#h-dnote u{display:inline-block;width:5px;height:5px;border-radius:50%;box-sizing:border-box;text-decoration:none} #h-dnote u{width:9px;height:9px;margin-right:3px} #h-dnote .k{color:var(--ok);margin-right:2px}
+u.ok{background:var(--ok)} u.ng{background:var(--ng)} u.inc{background:#e39a00} u.none{background:#fff;border:1px solid #7a828e}
+#h-dcal i.ot{top:0;bottom:auto}
+#h-dinfo{border-top:1px solid var(--line);margin-top:8px;padding-top:8px;font-size:14px} .dih{margin-bottom:6px}
+.dir{display:grid;grid-template-columns:86px 1fr;gap:6px;align-items:start;margin-top:6px} .dir>div{display:flex;flex-wrap:wrap;gap:5px}
+.dit{font-size:13px;font-weight:700;padding:6px 0} .dit.ok{color:var(--ok)} .dit.inc{color:#9a6200} .dit.none{color:#59616c}
+.dic{font:inherit;font-size:13px;border-radius:999px;padding:5px 10px;cursor:pointer;border:1px solid;background:#fff;color:var(--ink)}
+.dic.ok{background:#e4f4e9;border-color:#9fd0ae;color:#0d5c2a} .dic.ng{background:#fdeaea;border-color:#eda9a9;color:#a01818} .dic.inc{background:#fff1cf;border-color:#e7bd55;color:#6e4600} .dic.none{border-style:dashed;border-color:#8b939f;color:#444c57}
 #f-dpop{scroll-margin:70px 0 calc(80px + env(safe-area-inset-bottom))}
 .modal .box{background:#fff;border-radius:12px;padding:14px;width:100%;max-width:560px}
 #signpad{width:100%;height:220px;border:1px solid var(--line);border-radius:8px;touch-action:none;background:#fff;display:block}
@@ -324,6 +334,8 @@ body:has(.modal.on),body:has(#m-ed.on){overflow:hidden}
   .pgrid td.l{text-align:left}
   .pgrid th.dc{width:6.2mm;padding:1px 0} .pgrid .vn{font-size:7.5pt} .pgrid .mst{width:6mm;height:6mm}
   .pgrid th,.pgrid td,.mst{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  /* 行の多い点検表は、少し詰めて1枚に収める */
+  .pgrid.tight td,.pgrid.tight th{font-size:7.2pt;padding:1px 2px 0;line-height:1.24} .pgrid.tight th.dc{padding:0} .pgrid.tight .mst{width:5.4mm;height:5.4mm}
   .psign{display:flex;gap:8px;justify-content:flex-end;margin-top:6px}
   .psign div{border:1px solid #000;width:120px;text-align:center;font-size:9pt}
   .psign div span{display:block;border-bottom:1px solid #000;background:#eee}
@@ -366,7 +378,9 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
         <div class="dpop hide" id="h-dpop" role="dialog" aria-label="日付を選ぶ">
           <div class="dhead"><button type="button" class="btn sm" data-dm="-1" aria-label="前の月">◀</button><b id="h-dym"></b><button type="button" class="btn sm" data-dm="1" aria-label="次の月">▶</button></div>
           <div class="cal dcal" id="h-dcal"></div>
-          <div class="dfoot"><span class="muted" id="h-dnote"></span><button type="button" class="btn sm" data-dtoday="1">今日</button></div>
+          <div class="dfoot"><span class="muted" id="h-dnote"></span></div>
+          <div id="h-dinfo" aria-live="polite"></div>
+          <div class="dfoot" style="margin-top:8px"><button type="button" class="btn sm" data-dtoday="1">今日</button><button type="button" class="btn sm" data-dclose>閉じる</button></div>
         </div></div>
       <div><label>昼夜</label><select id="h-shift"><option>昼</option><option>夜</option></select></div>
       <div><label>天候</label><select id="h-weather"><option></option><option>晴</option><option>曇</option><option>雨</option><option>雪</option><option>強風</option></select></div>
@@ -568,7 +582,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <script src="vendor/msal-browser-4.30.0.min.js"></script>
 <script>
 'use strict';
-const BUILD = '2026-12-22 14:39:41';   /* build.py が作った日時を入れる */
+const BUILD = '2026-12-22 14:59:13';   /* build.py が作った日時を入れる */
 const APP_VER = 'Vr008';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
 /* build.py が 共通マスタ（現場・作業員・機械）で置き換える。公開用にビルドすると null */
 const EMBED = null;
@@ -666,11 +680,44 @@ const STD_TPLS = [
       {key:'lel', label:'可燃性ガス', unit:'%LEL', max:30,   warnMax:10}
     ]} }, [
   ]),
-  T('juki', '重機・車両 始業前点検', { target:'machine', law:'安衛則 第170条（車両系建設機械）ほか　作業開始前', signers:['運転者','確認者'] }, [
+  T('juki', '重機 始業前点検', { target:'machine', law:'安衛則 第170条（車両系建設機械）ほか　作業開始前', signers:['運転者','確認者'] }, [
     ['エンジンまわり', ['エンジンオイルの量','冷却水の量','燃料の量','作動油の量・油漏れ','ファンベルトの張り・損傷']],
     ['走行・操作', ['ブレーキ・クラッチの機能','操作レバー・ペダルの作動','履帯・タイヤの損傷・張り','ハンドル（ステアリング）の作動']],
     ['安全装置', ['警報装置（ホーン・旋回警報・バック警報）','前照灯・作業灯','バックミラー・カメラ','過負荷防止装置・モーメントリミッター','フックの外れ止め・ワイヤロープの損傷','シートベルト']],
     ['その他', ['バケット・ツース・ピンの状態','各部の亀裂・損傷・ボルトの緩み','消火器']]
+  ]),
+  /* 車両・クレーン・玉掛用具（2026-12-22 ユーザー要望）。法令で決まっている項目は「（クレーン則 第78条）」などと区分の見出しに書き、ほかの区分は一般的な始業点検の項目 */
+  T('sharyo', '車両 始業前点検', { target:'machine', targetLabel:'車両', targetPh:'例：4tダンプ・2tトラック', law:'安衛則 第151条の75（貨物自動車）・第194条の27（高所作業車）　作業開始前', signers:['運転者','確認者'] }, [
+    ['走る・止まる・曲がる（安衛則 第151条の75）', ['ブレーキ（駐車ブレーキも）の効き','ハンドルの遊び・がた・操作','車輪の異常（空気圧・き裂・摩耗・ナットの緩み）','前照灯・尾灯・方向指示器の点灯','警音器（ホーン）の作動']],
+    ['荷役装置・作業装置', ['荷役装置（荷台の上げ下げ・テールゲートリフターなど）の機能','油圧装置の機能・油漏れ','あおり・ロック・荷台の損傷','荷台への昇降設備（最大積載量 2t 以上の積卸し）','高所作業車：操作装置・作業装置の機能（安衛則 第194条の27）']],
+    ['エンジンまわり', ['エンジンオイル・冷却水の量・漏れ','燃料の量・漏れ','異音・排気の色','計器・警告灯']],
+    ['その他', ['バックブザー・バックカメラ・ミラー','ワイパー・ウォッシャー液・窓ガラス','シートベルト','輪止め・停止表示器材・消火器の積込み','車検・定期点検の期限']]
+  ]),
+  T('rafter', 'ラフタクレーン 作業開始前点検', { target:'machine', targetLabel:'ラフタクレーン', targetPh:'例：ラフタクレーン 25t', law:'クレーン則 第78条（移動式クレーン）　作業開始前', signers:['運転者','確認者'] }, [
+    ['安全装置・ブレーキ（クレーン則 第78条）', ['巻過防止装置の作動','過負荷防止装置・過負荷警報装置の作動（作業状態の設定は合っているか）','その他の警報装置（ホーン・旋回・傾斜など）の作動','ブレーキの機能（巻上げ・起伏・旋回）','クラッチ・コントローラー（操作レバー）の機能']],
+    ['つり具・ブーム', ['フックの外れ止め・変形・き裂','巻上げ・起伏ワイヤロープの損傷（素線切れ・キンク・形くずれ・腐食）・乱巻き','ブーム・ジブの変形・損傷・伸縮','シーブの損傷・回転']],
+    ['据付け・走行', ['アウトリガーの作動・ロック・油漏れ','敷鉄板・敷板と地盤の状態','タイヤの空気圧・損傷・ナットの緩み','走行ブレーキ・ハンドルの機能','灯火類・ミラー・カメラ']],
+    ['エンジン・油圧・書類', ['エンジンオイル・冷却水・燃料の量・漏れ','作動油の量・油漏れ','各部の異音・ボルトの緩み','検査証（つり上げ荷重 3t 以上）・定期自主検査（年次・月次）の期限','定格荷重表・運転者の資格の確認']]
+  ]),
+  T('kogata', '小型移動式クレーン 作業開始前点検', { target:'machine', targetLabel:'小型移動式クレーン', targetPh:'例：クレーン付トラック 2.9t', law:'クレーン則 第78条（移動式クレーン）　作業開始前', signers:['運転者','確認者'] }, [
+    ['安全装置・ブレーキ（クレーン則 第78条）', ['巻過防止装置の作動','過負荷防止装置・過負荷警報装置の作動（作業状態の設定は合っているか）','その他の警報装置（ホーン・旋回・傾斜など）の作動','ブレーキの機能（巻上げ・起伏・旋回）','クラッチ・コントローラー（操作レバー）の機能']],
+    ['つり具・ブーム', ['フックの外れ止め・変形・き裂','巻上げ・起伏ワイヤロープの損傷（素線切れ・キンク・形くずれ・腐食）・乱巻き','ブームの変形・損傷・伸縮','走行時のブーム格納・フックの固定']],
+    ['据付け・車体', ['アウトリガーの作動・ロック・油漏れ','敷板と地盤の状態','架装部・取付ボルトの緩み・き裂','ラジコン・操作レバーの作動・非常停止','車体のブレーキ・タイヤ（履帯）・灯火類']],
+    ['エンジン・油圧・書類', ['エンジンオイル・冷却水・燃料の量・漏れ','作動油の量・油漏れ','定期自主検査（年次・月次）の期限','定格荷重表・運転者の資格の確認']]
+  ]),
+  T('crawler', 'クローラークレーン 作業開始前点検', { target:'machine', targetLabel:'クローラークレーン', targetPh:'例：クローラークレーン 50t', law:'クレーン則 第78条（移動式クレーン）　作業開始前', signers:['運転者','確認者'] }, [
+    ['安全装置・ブレーキ（クレーン則 第78条）', ['巻過防止装置の作動','過負荷防止装置・過負荷警報装置の作動（作業状態の設定は合っているか）','その他の警報装置（ホーン・旋回・傾斜など）の作動','ブレーキの機能（巻上げ・起伏・旋回）','クラッチ・コントローラー（操作レバー）の機能']],
+    ['つり具・ブーム', ['フックの外れ止め・変形・き裂','巻上げ・起伏ワイヤロープの損傷（素線切れ・キンク・形くずれ・腐食）・乱巻き','ブーム（ラチス）・ジブの変形・き裂・連結ピンの抜け止め','ペンダントロープ・起伏装置の損傷','シーブ・ドラムの損傷']],
+    ['据付け・走行', ['履帯（クローラ）の張り・損傷・シューボルトの緩み','走行・走行ブレーキの機能','敷鉄板と地盤の状態・機体の水平','カウンタウエイトの取付け','旋回ロック・旋回体まわりの立入禁止']],
+    ['エンジン・油圧・書類', ['エンジンオイル・冷却水・燃料の量・漏れ','作動油の量・油漏れ','各部の異音・ボルトの緩み','検査証（つり上げ荷重 3t 以上）・定期自主検査（年次・月次）の期限','定格荷重表・運転者の資格の確認']]
+  ]),
+  T('tamakake', '玉掛用具点検', { target:'place', targetLabel:'使う場所・用具の置き場', targetPh:'例：No.1発進立坑', law:'クレーン則 第220条（作業開始前の点検）・第215条〜第218条（使ってはいけないもの）' }, [
+    ['ワイヤロープ（クレーン則 第215条）', ['素線の切断が 1よりの間で 10% 未満か','直径の減りが公称径の 7% 以内か','キンクがないか','著しい形くずれ・腐食がないか','端末（アイ・圧縮止め）の変形・緩み・損傷がないか']],
+    ['つりチェーン（クレーン則 第216条）', ['伸びが製造時の長さの 5% 以内か','リンクの直径の減りが 10% 以内か','き裂・ねじれ・変形がないか']],
+    ['フック・シャックル・リング（クレーン則 第217条）', ['変形・き裂がないか','フックの開き・外れ止めの損傷がないか','シャックルのピン・ねじの曲がり・摩耗がないか']],
+    ['繊維ロープ・ベルトスリング（クレーン則 第218条）', ['ストランド（より糸）の切断がないか','切り傷・すり傷・毛羽立ち・腐食がないか','縫い目のほつれ・アイの損傷がないか']],
+    ['クランプ・ハッカーなど', ['変形・き裂・歯の摩耗がないか','ロックの作動']],
+    ['使い方・置き方', ['使用荷重の表示があるか・つり荷に合っているか','使えない用具を分けて「使用禁止」にしたか','置き場の状態（雨・直射日光・地面への直置き）','玉掛け者の資格の確認']]
   ]),
   T('denki', '電気設備点検', { target:'place', law:'安衛則 第352条（電気機械器具）ほか　作業開始前' }, [
     ['受電・分電盤', ['分電盤の施錠・表示・損傷','漏電遮断器の作動（テストボタン）','接地（アース）の接続']],
@@ -700,6 +747,9 @@ const STD_TPLS = [
     ['グラウトミキサー（始動後）', ['回転方向・異音・異常振動','停止スイッチ・非常停止の作動','点検・清掃のとき電源を切る決まりの周知','保護具（保護めがね・防じんマスク・手袋）'], ['グラウトミキサー'], 'gmr']
   ])
 ];
+/* 使う日だけ付ける点検表。その日に「点検する」にチェックを入れるか、記録を付けるまでは、未点検に数えない（前の日の完了の〇も変わらない） */
+const OPT_TPLS = ['sharyo','rafter','kogata','crawler','tamakake'];
+const CRANES = ['rafter','kogata','crawler'];
 const TARGET_LABEL = { none:'現場全体', machine:'機械', place:'設備・場所' };
 const targetLabel = t => t.targetLabel || TARGET_LABEL[t.target];
 /* 方式（土留方式など）で区分を絞る。only の無い区分は共通 */
@@ -736,9 +786,9 @@ function load(){
 /* 版で増やした標準の点検表・方式・区分・項目を、端末に保存済みの点検表へ足す（1回だけ。d.stdRev で覚える）。
    足すのは MERGE に書いた点検表だけ。区分は見出しで、項目は id で突き合わせ、無いものだけ足す（手で直した文言はそのまま） */
 function mergeStd(d){
-  const STD_REV = 6;   /* 関数の中に置く（load() は const の宣言より先に動くため） */
+  const STD_REV = 7;   /* 関数の中に置く（load() は const の宣言より先に動くため） */
   if((d.stdRev||0) >= STD_REV) return;
-  const MERGE = { 3:['jiyama_kaisaku','jiyama_tatekou','hosou'], 4:['jiyama_tatekou'] };
+  const MERGE = { 3:['jiyama_kaisaku','jiyama_tatekou','hosou'], 4:['jiyama_tatekou'], 7:['sharyo','rafter','kogata','crawler','tamakake'] };
   const ids = Object.keys(MERGE).filter(v => +v > (d.stdRev||0)).flatMap(v => MERGE[v]);
   ids.forEach(id => {
     const si = STD_TPLS.findIndex(x => x.id===id), std = STD_TPLS[si];
@@ -769,6 +819,8 @@ function mergeStd(d){
   /* 6：測定記録の「測定前の確認」をなくす（手で足した項目は残す） */
   const k6 = (d.stdRev||0) < 6 && d.tpls.find(x => x.id==='gas');
   if(k6){ k6.sections.forEach(s => { s.items = s.items.filter(it => !/^gas-[1-5]$/.test(it.id)); }); k6.sections = k6.sections.filter(s => s.items.length); }
+  /* 7：「重機・車両」を重機と車両に分けた。名前を手で変えていなければ直す */
+  const k7 = d.tpls.find(x => x.id==='juki'); if(k7 && k7.name==='重機・車両 始業前点検') k7.name = '重機 始業前点検';
   d.stdRev = STD_REV;
 }
 function save(){
@@ -859,9 +911,14 @@ const MACHINE_CLASS = [
   ['hoan',  /電光|回転灯|矢印|ライト|コーン|標識|看板|バリケード/],
   ['denki', /発電機|溶接|ウェルダ|ウエルダ/],
   ['kikai', /プラント|コンプレッサ|切断機|ポンプ|送風機|ミキサ|ホイスト/],
-  ['juki',  /バックホウ|ユンボ|ニブラ|ダンプ|ローダ|クレーン|ローラ|フィニッシャ|切削機|規制車|回送車|運搬車|高所作業車|区画線|トラック|重機|ブレーカ/]
+  ['juki',  /バックホウ|ユンボ|ニブラ|ローダ|フィニッシャ|切削機|重機|ブレーカ|ローラー?(?!.*(クレーン|ダンプ))/],
+  ['rafter', /ラフタ|ラフテレ/],
+  ['crawler', /クローラー?.*クレーン/],
+  ['kogata', /小型移動式|ユニック|カーゴクレーン|(クレーン|積載形|積載型).*(付|トラック)|(付|積載形|積載型).*クレーン|(カニ|ミニ|かに).*クレーン/],
+  ['crane', /クレーン/],   /* 種類が分からないクレーン。3つのクレーンの点検表に出す */
+  ['sharyo', /ダンプ|規制車|回送車|運搬車|高所作業車|区画線|トラック|車両/]
 ];
-const MACHINE_CLASS_LABEL = { juki:'重機・車両', denki:'電気', kikai:'機械設備', hoan:'保安設備', other:'その他' };
+const MACHINE_CLASS_LABEL = { juki:'重機', sharyo:'車両', rafter:'ラフタクレーン', kogata:'小型移動式クレーン', crawler:'クローラークレーン', crane:'クレーン', denki:'電気', kikai:'機械設備', hoan:'保安設備', other:'その他' };
 const machineClass = name => (MACHINE_CLASS.find(([, re]) => re.test(name)) || ['other'])[0];
 /* 1日分のシート → 日誌の1件（記入が無ければ null） */
 function parseNisshiSheet(sh, fname){
@@ -929,7 +986,7 @@ function nisshiSummary(e){
 function nisshiSuggest(t, e){
   if(!e) return '';
   const text = e.kinds.concat(e.works, e.places).join(' ');
-  const ms = cls => e.machines.filter(m => m.cls === cls).map(m => m.label);
+  const ms = cls => e.machines.filter(m => machineClass(m.name) === cls || (CRANES.includes(cls) && machineClass(m.name)==='crane')).map(m => m.label);   /* 前に読み込んだ日誌も、今の分け方で見る */
   switch(t.id){
     case 'kaishi': return '作業あり';
     case 'jiyama_tatekou': { if(!/立坑/.test(text)) return ''; const v = nisshiVariant(t, e); return (text.match(/[^\s　]*立坑[^\s　、／]*/)||[''])[0] + (v ? '（'+v+'）' : ''); }
@@ -942,6 +999,9 @@ function nisshiSuggest(t, e){
     case 'hosou': { const m = text.match(/[^\s　]*(舗装|仮復旧|本復旧|切断|カッター|アスファルト|路盤)[^\s　、／]*/); return m ? m[0] : ''; }
     case 'gas': { const m = text.match(/[^\s　]*(立坑|坑内|弁室|マンホール|人孔|槽|ピット)[^\s　、／]*/); return m ? m[0]+'（酸欠のおそれ）' : ''; }
     case 'juki': { const a = ms('juki'); return a.length ? a.length+'台' : ''; }
+    case 'sharyo': { const a = ms('sharyo'); return a.length ? a.length+'台' : ''; }
+    case 'rafter': case 'kogata': case 'crawler': return ms(t.id).join('・');
+    case 'tamakake': { const a = [...new Set(CRANES.flatMap(ms))]; return a.length ? 'クレーン作業（'+a.join('・')+'）' : ''; }
     case 'denki': { const a = ms('denki'); return a.length ? a.join('・') : ''; }
     case 'kikai': { const a = ms('kikai'); return a.length ? a.join('・') : ''; }
   }
@@ -960,8 +1020,10 @@ function targetChips(t, np, nd){
   const out = [];
   const push = v => { if(v && !out.includes(v)) out.push(v); };
   if(t.target === 'machine'){
-    if(np) (np.equips||[]).forEach(q => push((q.name+' '+(q.spec||'')).trim()));
-    if(nd) nd.machines.filter(m => m.cls === 'juki').forEach(m => push(m.label));
+    /* 標準の点検表は、その種類の機械だけ出す。分けられない機械は重機に出す。自分で足した点検表には全部出す */
+    const std = t.id==='juki' || OPT_TPLS.includes(t.id), own = (name, all) => { const c = machineClass(name); return !std ? (all || !/^(hoan|denki|kikai|other)$/.test(c)) : c===t.id || (c==='crane' && CRANES.includes(t.id)) || (all && t.id==='juki' && /^(hoan|denki|kikai|other)$/.test(c)); };
+    if(np) (np.equips||[]).filter(q => own(q.name||'', true)).forEach(q => push((q.name+' '+(q.spec||'')).trim()));
+    if(nd) nd.machines.filter(m => own(m.name, false)).forEach(m => push(m.label));
   } else if(t.target === 'place' && nd){
     const cls = t.id === 'denki' ? 'denki' : t.id === 'kikai' ? 'kikai' : '';
     if(cls) nd.machines.filter(m => m.cls === cls || (cls==='kikai' && /発電機|溶接機|ウェルダ|ウエルダ/.test(m.label))).forEach(m => push(m.label));   /* 発電機・溶接機は、電気と機械の両方に出す */
@@ -1050,7 +1112,7 @@ function histCands(kind){
   if(kind==='person'){ const c = ctx(), np = c.site ? nippouFor(c.date, c.site, c.shift) : null; (np ? np.workers||[] : []).forEach(w => add(w.name)); activeWorkers().forEach(add); }
   if(kind==='equip') equipNames().forEach(add);
   if(kind==='mpos') MPOS.forEach(add);
-  if(kind==='mplace') Object.keys(h).filter(k => k.startsWith('place:jiyama')).forEach(k => h[k].forEach(add));
+  if(kind==='mplace' || kind==='place:tamakake') Object.keys(h).filter(k => k.startsWith('place:jiyama')).forEach(k => h[k].forEach(add));
   return out;
 }
 /* 候補の窓。選ぶか「書く」で決める。cb(値) */
@@ -1248,14 +1310,16 @@ function renderCtx(){ const c = ctx(); $('#hctx').textContent = (c.site||'現場
 function planKey(date, shift){ return date+'|'+shift; }
 function planFor(date, site, shift){
   const ps = (db.plan||{})[site] || {}, k = planKey(date, shift);
-  if(ps[k]) return { off:ps[k], from:'' };
+  /* raw＝保存の形。外した点検表は id、使う日だけの点検表にチェックを入れたら '+id'。opt＝使う日だけの点検表で、まだ選んでいないもの */
+  const out = (raw, from) => { const opt = OPT_TPLS.filter(id => !raw.includes('+'+id) && !raw.includes(id)); return { off:raw.filter(x => x[0]!=='+').concat(opt), raw, opt, from }; };
+  if(ps[k]) return out(ps[k], '');
   const order = s => s.replace('|昼','|0').replace('|夜','|1');
   const prev = Object.keys(ps).filter(x => order(x) < order(k)).sort((a,b) => order(a).localeCompare(order(b))).pop();
-  return prev ? { off:ps[prev], from:prev } : { off:[], from:'' };
+  return out(prev ? ps[prev] : [], prev||'');
 }
 function setPlan(date, site, shift, tplId, on){
-  const cur = planFor(date, site, shift).off.filter(id => id!==tplId);
-  if(!on) cur.push(tplId);
+  const cur = planFor(date, site, shift).raw.filter(id => id!==tplId && id!=='+'+tplId);
+  if(!on) cur.push(tplId); else if(OPT_TPLS.includes(tplId)) cur.push('+'+tplId);
   db.plan = db.plan || {}; db.plan[site] = db.plan[site] || {};
   db.plan[site][planKey(date, shift)] = cur;
   db.planAt = db.planAt || {}; (db.planAt[site] = db.planAt[site] || {})[planKey(date, shift)] = stampNow();
@@ -1269,13 +1333,20 @@ function setPlan(date, site, shift, tplId, on){
 function latestRecs(t, rs){ return (t.target||'none')==='none' && rs.length>1 ? [rs.slice().sort((a,b) => (a.updated||'').localeCompare(b.updated||'')).pop()] : rs; }
 /* その日の点検の進み：'fin'＝点検する点検表がすべて記入済み（異常ありでも記入が済んでいれば終わり）／'has'＝途中／''＝記録なし */
 function dayState(date, site, shift){
-  const rs = db.records.filter(r => r.date===date && r.site===site && r.shift===shift);
-  if(!site || !rs.length) return '';
-  const off = planFor(date, site, shift).off, need = db.tpls.filter(t => !off.includes(t.id));
-  const fin = need.length && need.every(t => { const x = latestRecs(t, rs.filter(r => r.tplId===t.id)); return x.length && x.every(r => !recStatus(r).blank); });
-  return fin ? 'fin' : 'has';
+  if(!site) return '';
+  const l = dayItems(date, site, shift); if(!l.any) return '';
+  return !l.length || l.some(x => x.st==='none' || x.st==='inc') ? 'has' : l.some(x => x.st==='ng') ? 'finng' : 'fin';
 }
-let dpYm = '';
+/* その日に点検する点検表ごとの進み（2026-12-22 ユーザー要望）。st：'ok' 入力済み／'ng' 入力済みで異常あり／'inc' 入力途中／'none' 未入力。any＝記録が1件でもある */
+function dayItems(date, site, shift){
+  const rs = db.records.filter(r => r.date===date && r.site===site && r.shift===shift), pl = planFor(date, site, shift);
+  const l = db.tpls.filter(t => !pl.off.includes(t.id) || (pl.opt.includes(t.id) && rs.some(r => r.tplId===t.id))).map(t => {
+    const x = latestRecs(t, rs.filter(r => r.tplId===t.id)), q = x.map(recStatus);
+    return { t, recs:x, st:!x.length ? 'none' : q.some(z => z.blank) ? 'inc' : q.some(z => z.st==='ng') ? 'ng' : 'ok' };
+  });
+  l.any = !!rs.length; return l;
+}
+let dpYm = '', dpDay = '';   /* dpDay＝下に内訳を出している日 */
 function dpOpen(){ return !$('#h-dpop').classList.contains('hide'); }
 function renderDateBtn(){
   const c = ctx(), d = new Date(c.date+'T00:00');
@@ -1286,24 +1357,45 @@ function nightMark(){ $('#h-shift').classList.toggle('night', $('#h-shift').valu
 function renderDatePop(){
   const c = ctx(), [y, m] = dpYm.split('-').map(Number), days = new Date(y, m, 0).getDate(), first = new Date(y, m-1, 1).getDay(), today = todayStr();
   $('#h-dym').textContent = y+'年'+m+'月';
+  const word = { ok:'入力済み', ng:'入力済み（異常あり）', inc:'入力途中', none:'未入力' };
   let h = '日月火水木金土'.split('').map(w => '<div class="w">'+w+'</div>').join('') + '<div></div>'.repeat(first);
   for(let d=1; d<=days; d++){
-    const ds = dpYm+'-'+pad2(d), s = dayState(ds, c.site, c.shift), ot = c.shift==='夜' ? '昼' : '夜', os = !!(c.site && dayState(ds, c.site, ot));
-    h += '<button type="button" data-dd="'+ds+'" class="'+[s, ds===c.date?'sel':'', ds===today?'today':''].filter(Boolean).join(' ')+'" aria-label="'+m+'月'+d+'日'+(s==='fin'?' 点検完了':s==='has'?' 途中':'')+(os?' '+ot+'の記録あり':'')+'">'+d+(os?'<i class="ot">'+ot+'</i>':'')+'</button>';
+    const ds = dpYm+'-'+pad2(d), s = dayState(ds, c.site, c.shift), it = s==='has' ? dayItems(ds, c.site, c.shift) : [], ot = c.shift==='夜' ? '昼' : '夜', os = !!(c.site && dayState(ds, c.site, ot));
+    h += '<button type="button" data-dd="'+ds+'" class="'+[s==='has' ? 'part' : s, ds===c.date?'sel':'', ds===today?'today':''].filter(Boolean).join(' ')+'" aria-label="'+m+'月'+d+'日'+(s==='fin'||s==='finng'?' 全部入力済み':it.map(x => ' '+tabName(x.t)+' '+word[x.st]).join('、'))+(os?' '+ot+'の記録あり':'')+'">'+d+(it.length ? '<span class="dd" aria-hidden="true">'+it.map(x => '<u class="'+x.st+'"></u>').join('')+'</span>' : '')+(os?'<i class="ot">'+ot+'</i>':'')+'</button>';
   }
-  $('#h-dcal').innerHTML = h;
-  $('#h-dnote').textContent = c.site ? c.shift+'の点検　〇 完了　● 途中　小さい「'+(c.shift==='夜'?'昼':'夜')+'」＝'+(c.shift==='夜'?'昼':'夜')+'の記録あり' : '現場を選ぶと〇が出ます';
+  $('#h-dcal').innerHTML = h; renderDayInfo();
+  $('#h-dnote').innerHTML = c.site ? '<b class="k ok">〇</b>全部済み　<u class="ok"></u>入力済み　<u class="inc"></u>途中　<u class="none"></u>未入力　<u class="ng"></u>異常あり' : '現場を選ぶと印が出ます';
+}
+/* カレンダーの下：その日の点検表を、入力済み・入力途中・未入力に分けて出す。押すとその点検表へ */
+function renderDayInfo(){
+  const c = ctx(), box = $('#h-dinfo'); if(!c.site){ box.innerHTML = ''; return; }
+  const ds = dpDay || c.date, l = dayItems(ds, c.site, c.shift), d = new Date(ds+'T00:00');
+  const row = (cls, name, x) => !x.length ? '' : '<div class="dir"><span class="dit '+cls+'">'+name+' '+x.length+'</span><div>'+x.map(v => '<button type="button" class="dic '+v.st+'" data-dtpl="'+esc(v.t.id)+'">'+({ ok:'✓ ', ng:'！ ', inc:'… ', none:'' })[v.st]+esc(tabName(v.t))+'</button>').join('')+'</div></div>';
+  box.innerHTML = '<div class="dih"><b>'+esc(ds.slice(5).replace('-','/'))+'（'+'日月火水木金土'[d.getDay()]+'）'+esc(c.shift)+'</b>'+(l.any ? '' : '　記録はまだありません')+'</div>'
+    + row('ok', '入力済み', l.filter(x => x.st==='ok' || x.st==='ng')) + row('inc', '入力途中', l.filter(x => x.st==='inc')) + row('none', '未入力', l.filter(x => x.st==='none'));
 }
 function dpShow(on){
-  if(on){ dpYm = ctx().date.slice(0,7); renderDatePop(); }
-  $('#h-dpop').classList.toggle('hide', !on); $('#h-datebtn').setAttribute('aria-expanded', on);
+  if(on){ dpDay = ''; dpYm = ctx().date.slice(0,7); renderDatePop(); }
+  $('#h-dpop').classList.toggle('hide', !on); $('#h-datebtn').setAttribute('aria-expanded', on); if(on) $('#h-dpop').scrollIntoView({ block:'nearest' });
 }
 $('#h-datebtn').onclick = () => dpShow(!dpOpen());
 $('#h-dpop').onclick = e => {
   const m = e.target.closest('[data-dm]'); if(m){ dpYm = shiftYm(dpYm, +m.dataset.dm); renderDatePop(); return; }
+  if(e.target.closest('[data-dclose]')){ dpShow(false); $('#h-datebtn').focus(); return; }
+  const k = e.target.closest('[data-dtpl]');
+  if(k){   /* 点検表を押した：その日に移り、記録が1件ならそのまま開く */
+    const c = ctx(), ds = dpDay || c.date, x = dayItems(ds, c.site, c.shift).find(v => v.t.id===k.dataset.dtpl); homeTab = k.dataset.dtpl; dpShow(false);
+    if(ds!==c.date){ $('#h-date').value = ds; $('#h-date').dispatchEvent(new Event('change')); } else renderHome();
+    if(x && x.recs.length===1) openRecord(x.recs[0].id, 'home'); else $('#h-list .tabcard').scrollIntoView({ block:'nearest' });
+    return;
+  }
   const b = e.target.closest('[data-dd],[data-dtoday]'); if(!b) return;
-  $('#h-date').value = b.dataset.dd || todayStr(); dpShow(false); $('#h-datebtn').focus(); $('#h-date').dispatchEvent(new Event('change'));
+  /* 日を押すとその日に移り、窓は開いたまま内訳を出す。同じ日をもう一度押すと閉じる */
+  const ds = b.dataset.dd || todayStr(); if(ds===ctx().date && b.dataset.dd){ dpShow(false); $('#h-datebtn').focus(); return; }
+  dpDay = ''; dpYm = ds.slice(0,7); $('#h-date').value = ds; $('#h-date').dispatchEvent(new Event('change'));
 };
+/* マウスを日に重ねると、押さなくても内訳が見える */
+$('#h-dcal').addEventListener('pointerover', e => { if(e.pointerType!=='mouse') return; const b = e.target.closest('[data-dd]'); if(b && b.dataset.dd!==(dpDay||ctx().date)){ dpDay = b.dataset.dd; renderDayInfo(); } });
 document.addEventListener('pointerdown', e => { if(dpOpen() && !e.target.closest('.dwrap')) dpShow(false); });
 document.addEventListener('keydown', e => { if(e.key==='Escape' && dpOpen()){ dpShow(false); $('#h-datebtn').focus(); } });
 /* 現場の欄。共有につながっているときは、打たずに一覧から選ぶ（スマホのキーボードが候補を隠すため） */
@@ -1361,12 +1453,12 @@ document.addEventListener('keydown', e => { if(e.key==='Escape' && spOpen()) spS
 let weatherAuto = false;   /* 天候を日誌から自動で入れたか */
 $('#h-weather').addEventListener('change', () => { weatherAuto = false; });
 /* 点検表のタブ：下へ送らずに、押して切り替える（2026-12-22 ユーザー要望）。点検・入力・月間表の3つの画面で使う */
-const TAB_SHORT = { kaishi:'作業開始前', jiyama_kaisaku:'地山（開削）', jiyama_tatekou:'地山（立坑）', hosou:'舗装', gas:'酸素・ガス', juki:'重機', denki:'電気', kikai:'機械' };
+const TAB_SHORT = { kaishi:'作業開始前', jiyama_kaisaku:'地山（開削）', jiyama_tatekou:'地山（立坑）', hosou:'舗装', gas:'酸素・ガス', juki:'重機', sharyo:'車両', rafter:'ラフタクレーン', kogata:'小型クレーン', crawler:'クローラークレーン', tamakake:'玉掛用具', denki:'電気', kikai:'機械' };
 const tabName = t => TAB_SHORT[t.id] && STD_TPLS.some(x => x.id===t.id && x.name===t.name) ? TAB_SHORT[t.id] : t.name;
 let homeTab = '';
 function tplState(t, c){   /* その日の状態：'ng' 'ok' 'inc' 'none'（未点検）'off'（点検しない） */
   const rs = db.records.filter(r => r.tplId===t.id && r.date===c.date && r.site===c.site && r.shift===c.shift && !r.extra);
-  if(!rs.length) return c.site && planFor(c.date, c.site, c.shift).off.includes(t.id) ? 'off' : 'none';
+  if(!rs.length){ const pl = c.site ? planFor(c.date, c.site, c.shift) : { off:[], opt:[] }; return pl.off.includes(t.id) && !pl.opt.includes(t.id) ? 'off' : 'none'; }
   const ss = latestRecs(t, rs).map(r => recStatus(r).st); return ss.includes('ng') ? 'ng' : ss.includes('inc') ? 'inc' : 'ok';
 }
 const TAB_MARK = { ok:'✓', ng:'！', inc:'…', none:'', off:'' };
@@ -1413,7 +1505,7 @@ function renderHome(){
   $('#h-nippou').innerHTML = lines.map(esc).join('<br>');
   if(nd && nd.crew.length) $('#h-nippou').innerHTML += '<div class="chips">'+nd.crew.map(x => '<span class="chip" style="cursor:default">'+esc(x.role)+' '+x.n+'名</span>').join('')+'</div>';
   const recsToday = db.records.filter(r => r.date===c.date && r.site===c.site && r.shift===c.shift);
-  const plan = c.site ? planFor(c.date, c.site, c.shift) : { off:[], from:'' };
+  const plan = c.site ? planFor(c.date, c.site, c.shift) : { off:[], opt:[], from:'' };
   let h = '';
   if(c.site) h += '<p class="planinfo">下のタブで点検表を切り替えます。「点検する」のチェックを外すと、その日は未点検に数えません。'
     + (plan.from ? '<br>この日はまだ選んでいないので、'+esc(plan.from.slice(5).replace('-','/').replace('|',' '))+' の選び方を引き継いでいます。' : '') + '</p>';
@@ -1431,8 +1523,8 @@ function renderHome(){
   h += '<div class="tabcard">'+tplTabs(homeTab, c);
   db.tpls.filter(t => t.id===homeTab).forEach(t => {
     const rs = recsToday.filter(r => r.tplId===t.id);
-    const on = !plan.off.includes(t.id);
-    let st = on ? '<span class="badge b-none">未点検</span>' : '<span class="badge b-off">対象外</span>';
+    const on = !plan.off.includes(t.id), opt = plan.opt.includes(t.id);   /* opt＝使う日だけ */
+    let st = on ? '<span class="badge b-none">未点検</span>' : '<span class="badge b-off">'+(opt ? '使う日だけ' : '対象外')+'</span>';
     if(rs.length){
       const ss = latestRecs(t, rs).map(recStatus); st = badge(ss.find(s=>s.st==='ng') || ss.find(s=>s.st==='inc') || ss.find(s=>s.warn) || ss[0]); if(rs.length>1) st += ' <span class="muted">'+rs.length+'件</span>'; }
     let extra = '';
@@ -1442,13 +1534,13 @@ function renderHome(){
       extra = '<div class="chips">'+eq.map(n => '<button class="chip'+(done.has(n)?' done':'')+'" data-newtpl="'+t.id+'" data-target="'+esc(n)+'">'+(done.has(n)?'✓ ':'')+esc(n)+'</button>').join('')+'</div>';
     }
     const sug = nisshiSuggest(t, nd);
-    h += '<div class="tcard'+(sug && !rs.length && on ? ' need' : '')+(on ? '' : ' off')+'" data-newtpl="'+t.id+'">'
+    h += '<div class="tcard'+(sug && !rs.length && (on || opt) ? ' need' : '')+(on || opt ? '' : ' off')+'" data-newtpl="'+t.id+'">'
       + (c.site ? '<label class="use" title="この日に点検する"><input type="checkbox" data-use="'+t.id+'"'+(on?' checked':'')+'><small>点検する</small></label>' : '')
       + '<div><div class="nm">'+esc(t.name)+'</div>'
       + (sug ? '<div class="sug">日誌より：'+esc(sug)+'</div>' : '') + '<div class="law">'+esc(t.law||'')+'</div></div><div class="st">'+st+'</div></div>';
-    if(extra && on) h += '<div class="recs">'+extra+'</div>';
+    if(extra && (on || opt)) h += '<div class="recs">'+extra+'</div>';
     h += '<div class="tabact">'+rs.map(r => '<button type="button" class="btn pri" data-open="'+esc(r.id)+'">'+esc(recTarget(r)||'今日の記録')+' を開く<small>'+esc((recTime(r)||'')+'　'+({ ng:'異常あり', inc:'未記入あり', ok:'記入済み' })[recStatus(r).st])+'</small></button>').join('')
-      + (on && (!rs.length || (t.target||'none')!=='none') ? '<button type="button" class="btn'+(rs.length ? '' : ' pri')+'" data-new1="'+esc(t.id)+'">'+(rs.length ? '＋ 別の'+esc(targetLabel(t))+'の点検を付ける' : 'この点検を始める')+'</button>' : '')+'</div>';
+      + ((on || opt) && (!rs.length || (t.target||'none')!=='none') ? '<button type="button" class="btn'+(rs.length ? '' : ' pri')+'" data-new1="'+esc(t.id)+'">'+(rs.length ? '＋ 別の'+esc(targetLabel(t))+'の点検を付ける' : 'この点検を始める')+'</button>' : '')+'</div>';
   });
   h += '</div>';
   $('#h-list').innerHTML = h; tabIntoView($('#h-list'));
@@ -1629,7 +1721,7 @@ function renderForm(){
       + s.variants.map(v => '<option'+(r.variant===v?' selected':'')+'>'+esc(v)+'</option>').join('') + '</select></div>';
   if(s.multi) h += vh;   /* 機械の種類は、名前より先に選ぶ */
   if(s.target==='machine'){
-    h += '<div style="grid-column:1/-1"><label>機械（名称・規格）</label>'+pkField('equip', 'data-f="target"'+(COARSE?'':' list="dl-equip"'), r.target, '例：バックホウ 0.25m3', '機械')+'</div>';
+    h += '<div style="grid-column:1/-1"><label>'+esc(targetLabel(s))+'（名称・規格）</label>'+pkField('equip', 'data-f="target"'+(COARSE?'':' list="dl-equip"'), r.target, s.targetPh||'例：バックホウ 0.25m3', targetLabel(s))+'</div>';
     h += '<div><label>管理番号・リース№</label><input data-f="lno" value="'+esc(r.lno||'')+'"></div>';
     h += '<div><label>アワメーター（h）</label><input data-f="meter" inputmode="decimal" value="'+esc(r.meter)+'"></div>';
   } else if(s.target==='place'){
@@ -2204,7 +2296,7 @@ const isStamp = sg => !!(sg && sg.kind==='stamp' && sg.img);
 function signCell(sg){ return isStamp(sg) ? '<img class="mst" src="'+sg.img+'" alt="'+esc(sg.name||'印')+'">' : sg && surname(sg.name) ? '<span class="vn">'+esc(surname(sg.name))+'</span>' : ''; }
 function monthHtml(d, forPrint){
   if(d.form) return measFormHtml(d, forPrint ? 'print' : 'view');
-  const cls = forPrint ? 'pt pgrid' : 'mgrid';
+  const cls = forPrint ? 'pt pgrid'+(d.items.length+d.t.sections.length>=22 ? ' tight' : '') : 'mgrid';
   let h = '';
   if(forPrint){
     h += '<div class="ph">'+esc(d.t.name)+'</div><div class="plaw">'+esc(d.t.law||'')+'</div>'
