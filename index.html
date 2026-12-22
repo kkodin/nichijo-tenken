@@ -143,6 +143,12 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent-w);border
 .mgrid th{background:#eef0f3}
 .mgrid td.l{text-align:left;white-space:normal;min-width:150px}
 .mgrid td.x{color:var(--ng);font-weight:700}
+.mgrid th.dc{min-width:26px} .mgrid th small,.pgrid th small{font-weight:400}
+.mgrid th.sun,.pgrid th.sun{color:#c0281c;background:#fbdcd9} .mgrid th.sat,.pgrid th.sat{color:#1b5fc1;background:#d9e7fb}
+.mgrid td.sun,.pgrid td.sun{background:#fef3f2} .mgrid td.sat,.pgrid td.sat{background:#f1f6fe}
+.mgrid td.sg,.pgrid td.sg{padding:2px 0;vertical-align:middle;text-align:center}
+.vn{writing-mode:vertical-rl;text-orientation:upright;white-space:nowrap;display:inline-block;line-height:1.1;letter-spacing:0;font-size:12px}
+.mst{width:24px;height:24px;display:block;margin:auto}
 /* 点検表の編集 */
 .ed-item{display:grid;grid-template-columns:1fr auto;gap:6px;padding:8px 0;border-top:1px solid #eceef1}
 .ed-item .opts{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
@@ -219,8 +225,9 @@ body:has(.modal.on),body:has(#m-ed.on){overflow:hidden}
 .mgrid.ed td[data-mk]:active,.mgrid.ed th[data-mk]:active{background:var(--accent-w)}
 .mgrid.ed td.secrow{background:#f1f3f6;font-weight:700}
 .mgrid.ed .fut{background:#f3f4f6;color:#c0c4cc}
-.mgrid.ed th.sun{color:var(--ng)} .mgrid.ed th.sat{color:var(--accent)}
-.mgrid.ed th.tod{background:#d7e7fa}
+.mgrid.ed thead th.sun{color:#c0281c;background:#fbdcd9} .mgrid.ed thead th.sat{color:#1b5fc1;background:#d9e7fb} .mgrid.ed td.sun{background:#fef3f2} .mgrid.ed td.sat{background:#f1f6fe}
+.mgrid.ed .mst{width:36px;height:36px} .mgrid.ed .vn{font-size:13px}
+.mgrid.ed thead th.tod{background:#ffe9a8}
 .mgrid.ed td.add{color:#9aa3af}
 .mgrid.ed td.gsel{background:#dbe9fb}
 .mgrid.ed td.gact{position:relative;background:#fff;box-shadow:inset 0 0 0 2px #1a7f4b}
@@ -288,6 +295,8 @@ body:has(.modal.on),body:has(#m-ed.on){overflow:hidden}
   .pt td.blank{color:#c00;font-weight:700}
   .pgrid td,.pgrid th{font-size:8pt;padding:1px 2px;text-align:center}
   .pgrid td.l{text-align:left}
+  .pgrid th.dc{width:6.2mm;padding:1px 0} .pgrid .vn{font-size:7.5pt} .pgrid .mst{width:6mm;height:6mm}
+  .pgrid th,.pgrid td,.mst{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .psign{display:flex;gap:8px;justify-content:flex-end;margin-top:6px}
   .psign div{border:1px solid #000;width:120px;text-align:center;font-size:9pt}
   .psign div span{display:block;border-bottom:1px solid #000;background:#eee}
@@ -1915,6 +1924,12 @@ function renderMonth(){
 $('#m-site').addEventListener('change', () => siteChosen($('#m-site').value));
 ['#m-month','#m-site','#m-tpl','#m-shift','#m-target','#m-variant'].forEach(s => $(s).addEventListener('change', renderMonth));
 function surname(n){ return String(n||'').split(/[\s　]/)[0]; }
+/* 月間表：曜日と土日の色、署名の欄（印鑑が押してあれば印影、なければ名前を縦書き・2026-12-22 ユーザー要望） */
+const DOW = '日月火水木金土';
+const dowOf = (d, i) => new Date(d.ym+'-'+pad2(i)+'T00:00').getDay();
+const weCls = (d, i) => ({ 0:'sun', 6:'sat' })[dowOf(d, i)] || '';
+const isStamp = sg => !!(sg && sg.kind==='stamp' && sg.img);
+function signCell(sg){ return isStamp(sg) ? '<img class="mst" src="'+sg.img+'" alt="'+esc(sg.name||'印')+'">' : sg && surname(sg.name) ? '<span class="vn">'+esc(surname(sg.name))+'</span>' : ''; }
 function monthHtml(d, forPrint){
   if(d.form) return measFormHtml(d, forPrint ? 'print' : 'view');
   const cls = forPrint ? 'pt pgrid' : 'mgrid';
@@ -1925,7 +1940,8 @@ function monthHtml(d, forPrint){
       + (d.target ? '<th>'+esc(targetLabel(d.t))+'</th><td>'+esc(d.target)+'</td>' : '') + (d.variant ? '<th>'+esc(d.t.variantLabel||'方式')+'</th><td>'+esc(d.variant)+'</td>' : '') + '</tr></table>';
   }
   h += '<table class="'+cls+'"><thead><tr><th>No</th><th>点検項目</th>';
-  for(let i=1;i<=d.days;i++) h += '<th>'+i+'</th>';
+  const we = i => { const c = weCls(d, i); return c ? ' class="'+c+'"' : ''; };
+  for(let i=1;i<=d.days;i++) h += '<th class="dc '+weCls(d, i)+'">'+i+'<br><small>'+DOW[dowOf(d, i)]+'</small></th>';
   h += '</tr></thead><tbody>';
   let no = 0;
   d.t.sections.forEach(sec => {
@@ -1933,14 +1949,14 @@ function monthHtml(d, forPrint){
     sec.items.forEach(it => {
       no++;
       h += '<tr><td>'+no+'</td><td class="l">'+esc(it.text)+(it.unit?'（'+esc(it.unit)+'）':'')+'</td>';
-      for(let i=1;i<=d.days;i++){ const v = d.cell(it, i); const bad = v==='×' || (it.kind==='num' && judgeNum(v, it)==='NG'); h += '<td'+(bad?' class="x"':'')+'>'+esc(v)+'</td>'; }
+      for(let i=1;i<=d.days;i++){ const v = d.cell(it, i); const bad = v==='×' || (it.kind==='num' && judgeNum(v, it)==='NG'); h += '<td class="'+weCls(d, i)+(bad?' x':'')+'">'+esc(v)+'</td>'; }
       h += '</tr>';
     });
   });
-  if(d.t.target==='machine'){ h += '<tr><td></td><td class="l">アワメーター（h）</td>'; for(let i=1;i<=d.days;i++) h += '<td>'+esc((d.byDay[i]||{}).meter||'')+'</td>'; h += '</tr>'; }
+  if(d.t.target==='machine'){ h += '<tr><td></td><td class="l">アワメーター（h）</td>'; for(let i=1;i<=d.days;i++) h += '<td'+we(i)+'>'+esc((d.byDay[i]||{}).meter||'')+'</td>'; h += '</tr>'; }
   d.t.signers.forEach((role, si) => {
     h += '<tr><td></td><td class="l">'+esc(role)+'</td>';
-    for(let i=1;i<=d.days;i++){ const r = d.byDay[i]; const sg = r && r.signs[si]; h += '<td style="font-size:10px">'+esc(sg ? surname(sg.name) : '')+'</td>'; }
+    for(let i=1;i<=d.days;i++){ const r = d.byDay[i]; h += '<td class="sg '+weCls(d, i)+'">'+signCell(r && r.signs[si])+'</td>'; }
     h += '</tr>';
   });
   h += '</tbody></table>';
@@ -2089,7 +2105,7 @@ function monthEditHtml(d){
   if(d.form) return measFormHtml(d, 'edit');
   const today = todayStr(), dt = i => d.ym+'-'+pad2(i), fut = i => dt(i) > today, W = '日月火水木金土';
   let rn = -1;
-  const row = (label, kind, f, cls) => { rn++; let h = '<tr><td class="l'+(cls||'')+'" data-rl="'+rn+'">'+label+'</td>'; for(let i=1;i<=d.days;i++){ const c = fut(i) ? { v:'' } : f(i); h += fut(i) ? '<td class="fut"></td>' : '<td data-mk="'+kind+'" data-r="'+rn+'" data-d="'+i+'" data-c="'+i+'" class="'+(c.cls||'')+'"'+(c.st?' style="'+c.st+'"':'')+'>'+esc(c.v)+'</td>'; } return h+'</tr>'; };
+  const row = (label, kind, f, cls) => { rn++; let h = '<tr><td class="l'+(cls||'')+'" data-rl="'+rn+'">'+label+'</td>'; for(let i=1;i<=d.days;i++){ const c = fut(i) ? { v:'' } : f(i); h += fut(i) ? '<td class="fut"></td>' : '<td data-mk="'+kind+'" data-r="'+rn+'" data-d="'+i+'" data-c="'+i+'" class="'+(c.cls||'')+' '+weCls(d, i)+'"'+(c.st?' style="'+c.st+'"':'')+'>'+(c.h!=null ? c.h : esc(c.v))+'</td>'; } return h+'</tr>'; };
   let h = '<table class="mgrid ed"><thead><tr><th class="l">点検項目</th>';
   for(let i=1;i<=d.days;i++){ const w = new Date(dt(i)+'T00:00').getDay(); h += '<th data-d="'+i+'"'+(fut(i) ? '' : ' data-mk="day"')+' class="'+(w===0?'sun':w===6?'sat':'')+(dt(i)===today?' tod':'')+(fut(i)?' fut':'')+'">'+i+'<br><small>'+W[w]+'</small></th>'; }
   h += '</tr></thead><tbody>';
@@ -2105,7 +2121,7 @@ function monthEditHtml(d){
   if(d.t.measure) h += row('測定値（押して表を足す）', 'gas', i => { const n = measGroups((d.byDay[i]||{}).rows).length; return { v:n ? n+'回' : '＋', cls:n ? '' : 'add' }; });
   if(d.t.target==='machine') h += row('アワメーター（h）', 'meter', i => ({ v:(d.byDay[i]||{}).meter||'' }));
   h += row('点検時刻', 'time', i => ({ v:d.byDay[i] ? recTime(d.byDay[i]) : '', st:'font-size:12px' }));
-  d.t.signers.forEach((role, si) => { h += row(esc(role), 's:'+si, i => { const sg = d.byDay[i] && d.byDay[i].signs[si]; return { v:sg ? surname(sg.name) : '', st:'font-size:12px' }; }); });
+  d.t.signers.forEach((role, si) => { h += row(esc(role), 's:'+si, i => { const sg = d.byDay[i] && d.byDay[i].signs[si]; return { h:signCell(sg), cls:'sg' }; }); });
   h += row('特記事項・処置', 'rem', i => ({ v:(d.byDay[i]||{}).remarks ? '✎' : '' }));
   h += '</tbody></table>';
   if(d.rows.length){
@@ -2693,12 +2709,13 @@ function zipStore(files){
 }
 const colName = i => { let s = ''; i++; while(i>0){ const m = (i-1)%26; s = String.fromCharCode(65+m)+s; i = Math.floor((i-1)/26); } return s; };
 const xesc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,'');
-/* スタイル番号：0 標準 / 1 罫線 / 2 見出し / 3 表題 / 4 罫線中央 / 5 異常（赤・中央） / 6 罫線・折返し / 7 区分行 */
+/* スタイル番号：0 標準 / 1 罫線 / 2 見出し / 3 表題 / 4 罫線中央 / 5 異常（赤・中央） / 6 罫線・折返し / 7 区分行
+   土日：8・9 見出し（日・土） / 10・11 罫線中央（日・土） / 12・13 異常（日・土） / 14・15・16 名前の縦書き（平日・日・土） */
 const XL_STYLES = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-  + '<fonts count="4"><font><sz val="10"/><name val="游ゴシック"/><family val="3"/><charset val="128"/></font><font><b/><sz val="10"/><name val="游ゴシック"/><family val="3"/><charset val="128"/></font><font><b/><sz val="14"/><name val="游ゴシック"/><family val="3"/><charset val="128"/></font><font><b/><sz val="10"/><color rgb="FFC00000"/><name val="游ゴシック"/><family val="3"/><charset val="128"/></font></fonts>'
-  + '<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE7EAEE"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF5F5F5"/><bgColor indexed="64"/></patternFill></fill></fills>'
+  + '<fonts count="6"><font><sz val="10"/><name val="游ゴシック"/><family val="3"/><charset val="128"/></font><font><b/><sz val="10"/><name val="游ゴシック"/><family val="3"/><charset val="128"/></font><font><b/><sz val="14"/><name val="游ゴシック"/><family val="3"/><charset val="128"/></font><font><b/><sz val="10"/><color rgb="FFC00000"/><name val="游ゴシック"/><family val="3"/><charset val="128"/></font><font><b/><sz val="10"/><color rgb="FF1B5FC1"/><name val="游ゴシック"/><family val="3"/><charset val="128"/></font><font><sz val="9"/><name val="游ゴシック"/><family val="3"/><charset val="128"/></font></fonts>'
+  + '<fills count="8"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE7EAEE"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF5F5F5"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFBDCD9"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9E7FB"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFEF3F2"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF1F6FE"/><bgColor indexed="64"/></patternFill></fill></fills>'
   + '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color auto="1"/></left><right style="thin"><color auto="1"/></right><top style="thin"><color auto="1"/></top><bottom style="thin"><color auto="1"/></bottom><diagonal/></border></borders>'
-  + '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="8">'
+  + '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="17">'
   + '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
   + '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"><alignment vertical="center"/></xf>'
   + '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>'
@@ -2707,14 +2724,23 @@ const XL_STYLES = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><style
   + '<xf numFmtId="0" fontId="3" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
   + '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>'
   + '<xf numFmtId="0" fontId="1" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"><alignment vertical="center"/></xf>'
+  + '<xf numFmtId="0" fontId="3" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
+  + '<xf numFmtId="0" fontId="4" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
+  + '<xf numFmtId="0" fontId="0" fillId="6" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
+  + '<xf numFmtId="0" fontId="0" fillId="7" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
+  + '<xf numFmtId="0" fontId="3" fillId="6" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
+  + '<xf numFmtId="0" fontId="3" fillId="7" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
+  + '<xf numFmtId="0" fontId="5" fillId="0" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" textRotation="255"/></xf>'
+  + '<xf numFmtId="0" fontId="5" fillId="6" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" textRotation="255"/></xf>'
+  + '<xf numFmtId="0" fontId="5" fillId="7" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" textRotation="255"/></xf>'
   + '</cellXfs><cellStyles count="1"><cellStyle name="標準" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
-/* sheet = { name, rows:[[ {v,s} | 値 ]], cols:[幅], merges:['A1:C1'], landscape } */
+/* sheet = { name, rows:[[ {v,s} | 値 ]], cols:[幅], merges:['A1:C1'], landscape, heights:{行:高さpt}, imgs:[{ c, r, src:PNGのdataURL }]（マスの中央に置く。w・h はマスの px） } */
 function sheetXml(sh){
-  let x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>';
+  let x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>';
   if(sh.cols) x += '<cols>'+sh.cols.map((w,i) => '<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols>';
   x += '<sheetData>';
   sh.rows.forEach((row, ri) => {
-    x += '<row r="'+(ri+1)+'">';
+    const ht = (sh.heights||{})[ri]; x += '<row r="'+(ri+1)+'"'+(ht ? ' ht="'+ht+'" customHeight="1"' : '')+'>';
     row.forEach((c, ci) => {
       if(c==null) return;
       const o = (typeof c==='object') ? c : { v:c };
@@ -2727,13 +2753,13 @@ function sheetXml(sh){
   });
   x += '</sheetData>';
   if(sh.merges && sh.merges.length) x += '<mergeCells count="'+sh.merges.length+'">'+sh.merges.map(m => '<mergeCell ref="'+m+'"/>').join('')+'</mergeCells>';
-  x += '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="'+(sh.landscape?'landscape':'portrait')+'" fitToWidth="1" fitToHeight="'+(sh.fit1?1:0)+'"/></worksheet>';
+  x += '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="'+(sh.landscape?'landscape':'portrait')+'" fitToWidth="1" fitToHeight="'+(sh.fit1?1:0)+'"/>'+((sh.imgs||[]).length ? '<drawing r:id="rId1"/>' : '')+'</worksheet>';
   return x;
 }
 function buildXlsx(sheets){
   const files = [
-    { name:'[Content_Types].xml', data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
-      + sheets.map((s,i) => '<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('') + '</Types>' },
+    { name:'[Content_Types].xml', data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
+      + sheets.map((s,i) => '<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'+((s.imgs||[]).length ? '<Override PartName="/xl/drawings/drawing'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>' : '')).join('') + '</Types>' },
     { name:'_rels/.rels', data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
     { name:'xl/workbook.xml', data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'
       + sheets.map((s,i) => '<sheet name="'+xesc(s.name.replace(/[\\\/?*\[\]:]/g,'').slice(0,31))+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('') + '</sheets></workbook>' },
@@ -2742,7 +2768,19 @@ function buildXlsx(sheets){
       + '<Relationship Id="rId'+(sheets.length+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>' },
     { name:'xl/styles.xml', data:XL_STYLES }
   ];
-  sheets.forEach((s,i) => files.push({ name:'xl/worksheets/sheet'+(i+1)+'.xml', data:sheetXml(s) }));
+  let pic = 0;
+  sheets.forEach((s,i) => {
+    files.push({ name:'xl/worksheets/sheet'+(i+1)+'.xml', data:sheetXml(s) });
+    if(!(s.imgs||[]).length) return;
+    /* 印影：同じ画像は1つだけ入れる */
+    const srcs = [...new Set(s.imgs.map(g => g.src))], RT = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', RH = H+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">', E = 9525;
+    const names = srcs.map(u => { const n = 'image'+(++pic)+'.png', b = atob(u.split(',')[1]); files.push({ name:'xl/media/'+n, data:Uint8Array.from(b, c => c.charCodeAt(0)) }); return n; });
+    files.push({ name:'xl/worksheets/_rels/sheet'+(i+1)+'.xml.rels', data:RH+'<Relationship Id="rId1" Type="'+RT+'/drawing" Target="../drawings/drawing'+(i+1)+'.xml"/></Relationships>' });
+    files.push({ name:'xl/drawings/_rels/drawing'+(i+1)+'.xml.rels', data:RH+names.map((n, k) => '<Relationship Id="rId'+(k+1)+'" Type="'+RT+'/image" Target="../media/'+n+'"/>').join('')+'</Relationships>' });
+    files.push({ name:'xl/drawings/drawing'+(i+1)+'.xml', data:H+'<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="'+RT+'">'
+      + s.imgs.map((g, k) => { const z = Math.min(g.w, g.h)-2, ox = Math.round((g.w-z)/2*E), oy = Math.round((g.h-z)/2*E), e = z*E;
+        return '<xdr:oneCellAnchor><xdr:from><xdr:col>'+g.c+'</xdr:col><xdr:colOff>'+ox+'</xdr:colOff><xdr:row>'+g.r+'</xdr:row><xdr:rowOff>'+oy+'</xdr:rowOff></xdr:from><xdr:ext cx="'+e+'" cy="'+e+'"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="'+(k+2)+'" name="印'+(k+1)+'" descr="'+xesc(g.name||'')+'"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId'+(srcs.indexOf(g.src)+1)+'"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+e+'" cy="'+e+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>'; }).join('')+'</xdr:wsDr>' });
+  });
   return zipStore(files);
 }
 function monthXlsx(d){
@@ -2752,21 +2790,31 @@ function monthXlsx(d){
   rows.push([{ v:'現場：'+d.site+(d.shift ? '　　'+d.shift : '')+(d.target ? '　　'+targetLabel(d.t)+'：'+d.target : '')+(d.variant ? '　　'+(d.t.variantLabel||'方式')+'：'+d.variant : '') }]); merges.push('A2:'+last+'2');
   rows.push([{ v:d.t.law||'' }]); merges.push('A3:'+last+'3');
   rows.push([]);
-  const head = [{ v:'No', s:2 }, { v:'点検項目', s:2 }]; for(let i=1;i<=d.days;i++) head.push({ v:i, s:2 }); rows.push(head);
+  const head = [{ v:'No', s:2 }, { v:'点検項目', s:2 }]; const we = (i, a, sun, sat) => ({ sun, sat })[weCls(d, i)] || a, heights = {}, imgs = [];
+  for(let i=1;i<=d.days;i++) head.push({ v:i, s:we(i, 2, 8, 9) }); rows.push(head);
+  const hd2 = [{ v:'', s:2 }, { v:'', s:2 }]; for(let i=1;i<=d.days;i++) hd2.push({ v:DOW[dowOf(d, i)], s:we(i, 2, 8, 9) }); rows.push(hd2); merges.push('A5:A6', 'B5:B6');
   let no = 0;
   d.t.sections.forEach(sec => {
     const r = [{ v:'', s:7 }, { v:sec.title, s:7 }]; for(let i=1;i<=d.days;i++) r.push({ v:'', s:7 }); rows.push(r);
     sec.items.forEach(it => {
       no++;
       const r = [{ v:no, s:4 }, { v:it.text+(it.unit?'（'+it.unit+'）':''), s:6 }];
-      for(let i=1;i<=d.days;i++){ const v = d.cell(it, i); const bad = v==='×' || (it.kind==='num' && judgeNum(v, it)==='NG'); r.push({ v, s:bad?5:4, num:it.kind==='num' }); }
+      for(let i=1;i<=d.days;i++){ const v = d.cell(it, i); const bad = v==='×' || (it.kind==='num' && judgeNum(v, it)==='NG'); r.push({ v, s:bad?we(i, 5, 12, 13):we(i, 4, 10, 11), num:it.kind==='num' }); }
       rows.push(r);
     });
   });
-  if(d.t.target==='machine'){ const r = [{ v:'', s:4 }, { v:'アワメーター（h）', s:6 }]; for(let i=1;i<=d.days;i++) r.push({ v:(d.byDay[i]||{}).meter||'', s:4, num:true }); rows.push(r); }
+  if(d.t.target==='machine'){ const r = [{ v:'', s:4 }, { v:'アワメーター（h）', s:6 }]; for(let i=1;i<=d.days;i++) r.push({ v:(d.byDay[i]||{}).meter||'', s:we(i, 4, 10, 11), num:true }); rows.push(r); }
+  /* 署名の欄より上の行の高さを決めておく（自動だと、印影の位置がずれる表計算ソフトがある） */
+  rows.forEach((r, k) => { const w = [...String((r[1]||{}).v||'')].reduce((a, c) => a+(c.charCodeAt(0)<256 ? 1 : 2), 0); heights[k] = k===0 ? 24 : k<4 ? 16 : 18*Math.max(1, Math.ceil(w/32)); });
   d.t.signers.forEach((role, si) => {
     const r = [{ v:'', s:4 }, { v:role, s:6 }];
-    for(let i=1;i<=d.days;i++){ const rec = d.byDay[i]; r.push({ v: rec && rec.signs[si] ? surname(rec.signs[si].name) : '', s:4 }); }
+    let len = 2;
+    for(let i=1;i<=d.days;i++){
+      const rec = d.byDay[i], sg = rec && rec.signs[si], st = isStamp(sg), v = sg && !st ? surname(sg.name) : ''; len = Math.max(len, v.length);
+      if(st) imgs.push({ c:i+1, r:rows.length, src:sg.img, name:sg.name, w:34, h:0 });
+      r.push({ v, s:we(i, 14, 15, 16) });
+    }
+    const ht = Math.max(28, len*12+6); heights[rows.length] = ht; imgs.filter(g => !g.h).forEach(g => { g.h = Math.round(ht*4/3); });
     rows.push(r);
   });
   rows.push([]);
@@ -2781,7 +2829,7 @@ function monthXlsx(d){
     rows.push(r); merges.push('C'+rn+':'+last+rn);
   });
   const cols = [5, 34]; for(let i=1;i<=d.days;i++) cols.push(4.2);
-  const sheets = [d.form ? measFormSheet(d) : { name:'点検表', rows, merges, cols, landscape:true }];
+  const sheets = [d.form ? measFormSheet(d) : { name:'点検表', rows, merges, cols, heights, imgs, landscape:true }];
   if(d.t.measure){
     const mc = d.t.measure.cols, mr = [];
     mr.push([{ v:d.t.name+'　測定値　'+d.y+'年'+d.mo+'月', s:3 }]);
