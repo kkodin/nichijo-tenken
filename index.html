@@ -185,6 +185,8 @@ body:has(.modal.on),body:has(#m-ed.on){overflow:hidden}
 .pkl{display:flex;flex-wrap:wrap;gap:8px}
 .pkl .pc{border:1px solid var(--line);background:#fff;border-radius:20px;padding:10px 16px;font-size:16px;font-family:inherit;cursor:pointer;color:var(--ink);text-align:left}
 .pkl .pc.sel{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+#m-dd img,#m-dd i{width:34px;height:34px;flex:none} #m-dd div.stp{padding-top:3px;padding-bottom:3px;border-top:1px solid #e3e7ec} #m-dd div.stp.on img{background:#fff;border-radius:50%}
+.pkl .pst{display:inline-flex;align-items:center;gap:6px;padding:4px 14px 4px 6px} .pkl .pst img{width:38px;height:38px;background:#fff;border-radius:50%}
 .pkl .pc.del{border-color:#efb4b4;color:var(--ng)}
 /* 数値のダイヤル */
 .wheel{position:relative;height:220px;max-width:240px;margin:0 auto;border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden}
@@ -991,25 +993,26 @@ function candidates(kind){
   return out;
 }
 /* 候補の窓。選ぶか「書く」で決める。cb(値) */
-function pickText(title, kind, value, cb){
+function pickText(title, kind, value, cb, stamped){   /* stamped：印も選べるようにする（true＝いま印が押してある） */
   let del = false;
   const w = openWin({ title, body:'<div class="pkl"></div><div class="hide" style="margin-top:12px" data-wr><input lang="ja" style="ime-mode:active" placeholder="ここに書いて「決定」"></div>', buttons:[
     { label:'やめる' },
     { label:'書く', fn:() => { w.body.querySelector('[data-wr]').classList.remove('hide'); w.btns[1].classList.add('hide'); w.btns[2].classList.remove('hide'); const i = w.body.querySelector('[data-wr] input'); i.value = value||''; i.focus(); i.select(); } },
     { label:'決定', pri:true, fn:() => done(w.body.querySelector('[data-wr] input').value.trim()) } ] });
   w.btns[2].classList.add('hide');
-  const done = v => { if(v){ remember(kind, v); save(); } w.close(); cb(v); };
+  const st = stamped!==undefined, done = v => { if(bare(v)){ remember(kind, bare(v)); save(); } w.close(); cb(v); };
   const draw = () => {
     const c = candidates(kind), h = (db.hist||{})[kind]||[];
-    w.body.querySelector('.pkl').innerHTML = (c.length ? c.map(v => '<button type="button" class="pc'+(del && h.includes(v)?' del':v===value?' sel':'')+'" data-v="'+esc(v)+'">'+esc(v)+(del && h.includes(v)?'　✕':'')+'</button>').join('') : '<span class="muted">まだ候補がありません。「書く」で入れると、次からここに出ます。</span>')
+    w.body.querySelector('.pkl').innerHTML = (c.length ? c.map(v => (st && !del ? '<button type="button" class="pc pst'+(stamped && v===value?' sel':'')+'" data-st="'+esc(v)+'"><img src="'+stampPreview(v)+'" alt="">'+esc(v)+'の印</button>' : '')+'<button type="button" class="pc'+(del && h.includes(v)?' del':v===value && !stamped?' sel':'')+'" data-v="'+esc(v)+'">'+esc(v)+(del && h.includes(v)?'　✕':'')+'</button>').join('') : '<span class="muted">まだ候補がありません。「書く」で入れると、次からここに出ます。</span>')
       + (value && !del ? '<button type="button" class="pc" data-clr>空欄にする</button>' : '') + (h.length ? '<button type="button" class="btn sm" data-del>'+(del?'整理を終わる':'候補を整理')+'</button>' : '');
   };
   w.body.querySelector('.pkl').onclick = e => {
     if(e.target.closest('[data-del]')){ del = !del; draw(); return; }
     if(e.target.closest('[data-clr]')){ done(''); return; }
+    const t = e.target.closest('[data-st]'); if(t){ done(ST+t.dataset.st); return; }
     const b = e.target.closest('[data-v]'); if(!b) return;
     if(del){ const k = b.dataset.v; if((db.hist[kind]||[]).includes(k)){ db.hist[kind] = db.hist[kind].filter(x => x!==k); save(); draw(); } return; }
-    done(b.dataset.v);
+    done((st ? PL : '')+b.dataset.v);
   };
   w.body.querySelector('[data-wr] input').addEventListener('keydown', e => { if(e.key==='Enter' && !e.isComposing) w.btns[2].click(); });
   draw();
@@ -1928,6 +1931,17 @@ function surname(n){ return String(n||'').split(/[\s　]/)[0]; }
 const DOW = '日月火水木金土';
 const dowOf = (d, i) => new Date(d.ym+'-'+pad2(i)+'T00:00').getDay();
 const weCls = (d, i) => ({ 0:'sun', 6:'sat' })[dowOf(d, i)] || '';
+/* 署名のマスに入れる値：先頭に ST＝その名前の印鑑を押す、PL＝名前だけにする（印を外す）、どちらも無ければ打った名前 */
+const ST = '\u0001', PL = '\u0002', bare = v => String(v??'').replace(/^[\u0001\u0002]/, '');
+const NO_REC = '点検の記録がまだ無い日には、印を押せません';
+const signVal = sg => !sg || !sg.name ? '' : (isStamp(sg) ? ST : PL)+sg.name;
+function setSign(signs, si, role, v){
+  const sg = signs[si] = signs[si]||{ role, name:'', img:'' }, n = bare(v).trim(), same = (sg.name||'')===n;
+  if(v[0]===ST && n){ if(same && isStamp(sg)) return false; sg.name = n; sg.img = drawStamp(stampText(n), Math.floor(Math.random()*1e6)+1); sg.kind = 'stamp'; return true; }   /* 押すたびに付き方が変わる */
+  if(same && !(v[0]===PL && isStamp(sg))) return false;
+  sg.name = n; sg.img = ''; delete sg.kind; return true;   /* 名前を替えたら、前の人の署名の画像は外す */
+}
+const stampPv = {}; function stampPreview(n){ const t = stampText(n); return stampPv[t] = stampPv[t] || drawStamp(t, 7); }
 const isStamp = sg => !!(sg && sg.kind==='stamp' && sg.img);
 function signCell(sg){ return isStamp(sg) ? '<img class="mst" src="'+sg.img+'" alt="'+esc(sg.name||'印')+'">' : sg && surname(sg.name) ? '<span class="vn">'+esc(surname(sg.name))+'</span>' : ''; }
 function monthHtml(d, forPrint){
@@ -2018,7 +2032,7 @@ function measFormHtml(d, mode){
     if(l.r===l.g0) x += '<td rowspan="'+l.gn+'"'+cl('pc')+(on ? at('place')+(l.rw ? ' data-mk="row"'+own : blank) : '')+'>'+esc(l.label).replace(/（[^（）]+）$/, '<span class="ps">$&</span>')+'</td>';
     x += '<td'+cl('tm')+(on ? at('time')+(l.rw ? ' data-mk="row"'+own : blank) : '')+'>'+esc(l.rw ? (l.rw.time||'').replace(/^0/,'') : '')+'</td>';
     cols.forEach(f => { const v = l.rw ? l.rw.vals[f.col.key]??'' : '', j = judgeNum(v, f.col); x += '<td'+cl('vl', j==='NG' ? ' x' : '')+(on ? at(f.k)+(l.rw ? ' data-mk="val:'+esc(f.col.key)+'"'+own : blank) : '')+'>'+esc(v)+'</td>'; });
-    if(l.r===l.d0) x += '<td rowspan="'+l.dn+'"'+cl('wh')+(on ? at('who')+' data-mk="s:0"' : '')+'>'+whoHtml(d, l.day, !ed)+'</td>';
+    if(l.r===l.d0) x += '<td rowspan="'+l.dn+'"'+cl('wh')+(on ? at('who')+' data-mk="s:0"' : '')+'>'+whoHtml(d, l.day, true)+'</td>';
     return x;
   });
   const LR = d.form.H.map(lines);
@@ -2205,7 +2219,7 @@ function gOpenWin(c){
   const d = monthData(), day = +c.dataset.d, mk = c.dataset.mk, r = d.byDay[day], md = mdText(day);
   if(mk==='day'){ dayMenu(d, day); return; }
   if(mk.startsWith('i:')){ const it = d.items.find(x => x.id===mk.slice(2)); if(it) cellEdit(d, day, it, r); return; }
-  if(mk.startsWith('s:')){ const si = +mk.slice(2); pickText(md+'　'+d.t.signers[si], 'person', r && r.signs[si] ? r.signs[si].name : '', v => monthApply(day, x => { if(!x.signs[si]) x.signs[si] = { role:d.t.signers[si], name:'', img:'' }; if(x.signs[si].name!==v) x.signs[si].img = ''; x.signs[si].name = v; })); return; }   /* 名前を替えたら、前の人の署名の画像は外す */
+  if(mk.startsWith('s:')){ const si = +mk.slice(2); pickText(md+'　'+d.t.signers[si], 'person', r && r.signs[si] ? r.signs[si].name : '', v => { if(v[0]===ST && !r){ toast(NO_REC); return; } monthApply(day, x => setSign(x.signs, si, d.t.signers[si], v)); }, isStamp(r && r.signs[si])); return; }
   if(mk==='time'){ pickInput(md+'　点検時刻', '<input type="time" style="font-size:20px">', r ? recTime(r) : nowHM(), v => v ? monthApply(day, x => { x.time = v; }) : (toast('時刻を入れてください'), false)); return; }
   if(mk==='meter'){ pickInput(md+'　アワメーター（h）', '<input inputmode="decimal" style="ime-mode:disabled;font-size:20px">', r ? r.meter : '', v => { v = toHalf(v); if(v && !/^\d+(\.\d+)?$/.test(v)){ toast('数字を入れてください'); return false; } return monthApply(day, x => { x.meter = v; }); }); return; }
   if(mk==='rem'){ pickInput(md+'　特記事項・処置', '<textarea lang="ja" style="ime-mode:active;min-height:120px" placeholder="不具合の内容、処置、連絡先など"></textarea>', r ? r.remarks : '', v => monthApply(day, x => { x.remarks = v; })); return; }
@@ -2269,7 +2283,7 @@ function gVal(d, p){
 }
 /* 文字をそのマスに入れられる値に直す。入れられなければ undefined */
 function gNorm(d, mk, s){
-  s = String(s??''); const h = toHalf(s), it = gItem(d, mk);
+  s = String(s??''); if(!mk.startsWith('s:') && mk!=='f:who') s = bare(s); const h = toHalf(s), it = gItem(d, mk);
   if(it && it.kind!=='num') return h==='' ? '' : /^[○〇◯oO0良]$/.test(h) ? '良' : /^[×✕✖xX否]$/.test(h) ? '否' : /^[-‐−–—―ー－]$/.test(h) ? '－' : undefined;
   if(it || mk==='meter'){ const v = h.replace(/\s*(ppm|%LEL|%|℃|h)$/i,''); return v==='' || /^-?\d+(\.\d+)?$/.test(v) || (it && BOUND.test(v)) ? v : undefined; }
   if(mk==='f:time' && h==='') return '';
@@ -2286,35 +2300,43 @@ function gPut(d, x, mk, v){
   if(mk==='meter'){ if((x.meter||'')===v) return false; x.meter = v; return true; }
   if(mk==='time'){ if(x.time===v) return false; x.time = v; return true; }
   if(mk==='rem'){ if((x.remarks||'')===v) return false; x.remarks = v; return true; }
-  const si = +mk.slice(2); if(!x.signs[si]) x.signs[si] = { role:d.t.signers[si], name:'', img:'' };
-  if((x.signs[si].name||'')===v) return false; x.signs[si].name = v; x.signs[si].img = ''; delete x.signs[si].kind; return true;   /* 名前を替えたら、前の人の署名の画像は外す */
+  const si = +mk.slice(2); return setSign(x.signs, si, d.t.signers[si], v);
 }
 /* [{ r, c, v:文字 }] をまとめて入れる。元に戻すのも1回で戻る */
 function gSet(list){
   if(gForm) return gSetForm(list);
-  const d = monthData(), rows = gRows(d), max = gMax(d), days = {}; let bad = 0, off = 0;
+  const d = monthData(), rows = gRows(d), max = gMax(d), days = {}; let bad = 0, off = 0, noRec = 0;
   list.forEach(x => {
     if(x.r<0 || x.r>=rows.length || x.c<1 || x.c>max) return;
     const mk = rows[x.r], v = gNorm(d, mk, x.v), it = gItem(d, mk), rec = d.byDay[x.c];
     if(v===undefined){ bad++; return; }
     if(it && (rec ? itemOff(rec, it) || !allItems(rec.snap).some(y => y.id===it.id) : isHeat(it) && !heatDefault(d.ym+'-'+pad2(x.c)))){ off++; return; }
     if(v==='' && !rec) return;
+    if(v[0]===ST && !rec){ noRec++; return; }
     (days[x.c] = days[x.c] || []).push([mk, v]);
   });
   const ok = monthApplyMany(Object.keys(days).map(c => ({ day:+c, fn:x => days[c].map(([mk, v]) => gPut(d, x, mk, v)).some(Boolean) })));
   if(bad || off) toast((bad ? '入れられない値のマス '+bad+'個' : '')+(bad&&off ? '・' : '')+(off ? '対象外のマス '+off+'個' : '')+' はそのままにしました');
+  if(noRec) toast(NO_REC);
   return ok;
 }
+/* 印かどうかも含めた値（候補の印・コピー・下へ入れる で使う） */
+function gValS(d, p){
+  const l = d.form ? gLn(p) : null, mk = d.form ? '' : gRows(d)[p.r], r = d.form ? (l && gFk(p)==='who' ? d.byDay[l.day] : null) : mk.startsWith('s:') ? d.byDay[p.c] : null;
+  return r ? signVal((r.signs||[])[d.form ? 0 : +mk.slice(2)]) : gVal(d, p);
+}
+const personItems = () => candidates('person').flatMap(n => [[ST+n, n, '印を押す', stampPreview(n)], [PL+n, n, '名前だけ']]).concat([['', '', '空欄にする']]);
 /* 測定記録の形：空いている行に入れると測定が1つ増え、中身がすべて空になった行は消える */
 function gSetForm(list){
-  const d = monthData(), jobs = {}, fresh = {}, gp = {}, act = gOwn(gs.a); let bad = 0, follow = null;
+  const d = monthData(), jobs = {}, fresh = {}, gp = {}, act = gOwn(gs.a); let bad = 0, follow = null, noRec = 0;
   const job = (rec, day) => { const k = rec ? rec.id : 'new'+day; return jobs[k] = jobs[k] || { day, rec, ops:[] }; };
   list.forEach(x => {
     const p = gOwn(x); if(!gOk(d, p)) return;
     const l = gLn(p), k = gFk(p), v = gNorm(d, 'f:'+k, x.v), here = p.r===act.r && p.c===act.c, cur0 = d.byDay[l.day];
     if(v===undefined){ bad++; return; }
     if(k==='who'){
-      if(v || cur0) job(cur0, l.day).ops.push(y => { const s = y.signs[0] = y.signs[0]||{ role:d.t.signers[0], name:'', img:'' }; if((s.name||'')===v) return false; s.name = v; s.img = ''; delete s.kind; return true; });
+      if(v[0]===ST && !cur0){ noRec = 1; return; }
+      if(v || cur0) job(cur0, l.day).ops.push(y => { return setSign(y.signs, 0, d.t.signers[0], v); });
       return;
     }
     if(k==='place' && l.es.length){   /* 箇所のマスは、つながっている行すべての場所を替える */
@@ -2348,6 +2370,7 @@ function gSetForm(list){
     return ch;
   } })));
   if(bad) toast('入れられない値のマス '+bad+'個 はそのままにしました');
+  if(noRec) toast(NO_REC);
   if(ok && follow && gs && gForm){   /* 箇所ごとに並べ直すので、入れた行を追いかける */
     const h = act.c>gForm.F.length ? 1 : 0, l = gForm.H[h].find(x => x.rw && x.rec.id===follow.y.id && x.ri===follow.y.rows.indexOf(follow.w));
     if(l){ const one = gCells().length<2; gs.a = gOwn({ r:l.r, c:act.c }); if(one){ gs.o = gs.e = gs.a; gs.ex = []; } gPaint(); }
@@ -2427,7 +2450,8 @@ function gOpen(how){
   if(d.form){
     const v = gVal(d, p), k = mk.slice(2);
     if(how!=='f2' && k.startsWith('v:')){ const it = gItem(d, mk); pickWheel(mdText(gLn(p).day)+'　'+it.label, it, v, x => gSet([{ r:p.r, c:p.c, v:x }])); return; }
-    const c = how==='f2' || k==='time' ? [] : k==='who' ? candidates('person') : [...new Set(d.rows.map(x => rwLabel(x.rw)).concat(candidates('mplace')))].filter(Boolean);
+    const c = how==='f2' || k==='time' ? [] : k==='who' ? [] : [...new Set(d.rows.map(x => rwLabel(x.rw)).concat(candidates('mplace')))].filter(Boolean);
+    if(k==='who' && how!=='f2' && candidates('person').length){ gDDopen(personItems(), gValS(d, p)); return; }
     if(c.length) gDDopen(c.map(x => [x, x, '']).concat([['', '', '空欄にする']]), v); else gBegin('f2', v);
     return;
   }
@@ -2437,12 +2461,12 @@ function gOpen(how){
     gDDopen([['○','〇','良い'],['×','×','不具合あり'],['－','－','該当なし'],['','　','空欄にする'],[null,'✎','× の内容を書く…']], v); return;
   }
   if(how==='f2' && mk!=='gas' && mk!=='rem' && !(it && it.kind!=='num')){ gBegin('f2', gVal(d, p)); return; }
-  if(mk.startsWith('s:')){ const c = candidates('person'); if(c.length){ gDDopen(c.map(n => [n, n, '']).concat([['', '', '空欄にする']]), gVal(d, p)); return; } gBegin('f2', gVal(d, p)); return; }
+  if(mk.startsWith('s:')){ if(candidates('person').length){ gDDopen(personItems(), gValS(d, p)); return; } gBegin('f2', gVal(d, p)); return; }
   gOpenWin(gTd(p));
 }
 function gDDopen(items, now){
   gDD = { items, i:Math.max(0, items.findIndex(x => x[0]===now && now!=='')) };
-  gList.innerHTML = items.map((x, i) => '<div data-i="'+i+'"><b>'+esc(x[1])+'</b><span>'+esc(x[2])+'</span></div>').join('');
+  gList.innerHTML = items.map((x, i) => '<div data-i="'+i+'"'+(x[3] ? ' class="stp"' : '')+'>'+(x[3] ? '<img src="'+x[3]+'" alt="">' : x[0] && x[0][0]===PL ? '<i></i>' : '')+'<b>'+esc(x[1])+'</b><span>'+esc(x[2])+'</span></div>').join('');
   gList.classList.add('on'); gDDmark();
   const a = gTd(gs.a).getBoundingClientRect(), h = gList.offsetHeight, w = gList.offsetWidth;
   gList.style.left = Math.max(4, Math.min(a.left, innerWidth-w-4))+'px'; gList.style.top = (a.bottom+h > innerHeight-4 && a.top-h > 4 ? a.top-h : Math.min(a.bottom, innerHeight-h-4))+'px';
@@ -2490,6 +2514,7 @@ gIn.addEventListener('keydown', e => {
   if(!gs || e.isComposing || winStack.length) return;
   const k = e.key, ctrl = e.ctrlKey || e.metaKey, ar = G_ARROW[k], stop = () => { e.preventDefault(); e.stopPropagation(); };
   if(gDD){
+    if(/^(Control|Shift|Alt|Meta)$/.test(k)) return;   /* Ctrl＋クリックで選ぶとき、Ctrl を押しただけで候補が閉じないように */
     if(k==='ArrowDown' || k==='ArrowUp'){ stop(); if(e.altKey){ gDDclose(); return; } const n = gDD.items.length; gDD.i = (gDD.i+(k==='ArrowDown'?1:n-1))%n; gDDmark(); return; }
     if(k==='Enter'){ stop(); gDDpick(gDD.i, ctrl); return; }
     if(k==='Tab'){ stop(); gDDpick(gDD.i, false); if(!winStack.length) gStep('Tab', e.shiftKey); return; }
@@ -2507,7 +2532,7 @@ gIn.addEventListener('keydown', e => {
   if((k==='ArrowDown' || k==='ArrowUp') && e.altKey){ stop(); if(k==='ArrowDown') gOpen('list'); return; }
   if(ar){ stop(); const from = e.shiftKey ? gs.e : gs.a; gGo(ctrl ? gEdge(from, ar[0], ar[1]) : gNext(from, ar[0], ar[1]), e.shiftKey); return; }
   if(k==='Enter' && ctrl){ stop();
-    const v = gVal(d, gs.a), cs = gCells(); if(cs.length<2) return;
+    const v = gValS(d, gs.a), cs = gCells(); if(cs.length<2) return;
     if(v===''){ toast('白いマス（いまのマス）に値を入れてから Ctrl+Enter を押してください。空欄にするのは Delete です'); return; }
     gSet(cs.map(p => ({ r:p.r, c:p.c, v }))); return; }
   if(k==='Enter' || k==='Tab'){ stop(); gStep(k, e.shiftKey); return; }
@@ -2521,7 +2546,7 @@ gIn.addEventListener('keydown', e => {
     if(x==='z'){ stop(); monthUndo(); }
     else if(x==='a'){ stop(); gs.ex = []; gs.o = { r:0, c:1 }; gs.e = { r:gDim(d).n-1, c:gDim(d).max }; gPaint(); }
     else if(x==='d' || x==='r'){ stop(); const m = gMain(), dn = x==='d', one = dn ? m.r1===m.r2 : m.c1===m.c2, l = [];
-      for(let r=m.r1;r<=m.r2;r++) for(let c=m.c1;c<=m.c2;c++){ const s = dn ? { r:one ? r-1 : m.r1, c } : { r, c:one ? c-1 : m.c1 }; if(s.r>=0 && s.c>=1 && !(s.r===r && s.c===c)) l.push({ r, c, v:gVal(d, s) }); } gSet(l); }
+      for(let r=m.r1;r<=m.r2;r++) for(let c=m.c1;c<=m.c2;c++){ const s = dn ? { r:one ? r-1 : m.r1, c } : { r, c:one ? c-1 : m.c1 }; if(s.r>=0 && s.c>=1 && !(s.r===r && s.c===c)) l.push({ r, c, v:gValS(d, s) }); } gSet(l); }
     return;
   }
   if(gIsMark(d, mk) && !e.altKey){
@@ -2531,21 +2556,23 @@ gIn.addEventListener('keydown', e => {
 });
 /* --- コピー・貼り付け（Excel とも行き来できるタブ区切り） --- */
 const gIdle = () => gs && !gEdit && !winStack.length && document.activeElement===gIn;
+let gClip = null;   /* この画面でコピーしたもの。印は文字では運べないので、貼るときにこちらから戻す */
 function gCopy(e){
   if(!gIdle()) return; e.preventDefault(); const d = monthData(), m = gMain(), q = s => /[\t\n"]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s, l = [];
   for(let r=m.r1;r<=m.r2;r++){ const a = []; for(let c=m.c1;c<=m.c2;c++) a.push(d.form && gOwn({ r, c }).r!==r ? '' : q(gVal(d, { r, c }))); l.push(a.join('\t')); }
   e.clipboardData.setData('text/plain', l.join('\r\n'));
+  gClip = { tx:l.join('\n'), g:[] }; for(let r=m.r1;r<=m.r2;r++){ const a = []; for(let c=m.c1;c<=m.c2;c++) a.push(d.form && gOwn({ r, c }).r!==r ? '' : gValS(d, { r, c })); gClip.g.push(a); }
   if(e.type==='cut') gSet(gCells().filter(p => !['time','gas'].includes(gMk(d, p))).map(p => ({ r:p.r, c:p.c, v:'' })));
 }
 document.addEventListener('copy', gCopy); document.addEventListener('cut', gCopy);
 document.addEventListener('paste', e => {
   if(!gIdle()) return; e.preventDefault();
-  const tx = e.clipboardData.getData('text/plain').replace(/\r\n?/g,'\n').replace(/\n$/,''), g = [[]]; let s = '', q = false;
+  const tx = e.clipboardData.getData('text/plain').replace(/\r\n?/g,'\n').replace(/\n$/,''); let g = [[]]; let s = '', q = false;
   for(let i=0;i<tx.length;i++){ const c = tx[i];
     if(q){ if(c==='"'){ if(tx[i+1]==='"'){ s += c; i++; } else q = false; } else s += c; }
     else if(c==='"' && s==='') q = true; else if(c==='\t'){ g[g.length-1].push(s); s = ''; } else if(c==='\n'){ g[g.length-1].push(s); s = ''; g.push([]); } else s += c; }
-  g[g.length-1].push(s);
-  if(g.length===1 && g[0].length===1){ gSet(gCells().map(p => ({ r:p.r, c:p.c, v:s }))); return; }
+  g[g.length-1].push(s); if(gClip && gClip.tx.replace(/\n$/,'')===tx) g = gClip.g;
+  if(g.length===1 && g[0].length===1){ gSet(gCells().map(p => ({ r:p.r, c:p.c, v:g[0][0] }))); return; }
   const m = gMain(), h = g.length, w = Math.max(...g.map(x => x.length)), H = m.r2-m.r1+1, W = m.c2-m.c1+1, R = H%h===0 ? H : h, C = W%w===0 ? W : w, l = [];   /* 選んだ範囲が倍数なら、くり返して貼る（Excel と同じ） */
   for(let r=0;r<R;r++) for(let c=0;c<C;c++) if(g[r%h][c%w]!==undefined) l.push({ r:m.r1+r, c:m.c1+c, v:g[r%h][c%w] });
   gs.a = gs.o = { r:m.r1, c:m.c1 }; gs.e = { r:Math.min(m.r1+R, gDim(monthData()).n)-1, c:Math.min(m.c1+C-1, gDim(monthData()).max) }; gs.ex = [];
