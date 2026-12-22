@@ -191,6 +191,7 @@ body:has(.modal.on),body:has(#m-ed.on){overflow:hidden}
 .pkl .pc.sel{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
 #m-dd img,#m-dd i{width:34px;height:34px;flex:none} #m-dd div.stp{padding-top:3px;padding-bottom:3px;border-top:1px solid #e3e7ec} #m-dd div.stp.on img{background:#fff;border-radius:50%}
 .pkl .pst{display:inline-flex;align-items:center;gap:6px;padding:4px 14px 4px 6px} .pkl .pst img{width:38px;height:38px;background:#fff;border-radius:50%}
+.nmtabs{display:flex;gap:6px;margin-bottom:14px;border-bottom:2px solid var(--line)} .nmtabs button{flex:1;border:0;background:none;font:inherit;font-size:17px;padding:10px 6px;color:var(--sub);cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px} .nmtabs button.on{color:var(--accent);font-weight:700;border-color:var(--accent)} .nmcnt{background:var(--ng);color:#fff;border-radius:10px;font-size:12px;padding:1px 7px;margin-left:6px}
 .pkl .nmrow{display:flex;flex-wrap:wrap;gap:6px 28px;width:100%;margin-bottom:10px;border-radius:10px;padding:12px 16px;font-size:14px} .nmrow b{font-size:24px;margin-right:8px}
 .pkl.nmbig .pc{font-size:22px}
 .nmok{display:flex;gap:10px;align-items:center;justify-content:space-between;background:#e8f5ec;border:1px solid #b5dcc2;border-radius:8px;padding:10px 12px;margin-bottom:12px;font-weight:700}
@@ -494,9 +495,9 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
     <p class="muted">取り込みは上書きではなく合流します（同じ記録は新しく保存した方を残す）。スマホで付けた記録をPCへ集めるときに使います。</p>
   </div>
   <div class="card">
-    <h2>名前の字をそろえる</h2>
-    <p class="muted">同じ人の名前が「斎藤」「齋藤」「齊藤」や、空白のあり・なしで分かれているとき、記録の名前と印を1つの字にそろえます。</p>
-    <div class="btns"><button class="btn" id="s-names">名前の字をそろえる</button></div>
+    <h2>字をそろえる</h2>
+    <p class="muted">同じ人の名前が「斎藤」「齋藤」「齊藤」や、空白のあり・なしで分かれているとき、記録の名前と印を1つの字にそろえます。測点・立坑名・機械名の「№1」「No.1」や全角・半角の違いも、同じようにそろえられます。</p>
+    <div class="btns"><button class="btn" id="s-names">字をそろえる</button></div>
   </div>
   <div class="card">
     <h2>消去</h2>
@@ -999,7 +1000,7 @@ if(!db.hist){ db.hist = {}; db.records.slice().sort((a,b) => (a.updated||'').loc
 /* いま見ている現場 */
 function nowSite(){ return view==='form' && cur ? cur.site : view==='month' ? $('#m-site').value : ctx().site; }
 /* 「№1」「No.1」「Ｎｏ．１」や空白の違いは同じものとみなす */
-const sameKeyOf = v => String(v).normalize('NFKC').replace(/[\s.．・]/g,'').toLowerCase();
+const sameKeyOf = v => String(v).normalize('NFKC').replace(/(\d)\.(?=\d)/g,'$1\u0003').replace(/[\s.・]/g,'').replace(/[‐‑–—−ー](?=\d)/g,'-').toLowerCase();   /* 2.5t と 25t は別のもの（数字の間の点は残す） */
 /* その現場の記録に出てくる名前・場所（共有で受け取った分も。打った端末でしか候補が出なかった・2026-12-22 ユーザー指摘）。[[名前, 件数]] 多い順 */
 function recCands(kind){
   const site = nowSite(), m = new Map(), add = (v, k) => { v = String(v||'').trim(); if(v) m.set(v, (m.get(v)||0)+k); }; if(!site) return [];
@@ -1931,7 +1932,8 @@ function monthData(){
   const used = it => recs.some(r => ((r.ans||{})[it.id]||{}).v || ((r.nums||{})[it.id]??'')!=='');
   t = Object.assign({}, t, { sections: liveSecs(t.sections.map(x => Object.assign({}, x, { items:x.items.map(it => it.off && used(it) ? Object.assign({}, it, { off:false }) : it) }))) });
   const byDay = {};
-  recs.forEach(r => { byDay[+r.date.slice(8)] = r; });  /* 同じ日は最後に保存したもの */
+  const blankRec = r => !Object.values(r.ans||{}).some(a => a && a.v) && !Object.values(r.nums||{}).some(v => v!=='' && v!=null) && !(r.rows||[]).length;
+  recs.forEach(r => { const k = +r.date.slice(8); if(byDay[k] && blankRec(r) && !blankRec(byDay[k])) return; byDay[k] = r; });  /* 同じ日は最後に保存したもの */
   const items = allItems(t);
   const cell = (it, d) => {
     const r = byDay[d]; if(!r) return '';
@@ -3186,21 +3188,64 @@ function unifyNames(names, to, tx){
   if(!save()){ back(); return null; }
   cloudSoon(); return { recs:undo.length, nm, st, back };
 }
-function namesWin(){   /* 1人直しても閉じず、続けて次の人を直せる。「元に戻す」は、この窓を開いている間は順に戻せる */
-  const done = []; let gs1 = [];
-  const row = g => '<button type="button" class="pc nmrow" data-k="'+esc(g.key)+'">'+g.names.map(([n, c]) => '<span><b>'+esc(n)+'</b>'+c+'か所</span>').join('')+'</button>';
-  const w = openWin({ title:'名前の字をそろえる', width:680, buttons:[{ label:'閉じる' }], body:'<div data-ls></div>' }), box = w.body.querySelector('[data-ls]');
+/* 立坑名・機械名・測定場所：現場ごとに、書き方の違い（№／No.・全角半角・空白）をまとめる */
+function placeGroups(){
+  const m = new Map(), add = (site, n) => { n = String(n||''); if(!n.trim()) return; const k = site+'\u0001'+sameKeyOf(n); if(!m.has(k)) m.set(k, { key:k, site, v:new Map() }); const v = m.get(k).v; v.set(n, (v.get(n)||0)+1); };
+  db.records.forEach(r => { if((r.snap||{}).target && r.snap.target!=='none') add(r.site, r.target); (r.rows||[]).forEach(w => add(r.site, w.place)); });
+  const now = ctx().site;
+  return [...m.values()].map(g => ({ key:g.key, site:g.site, names:[...g.v].sort((a, b) => b[1]-a[1]) })).sort((a, b) => (b.names.length>1)-(a.names.length>1) || (b.site===now)-(a.site===now) || a.key.localeCompare(b.key, 'ja'));
+}
+function unifyPlaces(site, names, to){
+  const old = new Set(names.filter(n => n!==to)), undo = [], bk = clone(db.hist||{}), mt = clone(mTargets); let nm = 0; const hit = new Set();
+  db.records.forEach((r, i) => {
+    if(r.site!==site || !(old.has(r.target) || (r.rows||[]).some(w => old.has(w.place)))) return;
+    const y = clone(r); if(old.has(y.target)){ y.target = to; nm++; } (y.rows||[]).forEach(w => { if(old.has(w.place)){ w.place = to; nm++; } });
+    y.updated = nextStamp(r.updated); if(cloudUser()) y.by = cloudUser();
+    undo.push(r); hit.add(y.id); db.records[i] = y; markDirty(y.id, y.site);
+  });
+  const back = () => { undo.forEach(o => { const i = db.records.findIndex(x => x.id===o.id); if(i<0) return; const y = clone(o); y.updated = nextStamp(db.records[i].updated); db.records[i] = y; markDirty(y.id, y.site); }); db.hist = bk; mTargets.splice(0, mTargets.length, ...mt); save(); cloudSoon(); };
+  Object.keys(db.hist||{}).filter(k => k==='mplace' || k==='equip' || k.startsWith('place:')).forEach(k => { if(db.hist[k].some(n => old.has(n))) db.hist[k] = [to].concat(db.hist[k].filter(n => !old.has(n) && n!==to)); });
+  mTargets.forEach(x => { if(x.site===site && old.has(x.name)) x.name = to; });
+  if(!save()){ back(); return null; }
+  cloudSoon();
+  /* 名前が同じになって、同じ日・同じ点検表に2件並んだもの（消すのは人が決める） */
+  const dup = []; db.records.filter(r => hit.has(r.id)).forEach(r => { const same = db.records.filter(x => sameKey(x, r, r.date)); if(same.length>1 && !dup.some(d => d.includes(r.id))) dup.push(same.map(x => x.id)); });
+  return { recs:undo.length, nm, st:0, back, dup };
+}
+function namesWin(){   /* タブ：人の名前／測点・立坑・機械 */
+  let place = false;   /* 1人直しても閉じず、続けて次の人を直せる。「元に戻す」は、この窓を開いている間は順に戻せる */
+  const done = [[], []]; let gs1 = [];
+  const row = g => '<button type="button" class="pc nmrow" data-k="'+esc(g.key)+'">'+(place ? '<small style="flex-basis:100%" class="muted">'+esc(g.site)+'</small>' : '')+g.names.map(([n, c]) => '<span><b style="white-space:pre-wrap">'+esc(n)+'</b>'+c+'か所</span>').join('')+'</button>';
+  const w = openWin({ title:'字をそろえる', width:680, buttons:[{ label:'閉じる' }], body:'<div data-ls></div>' }), box = w.body.querySelector('[data-ls]');
   const draw = () => {
-    gs1 = nameGroups(); const multi = gs1.filter(g => g.names.length>1), one = gs1.filter(g => g.names.length===1 && g.names[0][1]), l = done[done.length-1];
-    box.innerHTML = (l ? '<div class="nmok"><span>✓ 「'+esc(l.to)+'」にそろえました（記録 '+l.recs+'件・名前 '+l.nm+'か所・印 '+l.st+'個）</span><button type="button" class="btn sm" data-undo>元に戻す</button></div>' : '')
-      + '<p style="margin-top:0">'+(multi.length ? '書き方が分かれている人が '+multi.length+'人います。直す人を押してください。' : '書き方が分かれている名前はありません。')+'</p><div class="pkl" style="display:block">'+multi.map(row).join('')+(one.length ? '<p class="muted">そろっている名前（字を直すときに押す）</p>'+one.map(row).join('') : '')+'</div>';
+    gs1 = place ? placeGroups() : nameGroups(); const multi = gs1.filter(g => g.names.length>1), one = gs1.filter(g => g.names.length===1 && g.names[0][1]), l = done[+place][done[+place].length-1];
+    const cnt = f => { const n = f().filter(g => g.names.length>1).length; return n ? '<b class="nmcnt">'+n+'</b>' : ''; };
+    box.innerHTML = '<div class="nmtabs"><button type="button" data-tb="0"'+(place ? '' : ' class="on"')+'>人の名前'+cnt(nameGroups)+'</button><button type="button" data-tb="1"'+(place ? ' class="on"' : '')+'>測点・立坑・機械'+cnt(placeGroups)+'</button></div>'
+      + (l ? '<div class="nmok"><span>✓ 「'+esc(l.to)+'」にそろえました（記録 '+l.recs+'件・名前 '+l.nm+'か所'+(place ? '' : '・印 '+l.st+'個')+'）</span><button type="button" class="btn sm" data-undo>元に戻す</button></div>' : '')
+      + (l && l.dup && l.dup.length ? '<div class="cloudoffer"><b>同じ日の点検が2件以上になりました。</b>両方を開いて、要らない方を「削除」してください。'+l.dup.map(ids => '<div class="btns" style="margin-top:6px">'+ids.map(id => { const r = db.records.find(x => x.id===id); if(!r) return ''; const q = recStatus(r); return '<button type="button" class="btn sm" data-rec="'+esc(id)+'">'+esc(r.date.slice(5).replace('-','/')+' '+r.shift+' '+r.tplName+' '+(recTime(r)||''))+'（'+(q.st==='inc' ? '未記入あり' : '記入済み')+'）を開く</button>'; }).join('')+'</div>').join('')+'</div>' : '')
+      + '<p style="margin-top:0">'+(multi.length ? '書き方が分かれている'+(place ? '名前' : '人')+'が '+multi.length+(place ? 'つ' : '人')+'あります。直すものを押してください。' : '書き方が分かれている名前はありません。')+'</p><div class="pkl" style="display:block">'+multi.map(row).join('')+(one.length ? '<p class="muted">そろっている名前（字を直すときに押す）</p>'+one.map(row).join('') : '')+'</div>';
     w.body.scrollTop = 0;
   };
   w.body.onclick = e => {
-    if(e.target.closest('[data-undo]')){ const l = done.pop(); l.back(); toast('「'+l.to+'」を元に戻しました'); draw(); renderSet(); return; }
-    const b = e.target.closest('[data-k]'), g = b && gs1.find(x => x.key===b.dataset.k); if(g) nameWin(g, r => { done.push(r); draw(); renderSet(); });
+    if(e.target.closest('[data-undo]')){ const l = done[+place].pop(); l.back(); toast('「'+l.to+'」を元に戻しました'); draw(); renderSet(); return; }
+    const tb = e.target.closest('[data-tb]'); if(tb){ place = tb.dataset.tb==='1'; draw(); return; }
+    const rb = e.target.closest('[data-rec]'); if(rb){ w.close(); openRecord(rb.dataset.rec); return; }
+    const b = e.target.closest('[data-k]'), g = b && gs1.find(x => x.key===b.dataset.k); if(g) (place ? placeWin : nameWin)(g, r => { done[+place].push(r); draw(); renderSet(); });
   };
   draw();
+}
+function placeWin(g, cb){
+  const names = g.names.map(x => x[0]);
+  const w = openWin({ title:'正しい字を決める', width:560, body:'<p style="margin-top:0">'+esc(g.site)+'</p><div class="pkl nmbig" data-ns>'+g.names.map(([n, c]) => '<button type="button" class="pc" style="white-space:pre-wrap" data-n="'+esc(n)+'">'+esc(n)+'（'+c+'）</button>').join('')+'</div>'
+    + '<div style="margin-top:12px"><label>正しい名前</label><input data-to lang="ja" style="font-size:24px" value="'+esc(names[0])+'"></div><p class="muted">この現場の記録の 立坑名・機械名・測定場所 を直し、共有にも送ります。</p>',
+    buttons:[{ label:'やめる' }, { label:'そろえる', pri:true, fn:() => {
+      const to = I.value.trim(); if(!to){ toast('正しい名前を入れてください'); return; }
+      if(names.length===1 && names[0]===to){ w.close(); return; }
+      if(sameKeyOf(to)!==g.key.split('\u0001')[1] && !confirm('「'+names.join('」「')+'」を「'+to+'」にします。同じ場所（同じ機械）で間違いありませんか？')) return;
+      w.close(); const r = unifyPlaces(g.site, names, to); if(r) cb(Object.assign(r, { to }));
+    } }] });
+  const I = w.body.querySelector('[data-to]');
+  w.body.querySelector('[data-ns]').onclick = e => { const b = e.target.closest('[data-n]'); if(b) I.value = b.dataset.n; };
 }
 function nameWin(g, cb){
   const names = g.names.map(x => x[0]), first = names.find(n => /[\s　]/.test(n)) || names[0];
