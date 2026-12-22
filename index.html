@@ -161,8 +161,8 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent-w);border
 #gate.hide{display:none} #gate .gbox{max-width:380px;width:100%} #gate h1{font-size:26px;margin:0 0 12px} #gate p{font-size:16px;margin:10px 0}
 #gate .btn{display:block;width:100%;margin:12px 0;box-sizing:border-box;text-decoration:none;text-align:center} #gate .btn.pri{font-size:20px;padding:16px} #gate .btn.sm{margin-top:28px} #gate .btn.hide{display:none}
 #h-shift.night{background:#26324a;color:#fff;font-weight:700}
-#h-dcal i.ot{position:absolute;right:2px;bottom:0;font-size:10px;line-height:1.2;font-style:normal;color:var(--accent);font-weight:700}
-#h-dcal button{position:relative}
+.dcal i.ot{position:absolute;right:2px;bottom:0;font-size:10px;line-height:1.2;font-style:normal;color:var(--accent);font-weight:700}
+.dcal button{position:relative}
 .prevrec{background:var(--accent-w);border:1px solid #c9dcf3;border-radius:8px;padding:8px 10px;margin:8px 0;font-size:14px}
 .tmx{width:100%;min-width:90px}
 .euse{display:flex;align-items:center;gap:5px;font-size:13px;white-space:nowrap;cursor:pointer;margin:0} .euse input{width:22px;height:22px}
@@ -286,10 +286,13 @@ body:has(.modal.on),body:has(#m-ed.on){overflow:hidden}
 .datebtn{font:inherit;font-size:16px;padding:8px 9px;border:1px solid var(--line);border-radius:7px;background:#fff;width:100%;color:var(--ink);text-align:left;cursor:pointer;white-space:nowrap}
 .dpop{position:absolute;left:0;top:100%;margin-top:4px;z-index:25;width:min(340px,calc(100vw - 50px));background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.2);padding:10px}
 .dhead,.dfoot{display:flex;align-items:center;justify-content:space-between;gap:8px}
-#h-dcal button.today{border-color:var(--ink)}
-#h-dcal button.sel{background:var(--accent-w);color:var(--accent)}
-#h-dcal button.sel.has::after{background:var(--warn)}
-#h-dcal button.fin::before{content:'';position:absolute;left:50%;top:50%;width:32px;height:32px;margin:-16px 0 0 -16px;border:2.5px solid var(--ok);border-radius:50%}
+.dcal button.today{border-color:var(--ink)}
+.dcal button.sel{background:var(--accent-w);color:var(--accent)}
+.dcal button.sel.has::after{background:var(--warn)}
+.dcal button.fin::before{content:'';position:absolute;left:50%;top:50%;width:32px;height:32px;margin:-16px 0 0 -16px;border:2.5px solid var(--ok);border-radius:50%}
+.dcal button.finng::before{content:'';position:absolute;left:50%;top:50%;width:32px;height:32px;margin:-16px 0 0 -16px;border:2.5px solid var(--ng);border-radius:50%}
+.dfoot .btn{white-space:nowrap;flex:none}
+#f-dpop{scroll-margin:70px 0 calc(80px + env(safe-area-inset-bottom))}
 .modal .box{background:#fff;border-radius:12px;padding:14px;width:100%;max-width:560px}
 #signpad{width:100%;height:220px;border:1px solid var(--line);border-radius:8px;touch-action:none;background:#fff;display:block}
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#222;color:#fff;padding:9px 16px;border-radius:8px;font-size:14px;opacity:0;transition:.2s;pointer-events:none;z-index:200;max-width:90%}
@@ -362,7 +365,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
       <div class="dwrap"><label>日付</label><input type="hidden" id="h-date"><button type="button" class="datebtn" id="h-datebtn" aria-haspopup="dialog" aria-expanded="false"></button>
         <div class="dpop hide" id="h-dpop" role="dialog" aria-label="日付を選ぶ">
           <div class="dhead"><button type="button" class="btn sm" data-dm="-1" aria-label="前の月">◀</button><b id="h-dym"></b><button type="button" class="btn sm" data-dm="1" aria-label="次の月">▶</button></div>
-          <div class="cal" id="h-dcal"></div>
+          <div class="cal dcal" id="h-dcal"></div>
           <div class="dfoot"><span class="muted" id="h-dnote"></span><button type="button" class="btn sm" data-dtoday="1">今日</button></div>
         </div></div>
       <div><label>昼夜</label><select id="h-shift"><option>昼</option><option>夜</option></select></div>
@@ -565,7 +568,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <script src="vendor/msal-browser-4.30.0.min.js"></script>
 <script>
 'use strict';
-const BUILD = '2026-12-22 13:24:40';   /* build.py が作った日時を入れる */
+const BUILD = '2026-12-22 14:39:41';   /* build.py が作った日時を入れる */
 const APP_VER = 'Vr008';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
 /* build.py が 共通マスタ（現場・作業員・機械）で置き換える。公開用にビルドすると null */
 const EMBED = null;
@@ -1378,9 +1381,13 @@ function goTab(id){
     dirty = false; $('#h-date').value = c.date; $('#h-shift').value = c.shift; $('#h-site').value = c.site; homeTab = id;
     const rs = db.records.filter(r => r.tplId===id && r.date===c.date && r.site===c.site && r.shift===c.shift && !r.extra).sort((a, b) => (b.updated||'').localeCompare(a.updated||'')), t = tplById(id);
     if(rs.length===1 || (rs.length && (t.target||'none')==='none')) openRecord(rs[0].id, 'home'); else if(rs.length){ show('home'); } else newRecord(id, ''); window.scrollTo(0, 0); };
+  leaveForm(go);
+}
+/* 入力の画面から別の点検へ移る。書きかけがあれば聞く */
+function leaveForm(go){
   if(!dirty){ go(); return; }
   const w = openWin({ title:'書きかけの点検があります', body:'<div style="display:grid;gap:10px"><button type="button" class="btn pri" data-a="s">保存して移る</button><button type="button" class="btn" data-a="n">保存しないで移る</button></div>', buttons:[{ label:'やめる' }] });
-  w.body.onclick = e => { const b = e.target.closest('[data-a]'); if(!b) return; w.close(); if(b.dataset.a==='s'){ const me = cur; saveRecord(); if(dirty || view==='form') return; } go(); };
+  w.body.onclick = e => { const b = e.target.closest('[data-a]'); if(!b) return; w.close(); if(b.dataset.a==='s'){ saveRecord(); if(dirty || view==='form') return; } go(); };
 }
 function renderHome(){
   fillDatalists(); nightMark();
@@ -1561,13 +1568,60 @@ function fitTpl(r){
   r.snap.sections.forEach(o => { const rest = o.items.filter(it => !now.has(it.id) && !del.has(it.id)); if(!rest.length) return; const x = secs.find(y => y.title===o.title); if(x) x.items.push(...clone(rest)); else secs.push(Object.assign({}, clone(o), { items:clone(rest) })); });
   r.snap.sections = secs; if((t.variants||[]).length) r.snap.sectionsAll = clone(liveSecs(t.sections));
 }
+/* 入力の画面の日付：開いている点検表を、その日に点検したかどうかが分かるカレンダー（2026-12-22 ユーザー要望） */
+let fdYm = '';
+const tplDayRecs = (r, date, shift) => { const rs = db.records.filter(x => x.tplId===r.tplId && x.site===r.site && x.date===date && x.shift===(shift||r.shift)); return (r.snap.target||'none')==='none' ? latestRecs(r.snap, rs.filter(x => !x.extra)).concat(rs.filter(x => x.extra)) : rs; };
+function tplDayState(r, date, shift){ const ss = tplDayRecs(r, date, shift).map(x => recStatus(x)); return !ss.length ? '' : ss.some(x => x.blank) ? 'has' : ss.some(x => x.st==='ng') ? 'finng' : 'fin'; }
+const FD_TXT = { fin:'点検済み', finng:'点検済み（異常あり）', has:'途中（未記入あり）', '':'点検の記録なし' };
+const fdText = date => date.replace(/-/g,'/')+'（'+'日月火水木金土'[new Date(date+'T00:00').getDay()]+'）';
+function formDateHtml(r){
+  return '<div class="dwrap"><label>日付</label><button type="button" class="datebtn" id="f-datebtn" aria-haspopup="dialog" aria-expanded="false">'+fdText(r.date)+' ▾</button>'
+    + '<div class="dpop hide" id="f-dpop" role="dialog" aria-label="日付を選ぶ"><div class="dhead"><button type="button" class="btn sm" data-fdm="-1" aria-label="前の月">◀</button><b id="f-dym"></b><button type="button" class="btn sm" data-fdm="1" aria-label="次の月">▶</button></div>'
+    + '<div class="cal dcal" id="f-dcal"></div><div class="dfoot"><span class="muted" id="f-dnote"></span><button type="button" class="btn sm" data-fdd="today">今日</button></div></div></div>';
+}
+function fdOpen(){ const p = $('#f-dpop'); return !!p && !p.classList.contains('hide'); }
+function fdShow(on){ if(!$('#f-dpop')) return; if(on){ fdYm = cur.date.slice(0,7); renderFormCal(); } $('#f-dpop').classList.toggle('hide', !on); $('#f-datebtn').setAttribute('aria-expanded', on); if(on) $('#f-dpop').scrollIntoView({ block:'nearest' }); }
+function renderFormCal(){
+  const [y, m] = fdYm.split('-').map(Number), days = new Date(y, m, 0).getDate(), today = todayStr(), ot = cur.shift==='夜' ? '昼' : '夜';
+  $('#f-dym').textContent = y+'年'+m+'月';
+  let h = '日月火水木金土'.split('').map(w => '<div class="w">'+w+'</div>').join('') + '<div></div>'.repeat(new Date(y, m-1, 1).getDay());
+  for(let d=1; d<=days; d++){
+    const ds = fdYm+'-'+pad2(d), st = tplDayState(cur, ds), os = !!tplDayRecs(cur, ds, ot).length;
+    h += '<button type="button" data-fdd="'+ds+'" class="'+[st, ds===cur.date?'sel':'', ds===today?'today':''].filter(Boolean).join(' ')+'" aria-label="'+m+'月'+d+'日 '+FD_TXT[st]+(os?' '+ot+'の記録あり':'')+'">'+d+(os?'<i class="ot">'+ot+'</i>':'')+'</button>';
+  }
+  $('#f-dcal').innerHTML = h;
+  $('#f-dnote').textContent = tabName(tplById(cur.tplId)||cur.snap)+'・'+cur.shift+'　〇 点検済み　赤い〇 異常あり　● 途中　小さい「'+ot+'」＝'+ot+'の記録あり';
+}
+/* 日を押した：記録のある日はその記録を開く。無い日は、新しく付けるか、今の点検の日付を変えるか */
+function formDay(ds){
+  fdShow(false); if(ds===cur.date) return;
+  const r = cur, back = formBack, rs = tplDayRecs(r, ds), k = dupKey(Object.assign({}, r, { date:ds })), same = rs.filter(x => !x.extra && dupKey(x)===k), hit = same.length===1 ? same[0] : rs.length===1 && (!r.target || r.snap.target==='none') ? rs[0] : null;
+  const open = id => leaveForm(() => { openRecord(id, back); window.scrollTo(0, 0); });
+  const move = () => { cur.date = ds; dirty = true; if(!cur.heatManual) cur.heatOn = heatDefault(ds); autoWbgt(); renderForm(); checkDupNow(); };
+  const fresh = () => leaveForm(() => { $('#h-date').value = ds; $('#h-shift').value = r.shift; $('#h-site').value = r.site; $('#h-weather').value = ''; homeTab = r.tplId; renderHome(); newRecord(r.tplId, r.target||''); formBack = back; window.scrollTo(0, 0); });
+  if(hit){ open(hit.id); return; }
+  if(!r.id && !rs.length){ move(); return; }   /* まだ保存していない新しい点検：日付を変えるだけ */
+  const body = (rs.length ? '<p style="margin-top:0">この日の記録（'+esc(r.shift)+'）</p>' : '<p style="margin-top:0">この日（'+esc(r.shift)+'）は、点検の記録がありません。</p>')+'<div style="display:grid;gap:10px">'
+    + rs.map(x => '<button type="button" class="btn" data-o="'+esc(x.id)+'">'+esc(recTarget(x)||x.tplName)+'　'+FD_TXT[recStatus(x).blank ? 'has' : recStatus(x).st==='ng' ? 'finng' : 'fin']+'</button>').join('')
+    + (r.id ? '<button type="button" class="btn pri" data-a="new">この日の点検を新しく付ける'+(r.target ? '<br><small>'+esc(r.target)+'</small>' : '')+'</button>' : '')
+    + '<button type="button" class="btn" data-a="move">いま開いている点検の日付を、この日に直す<br><small>日付をまちがえて付けたとき</small></button></div>';
+  const w = openWin({ title:fdText(ds)+' '+r.tplName, body, buttons:[{ label:'やめる' }] });
+  w.body.onclick = e => { const b = e.target.closest('[data-o],[data-a]'); if(!b) return; w.close(); if(b.dataset.o) open(b.dataset.o); else if(b.dataset.a==='new') fresh(); else move(); };
+}
+$('#v-form').addEventListener('click', e => {
+  if(e.target.closest('#f-datebtn')){ fdShow(!fdOpen()); return; }
+  const m = e.target.closest('[data-fdm]'); if(m){ fdYm = shiftYm(fdYm, +m.dataset.fdm); renderFormCal(); return; }
+  const b = e.target.closest('[data-fdd]'); if(b) formDay(b.dataset.fdd==='today' ? todayStr() : b.dataset.fdd);
+});
+document.addEventListener('pointerdown', e => { if(fdOpen() && !e.target.closest('#v-form .dwrap')) fdShow(false); });
+document.addEventListener('keydown', e => { if(e.key==='Escape' && fdOpen()){ fdShow(false); $('#f-datebtn').focus(); } });
 function renderForm(){
   const r = cur, s = r.snap;
   let h = '<div class="ftabs">'+tplTabs(r.tplId, { date:r.date, shift:r.shift, site:r.site }, true)+'</div><div class="formhead"><div style="flex:1"><h2>'+esc(s.name)+'</h2><div class="muted">'+esc(s.law||'')+'</div>'
     + '<div class="muted">'+esc(r.site)+'　'+esc(r.date)+'　'+esc(r.shift)+(r.weather?'　'+esc(r.weather):'')+'</div>'+(r.by ? '<div class="muted">最終保存 '+esc((r.updated||'').slice(5,16).replace('-','/'))+'　'+esc(r.by)+'</div>' : '')+'</div>'
     + '<div class="progress" id="f-prog"></div></div>';
   h += '<div class="card"><div class="grid">';
-  h += '<div><label>日付</label><input type="date" data-f="date" value="'+esc(r.date)+'"></div>';
+  h += formDateHtml(r);
   h += '<div><label>昼夜</label><select data-f="shift">'+['昼','夜'].map(v => '<option'+(r.shift===v?' selected':'')+'>'+v+'</option>').join('')+'</select></div>';
   h += '<div><label>点検時刻</label>'+timeField('data-f="time"', recTime(r))+'</div>';
   const vh = !(s.variants && s.variants.length) ? '' :
@@ -1886,13 +1940,13 @@ $('#cp-ok').onclick = () => {
   const nb = cp.bases.length>1 ? '件' : '日'; toast((made ? made+nb+'に入れました'.replace('に', nb==='件' ? '' : 'に') : '') + (upd ? (made?'・':'')+upd+nb+'を上書き' : '') + (skipped.length ? '（記録がある '+skipped.map(md).join('・')+' は飛ばしました）' : '') || '入れた日はありません');
 };
 
-/* 同じ現場・日・昼夜・点検表・対象・方式の、別の記録（臨時点検は除く）。1日1件にする（2026-12-22 ユーザー指摘「そもそも打てるのがおかしい」） */
-const dupKey = r => [r.site, r.date, r.shift, r.tplId, sameKeyOf(r.target||''), r.variant||''].join('\u0001');
+/* 同じ現場・日・昼夜・点検表・対象の、別の記録（臨時点検は除く）。測点・場所・機械が違えば別。土留方式が違うだけなら同じ1件とみなす。機械の種類（multi）は別の機械なので分ける。1日1件にする（2026-12-22 ユーザー指摘「そもそも打てるのがおかしい」） */
+const dupKey = r => [r.site, r.date, r.shift, r.tplId, sameKeyOf(r.target||''), (r.snap||{}).multi ? r.variant||'' : ''].join('\u0001');
 function sameDayRec(r){ if(r.extra || (r.snap.target!=='none' && !String(r.target||'').trim())) return null; const k = dupKey(r); return db.records.filter(x => x.id!==r.id && !x.extra && dupKey(x)===k).sort((a, b) => filled(b)-filled(a) || (b.updated||'').localeCompare(a.updated||''))[0] || null; }
 let dupAsked = '';
 function askDup(ex, saving){
   const r = cur, q = recStatus(ex), name = [r.date.slice(5).replace('-','/'), r.shift, r.tplName, recTarget(r)].filter(Boolean).join(' ');
-  const w = openWin({ title:'もう記録があります', width:520, body:'<p style="margin-top:0;font-size:17px"><b>'+esc(name)+'</b> は、もう記録があります。</p><p>'+esc('点検 '+(recTime(ex)||'－')+'　'+(q.st==='inc' ? '未記入あり' : q.st==='ng' ? '異常あり' : '記入済み')+'　'+((ex.signs||[]).map(x => surname(x.name)).filter(Boolean).join('・')))+'</p>'
+  const w = openWin({ title:'もう記録があります', width:520, body:'<p style="margin-top:0;font-size:17px"><b>'+esc(name)+'</b> は、もう記録があります。同じ日の点検簿は1つです'+(r.snap.target!=='none' ? '（'+esc(targetLabel(r.snap))+'が違えば別に付けられます）' : '')+'。</p><p>'+esc('点検 '+(recTime(ex)||'－')+'　'+(q.st==='inc' ? '未記入あり' : q.st==='ng' ? '異常あり' : '記入済み')+'　'+((ex.signs||[]).map(x => surname(x.name)).filter(Boolean).join('・')))+'</p>'
       + '<div style="display:grid;gap:10px"><button type="button" class="btn pri" data-a="open">前の記録を開いて続きを書く</button><button type="button" class="btn" data-a="extra">臨時の点検として別に付ける<br><small>大雨・地震のあとなど、同じ日にもう一度点検したとき</small></button></div>'
       + (saving ? '<p class="muted" style="margin-bottom:0">「やめる」を押すと、保存せずに入力の画面に戻ります。日付・昼夜・場所が違うときは、そこを直してください。</p>' : ''), buttons:[{ label:'やめる' }] });
   w.body.onclick = e => { const b = e.target.closest('[data-a]'); if(!b) return;
