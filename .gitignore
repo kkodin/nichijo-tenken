@@ -1,6 +1,8 @@
 # 公開リポジトリ：実名・単価・点検記録を入れない
 *.json
 !manifest.json
+# 作った日時だけ（新しい版の知らせ用）
+!ver.json
 *.csv
 *.xlsx
 *.xlsm
