@@ -608,8 +608,8 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <script src="vendor/msal-browser-4.30.0.min.js"></script>
 <script>
 'use strict';
-const BUILD = '2026-12-29 02:40:37';   /* build.py が作った日時を入れる */
-const APP_VER = 'Vr009';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
+const BUILD = '2026-12-29 03:10:10';   /* build.py が作った日時を入れる */
+const APP_VER = 'Vr010';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
 /* build.py が 共通マスタ（現場・作業員・機械）で置き換える。公開用にビルドすると null */
 const EMBED = null;
 /* 公開用ビルドだけ true（ホーム画面に追加・オフライン起動）。build.py --public が置き換える */
@@ -917,7 +917,7 @@ const tplById = id => db.tpls.find(t => t.id===id);
 
 /* マスタ：読み込んだもの ＞ ビルド時に埋め込んだもの */
 function master(){ return db.master || EMBED || { sites:[], workers:[], equipment:[] }; }
-function activeSites(){ return masterValues('site'); }
+function activeSites(){ return [...new Set(masterValues('site').concat(db.localSites||[]))]; }
 function activeWorkers(){ return (master().workers||[]).filter(w => w.active!==false).map(w => w.name); }
 function equipNames(){
   const seen = new Set(), out = [];
@@ -1123,7 +1123,7 @@ function fillDatalists(){
   const opt = a => a.map(v => '<option value="'+esc(v)+'">').join('');
   const sites = activeSites(); db.records.forEach(r => { if(r.site && !sites.includes(r.site)) sites.push(r.site); });
   $('#dl-site').innerHTML = opt(sites);
-  $('#dl-worker').innerHTML = opt(candidates('person'));
+  $('#dl-worker').innerHTML = opt(candidates('inspector'));
   $('#dl-equip').innerHTML = opt(candidates('equip'));
 }
 
@@ -1195,7 +1195,10 @@ function recCands(kind){
   return [...m].sort((a, b) => b[1]-a[1]);
 }
 function candidates(kind){
-  const rc = recCands(kind); let l = histCands(kind);
+  const rc = recCands(kind);
+  const scoped = siteCandidates(kind);
+  if(scoped) return [...new Set(scoped.concat(rc.map(([name]) => name)))];
+  let l = histCands(kind);
   if(['person','inspector','reviewer'].includes(kind)) return [...new Set(l.concat(rc.map(x => x[0])))];
   const n = new Map(rc); l = [...new Set(rc.map(x => x[0]).concat(l))];
   const best = new Map(); l.forEach(v => { const k = sameKeyOf(v), b = best.get(k); if(b===undefined || (n.get(v)||0)>(n.get(b)||0)) best.set(k, v); });   /* 書き方違いは、記録でいちばん多い方だけ出す */
@@ -1219,53 +1222,317 @@ function histCands(kind){
 const MASTER_FIELDS = {
   machineName:'機械名称', usePlace:'点検場所', site:'現場名称', inspector:'点検者', reviewer:'確認者'
 };
+const MACHINE_GROUPS = [
+  ['車両', [
+    ['ダンプ', ['ダンプトラック'], /ダンプ/],
+    ['吸引車', ['吸引車'], /吸引|バキューム/],
+    ['散水車', ['散水車'], /散水/],
+    ['トラック', ['平ボディトラック','軽トラック'], /トラック|平ボディ|セルフローダー/],
+    ['高所作業車', ['高所作業車'], /高所作業車/]
+  ]],
+  ['重機', [
+    ['掘削機', ['バックホウ','ミニバックホウ'], /バックホウ|ショベル|ユンボ/],
+    ['整地機械', ['ブルドーザー','モーターグレーダー'], /ブルドーザ|グレーダ/],
+    ['積込機械', ['ホイールローダー'], /ローダ/]
+  ]],
+  ['転圧機械', [
+    ['ローラー', ['転圧ローラー','振動ローラー','タイヤローラー'], /ローラ/],
+    ['プレート', ['プレートコンパクター'], /プレート|コンパクタ/],
+    ['ランマー', ['タンピングランマー'], /ランマ/]
+  ]],
+  ['はつり機械', [
+    ['ブレーカー', ['油圧ブレーカー','電動ブレーカー','エアブレーカー'], /ブレーカ|はつり|ハツリ/],
+    ['チッパー', ['チッピングハンマー'], /チッパ|チッピング/],
+    ['削岩機', ['削岩機'], /削岩/]
+  ]],
+  ['クレーン', [
+    ['積載型クレーン', ['積載型クレーン'], /積載型|ユニック|クレーン付/],
+    ['ラフタクレーン', ['ラフタクレーン'], /ラフタ|ラフテレ/],
+    ['クローラークレーン', ['クローラークレーン'], /クローラ.*クレーン/],
+    ['その他のクレーン', [], /クレーン/]
+  ]],
+  ['設備機械', [
+    ['発電・溶接', ['発電機','エンジンウェルダ','アーク溶接機'], /発電|溶接|ウェルダ|ウエルダ/],
+    ['コンプレッサー', ['コンプレッサー'], /コンプレッサ/],
+    ['ポンプ', ['水中ポンプ','ロータリーポンプ'], /ポンプ/],
+    ['ミキサー', ['グラウトミキサー'], /ミキサ/],
+    ['換気・送風', ['送風機'], /換気|送風/]
+  ]]
+];
+const MACHINE_DEFAULTS = MACHINE_GROUPS.flatMap(([major, groups]) =>
+  groups.flatMap(([minor, names]) => names.map(name => ({ major, minor, name }))));
+function classifyMachine(name){
+  const exact = MACHINE_DEFAULTS.find(x => x.name===name);
+  if(exact) return exact;
+  const normalized = name.normalize('NFKC');
+  const rules = MACHINE_GROUPS.slice().sort(([a], [b]) => Number(b==='クレーン')-Number(a==='クレーン'));
+  for(const [major, subs] of rules){
+    const hit = subs.find(([, , match]) => match.test(normalized));
+    if(hit) return { major, minor:hit[0], name };
+  }
+  return { major:'その他', minor:'未分類', name };
+}
+function machineCatalog(){
+  if(Array.isArray(db.machineCatalog)) return db.machineCatalog;
+  const names = Array.isArray(db.choices?.machineName) ? db.choices.machineName :
+    MACHINE_DEFAULTS.map(x => x.name).concat((master().equipment||[]).map(x => x.name));
+  return [...new Set(names.filter(Boolean))].map(classifyMachine);
+}
 function masterValues(kind){
+  if(kind==='machineName') return machineCatalog().map(x => x.name);
   if(Object.hasOwn(db.choices||{}, kind)) return db.choices[kind];
   const m = master();
-  if(kind==='machineName') return [...new Set([
-    ...Object.values(DEFAULT_MACHINES), 'バックホウ','ブルドーザー','ホイールローダー','転圧ローラー',
-    '高所作業車','発電機','コンプレッサー','水中ポンプ',
-    ...(m.equipment||[]).map(e => e.name)
-  ].filter(Boolean))];
   if(kind==='usePlace') return ['作業ヤード','資材置場','掘削箇所','発進立坑','到達立坑','坑内','車両出入口'];
   if(kind==='site') return (m.sites||[]).filter(s => s.active!==false).map(s => s.name).filter(Boolean);
   return activeWorkers().filter(Boolean);
 }
-let masterTab = 'machineName';
+const scopedFields = ['usePlace','inspector','reviewer'];
+function siteCandidates(kind, site=nowSite()){
+  if(kind==='mplace' || kind.startsWith('place:')) kind = 'usePlace';
+  if(!scopedFields.includes(kind) || !Object.hasOwn(db.siteCatalog||{}, site)) return null;
+  const values = db.siteCatalog[site][kind];
+  return Array.isArray(values) ? values : null;
+}
+function companySites(){
+  return [...new Set((cloudCfg().list||[]).map(x => x.name).concat(cloudSites(), masterValues('site')).filter(Boolean))];
+}
+function freeSites(){
+  const company = new Set(companySites());
+  return [...new Set([...(db.localSites||[]), ...Object.keys(db.siteCatalog||{}), ...db.records.map(r => r.site)])]
+    .filter(x => x && !company.has(x));
+}
+function addSitePlaces(site, names){
+  if(!site) return;
+  const config = Object.hasOwn(db.siteCatalog||{}, site) ? db.siteCatalog[site] : {};
+  const places = config.usePlace||[], keys = new Set(places.map(sameKeyOf));
+  const add = names.map(v => String(v||'').trim()).filter(name => {
+    const key = sameKeyOf(name);
+    if(!key || keys.has(key)) return false;
+    keys.add(key); return true;
+  });
+  if(add.length) db.siteCatalog = { ...db.siteCatalog, [site]:{ ...config, usePlace:places.concat(add) } };
+}
+function rememberRecordPlaces(r){
+  const target = r.snap.target==='place' && !isMachine({...r.snap, id:r.tplId}) ? r.target : '';
+  addSitePlaces(r.site, [r.usePlace, target, ...(r.rows||[]).map(w => w.place)]);
+}
+function pickOptions(values, selected, empty){
+  return '<option value="">'+esc(empty)+'</option>'+values.map(v =>
+    '<option value="'+esc(v)+'"'+(v===selected?' selected':'')+'>'+esc(v)+'</option>').join('');
+}
+function machineFilters(rows, major, minor){
+  return '<label>大分類<select data-machine-major>'+pickOptions([...new Set(rows.map(x => x.major))], major, 'すべて')+
+    '</select></label><label>小分類<select data-machine-minor>'+
+    pickOptions([...new Set(rows.filter(x => !major || x.major===major).map(x => x.minor))], minor, 'すべて')+'</select></label>';
+}
+function machineFilterValues(root){
+  return { major:root.querySelector('[data-machine-major]').value, minor:root.querySelector('[data-machine-minor]').value };
+}
+function filteredMachines(rows, major, minor){
+  return rows.filter(x => (!major || x.major===major) && (!minor || x.minor===minor));
+}
+let masterTab = 'machineName', majorMaster = '車両', minorMaster = '', siteMasterMode = 'company', managedSite = '';
+const masterLines = s => [...new Set(s.split(/\r?\n/).map(x => x.trim()).filter(Boolean))];
+function saveMasterValue(key, value){
+  const prev = db[key];
+  db[key] = value;
+  if(save()) return true;
+  db[key] = prev;
+  return false;
+}
+function machineMasterHtml(){
+  const rows = machineCatalog();
+  if(!rows.some(x => x.major===majorMaster)) majorMaster = '';
+  if(!filteredMachines(rows, majorMaster, minorMaster).length) minorMaster = '';
+  return '<div class="card"><div class="grid">'+machineFilters(rows, majorMaster, minorMaster)+'</div>'+
+    '<div class="btns" style="margin:10px 0"><button class="btn pri" data-new-machine>＋ 機械名称を追加</button></div>'+
+    filteredMachines(rows, majorMaster, minorMaster).map(x => '<button type="button" class="tcard" style="width:100%;text-align:left" data-edit-machine="'+
+      esc(x.name)+'"><span><b>'+esc(x.name)+'</b><br><span class="muted">'+esc(x.major)+' ／ '+esc(x.minor)+'</span></span><span class="st">編集 ›</span></button>').join('')+
+    (rows.length ? '' : '<p class="muted">機械名称を登録してください。</p>')+'</div>';
+}
+function editMachine(name){
+  const rows = machineCatalog(), current = rows.find(x => x.name===name);
+  const initial = current || { name:'', major:majorMaster, minor:minorMaster };
+  const majors = [...new Set(MACHINE_GROUPS.map(([a]) => a).concat(rows.map(x => x.major), 'その他'))];
+  const list = (id, values) => '<datalist id="'+id+'">'+values.map(v => '<option value="'+esc(v)+'">').join('')+'</datalist>';
+  const w = openWin({ title:current ? '機械名称を編集' : '機械名称を追加', body:'<div class="grid">'+
+    '<label>大分類<input data-category="major" list="machine-edit-major" value="'+esc(initial.major)+'"></label>'+
+    '<label>小分類<input data-category="minor" list="machine-edit-minor" value="'+esc(initial.minor)+'"></label>'+
+    '<label>機械名称<input data-category="name" value="'+esc(initial.name)+'"></label></div>'+
+    list('machine-edit-major', majors)+'<datalist id="machine-edit-minor"></datalist>', buttons:[
+    { label:'やめる' }, ...(current ? [{ label:'削除', danger:true, fn:() => {
+      if(confirm('マスターから「'+current.name+'」を削除しますか？') &&
+        saveMasterValue('machineCatalog', rows.filter(x => x!==current))){ w.close(); renderMaster(); }
+    }}] : []), { label:'保存', pri:true, fn:() => {
+      const next = Object.fromEntries([...w.body.querySelectorAll('[data-category]')].map(i => [i.dataset.category, i.value.trim()]));
+      if(Object.values(next).some(x => !x)){ toast('大分類・小分類・機械名称を入れてください'); return; }
+      if(rows.some(x => x!==current && x.name===next.name)){ toast('同じ機械名称が登録済みです'); return; }
+      if(!saveMasterValue('machineCatalog', current ? rows.map(x => x===current ? next : x) : rows.concat(next))) return;
+      majorMaster = next.major; minorMaster = next.minor; w.close(); renderMaster(); toast('機械名称を保存しました');
+    }}] });
+  const draw = () => {
+    const major = w.body.querySelector('[data-category=major]').value.trim();
+    const builtIn = MACHINE_GROUPS.find(([k]) => k===major);
+    w.body.querySelector('#machine-edit-minor').innerHTML = [...new Set((builtIn ? builtIn[1].map(([k]) => k) : [])
+      .concat(rows.filter(x => x.major===major).map(x => x.minor)))].map(k => '<option value="'+esc(k)+'">').join('');
+  };
+  w.body.querySelector('[data-category=major]').addEventListener('input', draw); draw();
+}
+function siteMasterHtml(){
+  const company = siteMasterMode==='company', sites = company ? companySites() : freeSites();
+  if(!sites.includes(managedSite)){
+    managedSite = sites.includes(ctx().site) ? ctx().site : sites[0]||'';
+  }
+  return '<div class="card"><div class="ttabs subtabs" role="tablist" aria-label="現場の種類">'+
+    tabButton('会社の現場', 'data-site-kind','company',company)+tabButton('自由記入の現場','data-site-kind','free',!company)+'</div>'+
+    '<div class="grid" style="margin-top:10px"><label>現場名称<select id="master-site">'+pickOptions(sites,managedSite,'現場を選ぶ')+'</select></label>'+
+    (!company ? '<div><label>新しい現場名称<input id="master-site-new"></label><button class="btn sm" id="master-add-site">現場を追加</button></div>' : '')+'</div>'+
+    (company ? '<details style="margin-top:10px"><summary>会社の候補を編集</summary>'+masterTextarea('site')+'</details>' : '')+'</div>'+
+    (managedSite ? '<div class="card"><h2>'+esc(managedSite)+'</h2><div class="grid">'+scopedFields.map(kind =>
+      '<label>'+esc(MASTER_FIELDS[kind])+'<textarea rows="4" data-site-values="'+kind+'" placeholder="1行に1件">'+
+      esc((siteCandidates(kind,managedSite)||[]).join('\n'))+'</textarea></label>').join('')+'</div>'+
+      gasSiteHtml(managedSite)+
+      '<div class="btns" style="margin-top:8px"><button class="btn pri" id="master-site-save">現場の設定を保存</button></div></div>' : '');
+}
+function gasSiteSettings(site){
+  const data = Object.hasOwn(db.siteCatalog||{}, site) ? db.siteCatalog[site] : null;
+  return { off:[], extra:[], checks:[], ...data?.gas };
+}
+function gasBaseCols(){
+  return (tplById('gas')?.measure?.cols||[]);
+}
+function measureForSite(t, site){
+  if(t.id!=='gas') return t.measure;
+  const settings = gasSiteSettings(site);
+  const cols = (t.measure?.cols||[]).filter(c => !settings.off.includes(c.key)).concat(settings.extra);
+  return cols.length ? { ...t.measure, cols } : null;
+}
+function sectionsAtSite(t, site){
+  const checks = t.id==='gas' ? gasSiteSettings(site).checks : [];
+  return checks.length ? t.sections.concat([{ title:'現場独自の点検項目', items:checks }]) : t.sections;
+}
+function gasCheckHtml(it){
+  return '<div class="grid" data-extra-check="'+esc(it.id)+'"><label>点検項目名<input data-gas-check-text value="'+
+    esc(it.text||'')+'"></label><div style="align-self:end"><button type="button" class="btn sm" data-gas-remove>削除</button></div></div>';
+}
+function gasExtraHtml(c){
+  return '<div class="grid" data-extra-gas="'+esc(c.key)+'"><label>測定項目名<input data-gas-label value="'+esc(c.label||'')+'"></label>'+
+    '<label>単位<input data-gas-unit value="'+esc(c.unit||'')+'"></label>'+
+    '<div style="align-self:end"><button type="button" class="btn sm" data-gas-remove>削除</button></div></div>';
+}
+function gasSiteHtml(site){
+  const settings = gasSiteSettings(site);
+  return '<div id="site-gas" style="margin-top:14px"><h2 style="font-size:14px">酸素・有害ガスの測定項目</h2>'+
+    '<div class="chips">'+gasBaseCols().map(c => '<label class="chip"><input style="width:auto" type="checkbox" data-gas-standard="'+
+      esc(c.key)+'"'+(settings.off.includes(c.key)?'':' checked')+'> '+esc(c.label)+'</label>').join('')+'</div>'+
+    '<div id="site-gas-extra">'+settings.extra.map(gasExtraHtml).join('')+'</div>'+
+    '<button type="button" class="btn sm" data-gas-add>＋ 独自の測定項目を追加</button>'+
+    '<div id="site-gas-checks" style="margin-top:10px">'+settings.checks.map(gasCheckHtml).join('')+'</div>'+
+    '<button type="button" class="btn sm" data-gas-check-add>＋ 独自の点検項目（○×－）を追加</button></div>';
+}
+function readGasSite(){
+  return {
+    off:$$('[data-gas-standard]:not(:checked)').map(i => i.dataset.gasStandard),
+    extra:$$('[data-extra-gas]').map(row => ({ key:row.dataset.extraGas, label:row.querySelector('[data-gas-label]').value.trim(),
+      unit:row.querySelector('[data-gas-unit]').value.trim() })),
+    checks:$$('[data-extra-check]').map(row => ({ id:row.dataset.extraCheck,
+      text:row.querySelector('[data-gas-check-text]').value.trim(), kind:'check' }))
+  };
+}
+function masterTextarea(kind){
+  return '<p class="muted">候補を1行に1件ずつ入力してください。</p>'+
+    '<textarea id="master-values" aria-label="'+esc(MASTER_FIELDS[kind])+'の候補" rows="8">'+esc(masterValues(kind).join('\n'))+
+    '</textarea><div class="btns" style="margin-top:8px"><button class="btn pri" id="master-save">保存</button></div>';
+}
+function masterCanLeave(action){
+  const changed = $$('#v-master textarea').some(f => f.value!==f.defaultValue);
+  const gasChanged = $('#site-gas') && JSON.stringify(readGasSite())!==JSON.stringify(gasSiteSettings(managedSite));
+  return (!changed && !gasChanged) || confirm('保存していない設定があります。'+action+'ますか？');
+}
 function renderMaster(){
-  const name = MASTER_FIELDS[masterTab];
   $('#v-master').innerHTML = '<div class="ttabs" role="tablist" aria-label="マスターの種類">'+
     Object.entries(MASTER_FIELDS).map(([id, label]) => tabButton(label, 'data-master-tab', id, id===masterTab)).join('')+
-    '</div><div class="card"><p class="muted">候補を1行に1件ずつ入力してください。</p>'+
-    '<textarea id="master-values" aria-label="'+esc(name)+'の候補" rows="12">'+esc(masterValues(masterTab).join('\n'))+
-    '</textarea><div class="btns" style="margin-top:8px"><button class="btn pri" id="master-save">保存</button></div></div>';
+    '</div>'+(masterTab==='machineName' ? machineMasterHtml() : masterTab==='site' ? siteMasterHtml() :
+      '<div class="card">'+masterTextarea(masterTab)+'</div>');
   tabIntoView($('#v-master'));
 }
+$('#v-master').addEventListener('change', e => {
+  if(e.target.matches('[data-machine-major],[data-machine-minor]')){
+    const v = machineFilterValues($('#v-master'));
+    majorMaster = v.major; minorMaster = e.target.matches('[data-machine-major]') ? '' : v.minor;
+    renderMaster(); $('#v-master '+(e.target.matches('[data-machine-major]')?'[data-machine-major]':'[data-machine-minor]')).focus();
+  }
+  if(e.target.id==='master-site'){
+    if(!masterCanLeave('切り替え')){ e.target.value = managedSite; return; }
+    managedSite = e.target.value; renderMaster();
+  }
+});
 $('#v-master').addEventListener('click', e => {
-  const b = e.target.closest('[data-master-tab]');
-  const field = $('#master-values');
-  if(b){
-    if(b.dataset.masterTab===masterTab) return;
-    if(field.value!==field.defaultValue && !confirm('保存していない候補があります。切り替えますか？')) return;
-    masterTab = b.dataset.masterTab; renderMaster(); return;
+  const b = e.target.closest('[data-master-tab]'), mode = e.target.closest('[data-site-kind]');
+  if(b || mode){
+    if(b?.dataset.masterTab===masterTab || mode?.dataset.siteKind===siteMasterMode || !masterCanLeave('切り替え')) return;
+    if(b) masterTab = b.dataset.masterTab;
+    else { siteMasterMode = mode.dataset.siteKind; managedSite = ''; }
+    renderMaster(); return;
+  }
+  const edit = e.target.closest('[data-edit-machine],[data-new-machine]');
+  if(edit){ editMachine(edit.dataset.editMachine); return; }
+  if(e.target.id==='master-add-site'){
+    const site = $('#master-site-new').value.trim();
+    if(!site){ toast('現場名称を入れてください'); return; }
+    if(companySites().includes(site)){ toast('会社の現場に同じ名前があります'); return; }
+    if(!masterCanLeave('切り替え')) return;
+    if(!saveMasterValue('localSites', [...new Set([...(db.localSites||[]), site])])) return;
+    managedSite = site; renderMaster(); fillDatalists(); toast('現場を追加しました'); return;
+  }
+  if(e.target.closest('[data-gas-add]')){
+    $('#site-gas-extra').insertAdjacentHTML('beforeend', gasExtraHtml({ key:newId('gas') }));
+    $('#site-gas-extra').lastElementChild.querySelector('[data-gas-label]').focus(); return;
+  }
+  const del = e.target.closest('[data-gas-remove]');
+  if(e.target.closest('[data-gas-check-add]')){
+    $('#site-gas-checks').insertAdjacentHTML('beforeend', gasCheckHtml({ id:newId('gascheck') }));
+    $('#site-gas-checks').lastElementChild.querySelector('[data-gas-check-text]').focus(); return;
+  }
+  if(del){ del.closest('[data-extra-gas],[data-extra-check]').remove(); return; }
+  if(e.target.id==='master-site-save'){
+    const siteData = Object.hasOwn(db.siteCatalog||{}, managedSite) ? db.siteCatalog[managedSite] : {};
+    const next = { ...siteData };
+    $$('[data-site-values]').forEach(f => {
+      if(f.value!==f.defaultValue) next[f.dataset.siteValues] = masterLines(f.value);
+    });
+    const gas = readGasSite();
+    if(gas.extra.some(c => !c.label) || gas.checks.some(it => !it.text)){
+      toast('追加した項目の名前を入れてください'); return;
+    }
+    const labels = gasBaseCols().filter(c => !gas.off.includes(c.key)).concat(gas.extra).map(c => c.label);
+    if(new Set(labels).size!==labels.length){ toast('同じ測定項目名が登録されています'); return; }
+    if(gas.off.length || gas.extra.length || gas.checks.length || siteData.gas) next.gas = gas;
+    if(!saveMasterValue('siteCatalog', { ...db.siteCatalog, [managedSite]:next })) return;
+    renderMaster(); toast('現場の設定を保存しました'); return;
   }
   if(e.target.id!=='master-save') return;
-  const prev = db.choices;
-  db.choices = { ...prev, [masterTab]:[...new Set(field.value.split(/\r?\n/).map(s => s.trim()).filter(Boolean))] };
-  if(!save()){ db.choices = prev; return; }
+  if(!saveMasterValue('choices', { ...db.choices, [masterTab]:masterLines($('#master-values').value) })) return;
   renderMaster(); fillDatalists(); toast('候補を保存しました');
 });
 /* 候補の窓。選ぶか「書く」で決める。cb(値) */
 function pickText(title, kind, value, cb, stamped){   /* stamped：印も選べるようにする（true＝いま印が押してある） */
-  let del = false;
-  const w = openWin({ title, body:'<div class="pkl"></div><div class="hide" style="margin-top:12px" data-wr><input lang="ja" style="ime-mode:active" placeholder="ここに書いて「決定」"></div>', buttons:[
+  let del = false, chosenMajor = '', chosenMinor = '';
+  const classified = kind==='machineName';
+  const machineRows = () => {
+    const catalog = new Map(machineCatalog().map(x => [x.name,x]));
+    return [...new Set([...catalog.keys(), ...candidates(kind)])].map(name => catalog.get(name)||classifyMachine(name));
+  };
+  const filters = classified ? '<div class="grid" style="margin-bottom:10px" data-picker-machine></div>' : '';
+  const w = openWin({ title, body:filters+'<div class="pkl"></div><div class="hide" style="margin-top:12px" data-wr><input lang="ja" style="ime-mode:active" placeholder="ここに書いて「決定」"></div>', buttons:[
     { label:'やめる' },
     { label:'書く', fn:() => { w.body.querySelector('[data-wr]').classList.remove('hide'); w.btns[1].classList.add('hide'); w.btns[2].classList.remove('hide'); const i = w.body.querySelector('[data-wr] input'); i.value = value||''; i.focus(); i.select(); } },
     { label:'決定', pri:true, fn:() => done(w.body.querySelector('[data-wr] input').value.trim()) } ] });
   w.btns[2].classList.add('hide');
   const st = stamped!==undefined, done = v => { if(bare(v)){ remember(kind, bare(v)); save(); } w.close(); cb(v); };
   const draw = () => {
-    const c = candidates(kind), h = (db.hist||{})[kind]||[];
+    const h = (db.hist||{})[kind]||[];
+    const c = classified ? filteredMachines(machineRows(), chosenMajor, chosenMinor).map(x => x.name) : candidates(kind);
     w.body.querySelector('.pkl').innerHTML = (c.length ? c.map(v => (st && !del ? '<button type="button" class="pc pst'+(stamped && v===value?' sel':'')+'" data-st="'+esc(v)+'"><img src="'+stampPreview(v)+'" alt="">'+esc(v)+'の印</button>' : '')+'<button type="button" class="pc'+(del && h.includes(v)?' del':v===value && !stamped?' sel':'')+'" data-v="'+esc(v)+'">'+esc(v)+(del && h.includes(v)?'　✕':'')+'</button>').join('') : '<span class="muted">まだ候補がありません。「書く」で入れると、次からここに出ます。</span>')
       + (value && !del ? '<button type="button" class="pc" data-clr>空欄にする</button>' : '') + (h.length ? '<button type="button" class="btn sm" data-del>'+(del?'整理を終わる':'候補を整理')+'</button>' : '');
   };
@@ -1278,6 +1545,17 @@ function pickText(title, kind, value, cb, stamped){   /* stamped：印も選べ�
     done((st ? PL : '')+b.dataset.v);
   };
   w.body.querySelector('[data-wr] input').addEventListener('keydown', e => { if(e.key==='Enter' && !e.isComposing) w.btns[2].click(); });
+  if(classified){
+    const controls = w.body.querySelector('[data-picker-machine]');
+    const populate = () => { controls.innerHTML = machineFilters(machineRows(), chosenMajor, chosenMinor); };
+    controls.onchange = e => {
+      const selected = machineFilterValues(controls);
+      chosenMajor = selected.major;
+      chosenMinor = e.target.matches('[data-machine-major]') ? '' : selected.minor;
+      populate(); draw(); controls.querySelector(e.target.matches('[data-machine-major]')?'[data-machine-major]':'[data-machine-minor]').focus();
+    };
+    populate();
+  }
   draw();
 }
 /* 時刻の欄。指の画面は端末の時刻選び、PC はキーボードで 830・8:30・8時30分 と打てる（2026-12-22 ユーザー要望） */
@@ -1440,8 +1718,7 @@ function show(v){
 $$('#tabs button').forEach(b => b.onclick = () => {
   if(view==='master'){
     if(b.dataset.v==='master') return;
-    if($('#master-values').value!==$('#master-values').defaultValue &&
-      !confirm('保存していない候補があります。移動しますか？')) return;
+    if(!masterCanLeave('移動')) return;
   }
   if(view==='form' && dirty && !confirm('保存していない入力があります。破棄して移動しますか？')) return;
   dirty = false; show(b.dataset.v);
@@ -1551,7 +1828,8 @@ function siteChoices(){
   const c = cloudCfg(), out = [], add = (name, mark) => { if(name && !out.some(x => x.name===name)) out.push({ name, mark }); };
   (c.list||[]).forEach(x => add(x.name, '共有'));
   cloudSites().forEach(n => add(n, '共有'));
-  activeSites().concat(db.records.map(r => r.site)).forEach(n => add(n, 'この端末だけ'));
+  masterValues('site').forEach(n => add(n, '会社の現場'));
+  freeSites().forEach(n => add(n, '自由記入'));
   return out;
 }
 /* 指の画面は、会社のフォルダにつないでいなくても候補の窓で選ぶ（iPhone の Chrome は打つ欄の候補＝datalist を出さない・2026-12-21） */
@@ -1594,7 +1872,14 @@ $('#h-spop').onclick = e => {
   const b = e.target.closest('[data-site]'); if(!b) return;
   $('#h-site').value = b.dataset.site; spShow(false); $('#h-site').dispatchEvent(new Event('change'));
 };
-$('#h-site').addEventListener('change', () => { siteTyping = false; siteChosen(ctx().site); });
+$('#h-site').addEventListener('change', () => {
+  siteTyping = false;
+  const site = ctx().site;
+  if(site && !companySites().includes(site) && !(db.localSites||[]).includes(site)){
+    saveMasterValue('localSites', [...(db.localSites||[]), site]);
+  }
+  siteChosen(site);
+});
 document.addEventListener('pointerdown', e => { if(spOpen() && !e.target.closest('#h-sitewrap')) spShow(false); });
 document.addEventListener('keydown', e => { if(e.key==='Escape' && spOpen()) spShow(false); });
 let weatherAuto = false;   /* 天候を日誌から自動で入れたか */
@@ -1808,18 +2093,23 @@ function targetsFor(site, id){
   return [...options.values()];
 }
 function writeTarget(r){
-  const prev = db.targets;
+  const prev = db.targets, prevSites = db.siteCatalog;
   db.targets = (prev||[]).filter(x => !(x.site===r.site && x.tplId===r.tplId && sameKeyOf(x.target)===sameKeyOf(r.target)));
   db.targets.push({ site:r.site, tplId:r.tplId, target:r.target, variant:r.variant||'',
     machineName:r.machineName, lno:r.lno, capacity:r.capacity, usePlace:r.usePlace });
+  addSitePlaces(r.site, [r.machineName!=null ? r.usePlace : r.target]);
   if(save()) return true;
-  db.targets = prev; return false;
+  db.targets = prev; db.siteCatalog = prevSites; return false;
 }
 function openTargetRegister(t, c, done){
   const machine = isMachine(t), label = machine ? '機械を登録' : '点検箇所を登録';
   const field = (name, id, value='') => '<label>'+name+'<input data-reg="'+id+'" value="'+esc(value)+'"></label>';
-  const body = machine ? field('機械名称','machineName', DEFAULT_MACHINES[t.id]||'')+
-    field('能力','capacity')+field('管理番号・リース№','lno')+field('使用場所','usePlace') : field(targetLabel(t),'target');
+  const placeLabel = targetLabel(t);
+  const picker = (kind, key, label, value='') => '<div><label>'+esc(label)+'</label>'+
+    pkField(kind, 'data-reg="'+key+'"', value, '', label)+'</div>';
+  const body = machine ? picker('machineName','machineName','機械名称', DEFAULT_MACHINES[t.id]||'')+
+    field('能力','capacity')+field('管理番号・リース№','lno')+picker('usePlace','usePlace','使用場所') :
+    picker('place:'+t.id,'target',placeLabel);
   const w = openWin({ title:label, body:'<div class="grid">'+body+'</div>', buttons:[
     { label:'やめる' }, { label:'登録して点検', pri:true, fn:() => {
       const data = Object.fromEntries([...w.body.querySelectorAll('[data-reg]')].map(i => [i.dataset.reg, i.value.trim()]));
@@ -1854,7 +2144,7 @@ function goTarget(id, c, target, back){
 let cur = null, dirty = false;
 function newRecord(tplId, target, c=ctx(), back='home'){
   cur = makeRecord(tplId, { ...c, target });
-  if(cur.snap.measure) cur.rows.push(blankRow());
+  if(cur.snap.measure) cur.rows.push(blankRow(tplId==='gas' ? '' : nowHM()));
   dirty = false; formBack = back; dupAsked = ''; renderForm(); show('form'); checkDupNow();
   if(msalAcc && cloudOn() && navigator.onLine!==false){ const me = cur; syncAll(true).then(() => { if(cur===me) checkDupNow(); }); }   /* ほかの端末で付けた記録を受け取ってから、もう一度確かめる */
 }
@@ -1865,7 +2155,7 @@ function makeRecord(tplId, c){
   const fields = machine ? (known || (c.target ? machineFields(c) :
     { machineName:DEFAULT_MACHINES[tplId]||'', capacity:'' })) : null;
   const target = c.target || (machine ? machineTarget(fields) : '');
-  const snap = clone({ name:t.name, law:t.law, target:t.target, targetLabel:t.targetLabel, targetPh:t.targetPh, signers:t.signers, sections:liveSecs(t.sections), measure:t.measure,
+  const snap = clone({ name:t.name, law:t.law, target:t.target, targetLabel:t.targetLabel, targetPh:t.targetPh, signers:t.signers, sections:liveSecs(sectionsAtSite(t, c.site)), measure:measureForSite(t, c.site),
                        equipment:machine, variantLabel:t.variantLabel, variants:t.variants, multi:t.multi, noVariant:t.noVariant, sectionsAll: t.variants && t.variants.length ? liveSecs(t.sections) : undefined });
   let variant = '';
   if(snap.variants && snap.variants.length){
@@ -1885,7 +2175,7 @@ function openRecord(id, back){
   const r = db.records.find(x => x.id===id); if(!r) return;
   cur = clone(r); cur.snap.sections = viewSecs(cur.snap); dirty = false; formBack = back || 'home'; renderForm(); show('form');
 }
-function blankRow(){ return { time:nowHM(), place:'', pos:'', vals:{}, g:newId('g'), auto:1 }; }   /* auto＝初めから出ている空の行。保存には残さない */
+function blankRow(time=nowHM()){ return { time, place:'', pos:'', vals:{}, g:newId('g'), auto:1 }; }   /* auto＝初めから出ている空の行。保存には残さない */
 /* 測定値は「表」に分かれる（Vr007）。1回の測定＝1つの表：時刻と測定場所は表で1つ、行は位置（上・中・下…）。
    記録の中では今までどおり rows に1行ずつ並べ、同じ表の行は g（表の番号）・時刻・測定場所が同じ。g の無い前の記録は時刻と場所でまとめる */
 const MPOS = ['上','中','下','坑内','切羽'];   /* 位置の初めからある候補。自由に書けて、書いた言葉も次から候補に出る */
@@ -1915,7 +2205,7 @@ function measTable(cols, rs, no){
 const answered = (r, id) => !!((r.ans||{})[id]||{}).v || ((r.nums||{})[id]??'')!=='';
 function tplDiff(r){
   const t = tplById(r.tplId); if(!t || ((t.variants||[]).length && !r.variant)) return null;
-  const secs = liveSecs((t.variants||[]).length ? sectionsFor(t, r.variant) : t.sections), now = new Set(secs.flatMap(x => x.items.map(it => it.id))), old = new Set(allItems(r.snap).map(it => it.id));
+  const secs = liveSecs((t.variants||[]).length ? sectionsFor(t, r.variant) : sectionsAtSite(t, r.site)), now = new Set(secs.flatMap(x => x.items.map(it => it.id))), old = new Set(allItems(r.snap).map(it => it.id));
   return { secs, del:[...old].filter(id => !now.has(id) && !answered(r, id)), add:[...now].filter(id => !old.has(id)) };
 }
 function fitTpl(r){
@@ -2015,7 +2305,7 @@ function renderForm(){
     h += '</div>';
   });
 
-  if(s.measure){ h += '<div class="card"><div class="sech"><h3>測定値</h3><span class="muted">1つの測定場所に、時刻をいくつでも足せます</span></div><div id="f-measure"></div><button class="btn" id="f-addtbl" style="width:100%;margin-bottom:8px">＋ 別の測定場所を足す</button>'
+  if(s.measure){ h += '<div class="card"><div class="sech"><h3>測定値</h3><span class="muted">場所ごとに時刻を追加できます</span></div><div id="f-measure"></div><button class="btn" id="f-addtbl" style="width:100%;margin-bottom:8px">＋ 測定場所を追加・登録</button>'
     + '<p class="muted">'+s.measure.cols.map(c => esc(c.label)+'：'+esc(limitText(c)||'基準なし')).join('　')+'</p></div>'; }
 
   h += '<div class="card"><h3 style="font-size:14px;margin:0 0 6px">特記事項・処置</h3><textarea data-f="remarks" placeholder="不具合の内容、処置、連絡先など">'+esc(r.remarks)+'</textarea></div>';
@@ -2126,12 +2416,37 @@ function measPlaces(gs){
   const m = new Map(); gs.forEach((x, i) => { const k = sameKeyOf(x.place)||'\u0001'+i; if(!m.has(k)) m.set(k, { place:x.place, gs:[] }); m.get(k).gs.push(x); });
   return [...m.values()].map(p => (p.gs.sort((a, b) => (a.time||'99').localeCompare(b.time||'99')), p));
 }
+const GAS_ENTRY_TIME = '入坑・入孔前の測定時刻';
+function addMeasurementPlace(){
+  const r = cur, w = openWin({ title:'測定場所を追加・登録', body:'<label>測定場所</label>'+
+    pkField('mplace', 'data-measure-place', '', '例：発進立坑 No.1', '測定場所'), buttons:[
+    { label:'やめる' }, { label:'追加・登録', pri:true, fn:() => {
+      const place = w.body.querySelector('[data-measure-place]').value.trim();
+      if(!place){ toast('測定場所を入れてください'); return; }
+      if(r.rows.some(x => x.place && sameKeyOf(x.place)===sameKeyOf(place))){
+        toast('この点検表に追加済みの測定場所です'); return;
+      }
+      const old = db.siteCatalog;
+      addSitePlaces(r.site, [place]);
+      if(db.siteCatalog!==old && !save()){ db.siteCatalog = old; return; }
+      const gs = measGroups(r.rows), last = gs[gs.length-1];
+      const waiting = gs.find(g => !g.place && !g.idx.some(i => hasVals(r.rows[i])));
+      if(waiting) waiting.idx.forEach(i => { r.rows[i].place = place; });
+      else {
+        const g = newId('g'), positions = last ? last.idx.map(i => r.rows[i].pos||'') : [''];
+        positions.forEach(pos => r.rows.push({ time:'', place, pos, vals:{}, g, auto:1 }));
+      }
+      dirty = true; w.close(); renderMeasure(); updateProgress(); toast('測定場所を現場マスターに登録しました');
+    }}] });
+}
 /* 同じ測定場所に、時刻をまとめて足す */
 function addTimes(p){
+  if(!p.place.trim()){ toast('先に測定場所を入れてください'); return; }
+  const timeLabel = cur.tplId==='gas' ? GAS_ENTRY_TIME : '測定時刻';
   const have = new Set(p.gs.map(x => x.time)), sel = new Set(), cnt = new Map(), pos = p.gs[0].idx.map(i => cur.rows[i].pos||'');
   ['08:00','10:00','13:00','15:00'].forEach(t => cnt.set(t, 1)); db.records.forEach(r => { if(r.site===cur.site) measGroups(r.rows).forEach(x => { if(x.time) cnt.set(x.time, (cnt.get(x.time)||0)+1); }); });
   const base = [...cnt].sort((a, b) => b[1]-a[1]).slice(0, 10).map(x => x[0]);
-  const w = openWin({ title:(p.place||'測定場所')+'：時刻を足す', width:520, body:'<p style="margin-top:0">足す時刻を押して選んでください。いくつでも選べます。</p><div class="pkl" data-ts></div>'
+  const w = openWin({ title:p.place+'の'+timeLabel+'を追加', width:520, body:'<p style="margin-top:0">足す時刻を押して選んでください。いくつでも選べます。</p><div class="pkl" data-ts></div>'
     + '<div style="margin-top:14px"><label>ほかの時刻（空けて並べると、まとめて入ります）</label><div style="display:flex;gap:8px"><input data-in '+(COARSE ? 'type="time"' : 'placeholder="例 830 1015 1330"')+' style="font-size:20px"><button type="button" class="btn" data-ad>追加</button></div></div>',
     buttons:[{ label:'やめる' }, { label:'決定', pri:true, fn:() => {
       if(I.value.trim() && !take()) return; if(!sel.size){ toast('時刻を選んでください'); return; }
@@ -2147,13 +2462,13 @@ function addTimes(p){
   draw();
 }
 function renderMeasure(){
-  const m = cur.snap.measure; if(!cur.rows.length) cur.rows.push(blankRow());
+  const m = cur.snap.measure; if(!cur.rows.length) cur.rows.push(blankRow(cur.tplId==='gas' ? '' : nowHM()));
   const seen = new Set(); measGroups(cur.rows).forEach(x => { let g = cur.rows[x.idx[0]].g; if(!g || seen.has(g)) g = newId('g'); seen.add(g); x.idx.forEach(i => { cur.rows[i].g = g; }); });
   /* 測定場所ごとに1つの枠。中に時刻をいくつでも並べる（2026-12-22 ユーザー要望） */
   const gs = measGroups(cur.rows), pl = measPlaces(gs);
   $('#f-measure').innerHTML = pl.map((p, n) => '<div class="mt"><div class="mth"><b>場所'+(n+1)+'</b><div class="pl'+(p.place ? '' : ' need')+'"><label>測定場所</label>'+pkField('mplace', 'data-gl="'+esc(p.gs.map(x => cur.rows[x.idx[0]].g).join(' '))+'" data-tf="place"', p.place, '立坑名など', '測定場所')+'</div></div>'
-    + p.gs.map(x => { const k = gs.indexOf(x); return '<div class="mtt"><div class="mth"><div class="tm"><label>時刻</label>'+timeField('data-tg="'+k+'" data-tf="time"', x.time)+'</div><div class="btns" style="margin-left:auto"><button class="btn sm" data-addrow="'+k+'">＋ 位置</button>'+(gs.length>1 ? '<button class="btn sm danger" data-deltbl="'+k+'">この時刻を消す</button>' : '')+'</div></div>'+measTable(m.cols, x.idx.map(i => cur.rows[i]), x.idx)+'</div>'; }).join('')
-    + '<button class="btn" data-addtime="'+n+'" style="width:100%;margin-top:8px">＋ この場所に時刻を足す（いくつでも）</button></div>').join('');
+    + p.gs.map(x => { const k = gs.indexOf(x); return '<div class="mtt"><div class="mth"><div class="tm"><label>'+(cur.tplId==='gas' ? GAS_ENTRY_TIME : '測定時刻')+'</label>'+timeField('data-tg="'+k+'" data-tf="time"', x.time)+'</div><div class="btns" style="margin-left:auto"><button class="btn sm" data-addrow="'+k+'">＋ 位置</button>'+(gs.length>1 ? '<button class="btn sm danger" data-deltbl="'+k+'">この時刻を消す</button>' : '')+'</div></div>'+measTable(m.cols, x.idx.map(i => cur.rows[i]), x.idx)+'</div>'; }).join('')
+    + '<button class="btn" data-addtime="'+n+'" style="width:100%;margin-top:8px">＋ この場所に'+(cur.tplId==='gas' ? GAS_ENTRY_TIME : '測定時刻')+'を追加</button></div>').join('');
 }
 function updateProgress(){
   if(!allItems(cur.snap).length && (cur.snap.variants||[]).length && !cur.variant){ $('#f-prog').innerHTML = '<span class="badge b-none">未点検</span>'; return; }
@@ -2200,10 +2515,7 @@ $('#v-form').addEventListener('click', e => {
   const ag = t.closest('[data-addrow]'); if(ag){ const x = measGroups(cur.rows)[+ag.dataset.addrow], rs = x.idx.map(i => cur.rows[i]); cur.rows.splice(x.idx[x.idx.length-1]+1, 0, { time:x.time, place:x.place, pos:nextPos(rs), vals:{}, g:rs[0].g }); dirty = true; renderMeasure(); return; }
   const dg = t.closest('[data-deltbl]'); if(dg){ const x = measGroups(cur.rows)[+dg.dataset.deltbl]; if(x.idx.some(i => hasVals(cur.rows[i])) && !confirm([x.time, x.place].filter(Boolean).join(' ')+' の測定値を消しますか？')) return; cur.rows = cur.rows.filter((_, i) => !x.idx.includes(i)); dirty = true; renderMeasure(); updateProgress(); return; }
   const at = t.closest('[data-addtime]'); if(at){ addTimes(measPlaces(measGroups(cur.rows))[+at.dataset.addtime]); return; }
-  if(t.id==='f-addtbl'){   /* 前の表と同じ位置の行を、値は空で用意する */
-    const gs = measGroups(cur.rows), last = gs[gs.length-1], g = newId('g'), tm = nowHM();
-    (last ? last.idx.map(i => cur.rows[i].pos||'') : ['']).forEach(pos => cur.rows.push({ time:tm, place:'', pos, vals:{}, g })); dirty = true; renderMeasure();
-    const b = $('#f-measure').lastElementChild; b.scrollIntoView({ block:'center' }); return; }
+  if(t.id==='f-addtbl'){ addMeasurementPlace(); return; }
   if(t.id==='f-back'){ if(dirty && !confirm('保存していない入力があります。破棄して戻りますか？')) return; dirty = false; show(formBack); return; }
   if(t.id==='f-save'){ saveRecord(); return; }
   if(t.id==='f-copy'){ if(dirty) saveRecord(true); openCopy(); return; }
@@ -2359,8 +2671,10 @@ function saveRecord(silent){
   const i = db.records.findIndex(x => x.id===r.id);
   const copy = clone(r);
   if(i>=0) db.records[i] = copy; else db.records.push(copy);
+  const oldSites = db.siteCatalog;
+  rememberRecordPlaces(copy);
   markDirty(copy.id, copy.site);
-  if(!save()) return;
+  if(!save()){ db.siteCatalog = oldSites; return; }
   cloudSoon();
   dirty = false;
   if(!silent){ toast(s.st==='ng' ? '保存しました（異常あり：処置と連絡を忘れずに）' : s.st==='inc' ? '保存しました（未記入があります）' : '保存しました'); show(formBack); }
@@ -2495,6 +2809,20 @@ function monthData(){
   const hasV = t.variants && t.variants.length, variant = hasV ? $('#m-variant').value : '', shift = $('#m-shift').value;
   const recs = db.records.filter(r => r.tplId===t.id && r.site===site && r.date.startsWith(ym) && (!shift || r.shift===shift) && (!target || target==='*' || r.target===target) && (!hasV || recVar(t, r)===variant))
     .sort((a,b) => (a.date+a.updated).localeCompare(b.date+b.updated));
+  if(t.id==='gas'){
+    t.sections = sectionsAtSite(t, site);
+    const historical = new Map();
+    const hasItem = new Set(allItems(t).map(it => it.id));
+    recs.forEach(r => allItems(r.snap).forEach(it => {
+      if(it.id.startsWith('gascheck') && !hasItem.has(it.id) && answered(r,it.id)) historical.set(it.id,it);
+    }));
+    if(historical.size) t.sections = t.sections.concat({ title:'過去の現場独自の点検項目', items:[...historical.values()] });
+    const current = measureForSite(t, site), cols = new Map((current?.cols||[]).map(c => [c.key,c]));
+    recs.forEach(r => (r.snap.measure?.cols||[]).forEach(c => {
+      if(!cols.has(c.key) && (r.rows||[]).some(w => (w.vals[c.key]??'')!=='')) cols.set(c.key,c);
+    }));
+    t.measure = cols.size ? { ...current, cols:[...cols.values()] } : null;
+  }
   if(hasV) t = Object.assign({}, t, { sections: sectionsFor(t, variant) });   /* その方式の区分だけ並べる */
   /* 使わない項目は出さない。ただし、その月に記入がある項目は出す */
   const used = it => recs.some(r => ((r.ans||{})[it.id]||{}).v || ((r.nums||{})[it.id]??'')!=='');
@@ -2681,8 +3009,14 @@ function measForm(d){
   }
   return { F, H, two, n:Math.max(H[0].length, H[1].length) };
 }
-/* 月の中で使っている測定値の列だけ出す（はじめの2つ＝酸素・硫化水素はいつも）。編集では全部 */
-const formCols = (d, all) => d.form.F.filter((f, i) => !f.col || all || i<4 || d.rows.some(({ rw }) => (rw.vals[f.col.key]??'')!==''));
+/* 現場設定があるガス点検は、有効な列と保存済みの値がある列をすべて出す */
+const formCols = (d, all) => d.form.F.filter((f, i) => !f.col || all ||
+  (d.t.id==='gas' && (gasSiteSettings(d.site).off.length || gasSiteSettings(d.site).extra.length)) ||
+  i<4 || d.rows.some(({ rw }) => (rw.vals[f.col.key]??'')!==''));
+function monthMeasureCols(d, rec){
+  if(d.t.id!=='gas') return d.t.measure.cols;
+  return (rec ? rec.snap.measure : measureForSite(tplById('gas'), d.site))?.cols||[];
+}
 /* その日の測定者（si=0）・確認者（si=1）。印鑑を押してあれば印影 */
 const daySigns = (d, day, si) => d.recs.filter(r => +r.date.slice(8)===day).map(r => (r.signs||[])[si]).filter(x => x && (x.name||x.img));
 function whoHtml(d, day, si){
@@ -2701,7 +3035,13 @@ function measFormHtml(d, mode){
     if(l.r===l.d0) x += '<td rowspan="'+l.dn+'"'+cl('dy', w===0 ? ' sun' : w===6 ? ' sat' : '')+(on ? ' data-mk="day" data-d="'+l.day+'"' : mode==='view' ? ' data-vday="'+l.day+'"' : '')+'>'+l.day+'日<br><small>'+W[w]+'</small></td>';
     if(l.r===l.g0) x += '<td rowspan="'+l.gn+'"'+cl('pc')+(on ? at('place')+(l.rw ? ' data-mk="row"'+own : blank) : '')+'>'+esc(l.label).replace(/（[^（）]+）$/, '<span class="ps">$&</span>')+'</td>';
     x += '<td'+cl('tm')+(on ? at('time')+(l.rw ? ' data-mk="row"'+own : blank) : '')+'>'+esc(l.rw ? (l.rw.time||'').replace(/^0/,'') : '')+'</td>';
-    cols.forEach(f => { const v = l.rw ? l.rw.vals[f.col.key]??'' : '', j = judgeNum(v, f.col); x += '<td'+cl('vl', j==='NG' ? ' x' : '')+(on ? at(f.k)+(l.rw ? ' data-mk="val:'+esc(f.col.key)+'"'+own : blank) : '')+'>'+esc(v)+'</td>'; });
+    const enabled = on ? new Set(monthMeasureCols(d, l.rec||d.byDay[l.day]).map(c => c.key)) : null;
+    cols.forEach(f => {
+      const v = l.rw ? l.rw.vals[f.col.key]??'' : '', j = judgeNum(v, f.col);
+      const edit = enabled?.has(f.col.key);
+      x += '<td'+cl('vl', j==='NG' ? ' x' : on && !edit ? ' fut' : '')+
+        (edit ? at(f.k)+(l.rw ? ' data-mk="val:'+esc(f.col.key)+'"'+own : blank) : '')+'>'+esc(v)+'</td>';
+    });
     if(l.r===l.wh.r0) x += '<td rowspan="'+l.wh.n+'"'+cl('wh')+(on ? at('who')+' data-mk="s:'+l.wh.si+'"' : '')+'>'+whoHtml(d, l.day, l.wh.si)+'</td>';
     return x;
   });
@@ -2841,7 +3181,7 @@ const monthApply = (day, fn, recId) => monthApplyMany([{ day, fn, recId }]);
 /* 何日分かをまとめて直す。保存・元に戻すは1回分 */
 function monthApplyMany(jobs){
   const d = monthData(); if(!d || !jobs.length) return false;
-  const back = db.records.slice(), undo = [], other = []; let hist = null;
+  const back = db.records.slice(), backSites = db.siteCatalog, undo = [], other = []; let hist = null;
   for(const { day, fn, recId } of jobs){
     const date = d.ym+'-'+pad2(day); if(date > todayStr()){ toast('明日より先の日は入れられません'); continue; }
     const old = recId ? db.records.find(x => x.id===recId) : d.byDay[day];
@@ -2859,8 +3199,8 @@ function monthApplyMany(jobs){
   }
   if(other.length) toast(other.join('、')+'の記録があります。上の「'+(d.t.variantLabel||'方式')+'」を切り替えてください');
   if(!undo.length) return false;
-  rememberRec(hist); undo.forEach(u => markDirty(u.id, d.site));
-  if(!save()){ db.records = back; renderMonth(); return false; }
+  rememberRec(hist); undo.forEach(u => { markDirty(u.id, d.site); rememberRecordPlaces(db.records.find(r => r.id===u.id)); });
+  if(!save()){ db.records = back; db.siteCatalog = backSites; renderMonth(); return false; }
   mUndo.push(undo); if(mUndo.length>50) mUndo.shift();
   cloudSoon(); renderMonth(); return true;
 }
@@ -2908,7 +3248,7 @@ function gOpenWin(c){
   const d = monthData(), day = +c.dataset.d, mk = c.dataset.mk, r = d.byDay[day], md = mdText(day);
   if(mk==='day'){ dayMenu(d, day); return; }
   if(mk.startsWith('i:')){ const it = d.items.find(x => x.id===mk.slice(2)); if(it) cellEdit(d, day, it, r); return; }
-  if(mk.startsWith('s:')){ const si = +mk.slice(2); pickText(md+'　'+d.t.signers[si], 'person', r && r.signs[si] ? r.signs[si].name : '', v => { if(v[0]===ST && !r){ toast(NO_REC); return; } monthApply(day, x => setSign(x.signs, si, d.t.signers[si], v)); }, isStamp(r && r.signs[si])); return; }
+  if(mk.startsWith('s:')){ const si = +mk.slice(2); pickText(md+'　'+d.t.signers[si], signKind(d.t.signers[si], si), r && r.signs[si] ? r.signs[si].name : '', v => { if(v[0]===ST && !r){ toast(NO_REC); return; } monthApply(day, x => setSign(x.signs, si, d.t.signers[si], v)); }, isStamp(r && r.signs[si])); return; }
   if(mk==='time'){ pickInput(md+'　点検時刻', timeField('', '', 'font-size:20px'), r ? recTime(r) : nowHM(), v => v ? monthApply(day, x => { x.time = v; }) : (toast('時刻を入れてください'), false)); return; }
   if(mk==='meter'){ pickInput(md+'　アワメーター（h）', '<input inputmode="decimal" style="ime-mode:disabled;font-size:20px">', r ? r.meter : '', v => { v = toHalf(v); if(v && !/^\d+(\.\d+)?$/.test(v)){ toast('数字を入れてください'); return false; } return monthApply(day, x => { x.meter = v; }); }); return; }
   if(mk==='rem'){ pickInput(md+'　特記事項・処置', '<textarea lang="ja" style="ime-mode:active;min-height:120px" placeholder="不具合の内容、処置、連絡先など"></textarea>', r ? r.remarks : '', v => monthApply(day, x => { x.remarks = v; })); return; }
@@ -3014,7 +3354,7 @@ function gValS(d, p){
   const l = d.form ? gLn(p) : null, mk = d.form ? '' : gRows(d)[p.r], r = d.form ? (l && gFk(p)==='who' ? d.byDay[l.day] : null) : mk.startsWith('s:') ? d.byDay[p.c] : null;
   return r ? signVal((r.signs||[])[d.form ? l.wh.si : +mk.slice(2)]) : gVal(d, p);
 }
-const personItems = () => candidates('person').flatMap(n => [[ST+n, n, '印を押す', stampPreview(n)], [PL+n, n, '名前だけ']]).concat([['', '', '空欄にする']]);
+const personItems = names => names.flatMap(n => [[ST+n, n, '印を押す', stampPreview(n)], [PL+n, n, '名前だけ']]).concat([['', '', '空欄にする']]);
 /* 測定記録の形：空いている行に入れると測定が1つ増え、中身がすべて空になった行は消える */
 function gSetForm(list){
   const d = monthData(), jobs = {}, fresh = {}, gp = {}, act = gOwn(gs.a); let bad = 0, follow = null, noRec = 0;
@@ -3023,6 +3363,7 @@ function gSetForm(list){
     const p = gOwn(x); if(!gOk(d, p)) return;
     const l = gLn(p), k = gFk(p), v = gNorm(d, 'f:'+k, x.v), here = p.r===act.r && p.c===act.c, cur0 = d.byDay[l.day];
     if(v===undefined){ bad++; return; }
+    if(k.startsWith('v:') && !monthMeasureCols(d, l.rec||cur0).some(c => c.key===k.slice(2))) return;
     if(k==='who'){
       if(v[0]===ST && !cur0){ noRec = 1; return; }
       if(v || cur0) job(cur0, l.day).ops.push(y => { return setSign(y.signs, l.wh.si, d.t.signers[l.wh.si], v); });
@@ -3138,9 +3479,14 @@ function gOpen(how){
   const d = monthData(), p = gs.a, mk = gMk(d, p);
   if(d.form){
     const v = gVal(d, p), k = mk.slice(2);
+    const line = gLn(p);
+    if(k.startsWith('v:') && !monthMeasureCols(d, line.rec||d.byDay[line.day]).some(c => c.key===k.slice(2))) return;
     if(how!=='f2' && k.startsWith('v:')){ const it = gItem(d, mk); pickWheel(mdText(gLn(p).day)+'　'+it.label, it, v, x => gSet([{ r:p.r, c:p.c, v:x }])); return; }
     const c = how==='f2' || k==='time' ? [] : k==='who' ? [] : [...new Set(d.rows.map(x => rwLabel(x.rw)).concat(candidates('mplace')))].filter(Boolean);
-    if(k==='who' && how!=='f2' && candidates('person').length){ gDDopen(personItems(), gValS(d, p)); return; }
+    if(k==='who' && how!=='f2'){
+      const si = gLn(p).wh.si, names = candidates(signKind(d.t.signers[si], si));
+      if(names.length){ gDDopen(personItems(names), gValS(d, p)); return; }
+    }
     if(c.length) gDDopen(c.map(x => [x, x, '']).concat([['', '', '空欄にする']]), v); else gBegin('f2', v);
     return;
   }
@@ -3150,7 +3496,11 @@ function gOpen(how){
     gDDopen([['○','〇','良い'],['×','×','不具合あり'],['－','－','該当なし'],['','　','空欄にする'],[null,'✎','× の内容を書く…']], v); return;
   }
   if(how==='f2' && mk!=='gas' && mk!=='rem' && !(it && it.kind!=='num')){ gBegin('f2', gVal(d, p)); return; }
-  if(mk.startsWith('s:')){ if(candidates('person').length){ gDDopen(personItems(), gValS(d, p)); return; } gBegin('f2', gVal(d, p)); return; }
+  if(mk.startsWith('s:')){
+    const si = +mk.slice(2), names = candidates(signKind(d.t.signers[si], si));
+    if(names.length) gDDopen(personItems(names), gValS(d, p)); else gBegin('f2', gVal(d, p));
+    return;
+  }
   gOpenWin(gTd(p));
 }
 function gDDopen(items, now){
@@ -3310,7 +3660,9 @@ function dayMenu(d, day){
 }
 /* 測定値の1行（足す・直す） */
 function measureEdit(d, day, rec, ri, pl0){
-  const cols = d.t.measure.cols, isNew = !rec, g0 = rec ? measGroups(rec.rows).find(x => x.idx.includes(ri)) : null, pick = (x, k) => { const q = measGroups(x.rows).find(y => y.k===k); return q ? q.idx.map(i => x.rows[i]) : []; };
+  const cols = monthMeasureCols(d, rec||d.byDay[day]);
+  if(!cols.length){ toast('この日の測定項目がありません'); return; }
+  const isNew = !rec, g0 = rec ? measGroups(rec.rows).find(x => x.idx.includes(ri)) : null, pick = (x, k) => { const q = measGroups(x.rows).find(y => y.k===k); return q ? q.idx.map(i => x.rows[i]) : []; };
   const was = g0 ? JSON.stringify(pick(rec, g0.k)) : '', last = d.rows[d.rows.length-1], lastG = last ? pick(last.r, (last.rw.g||'')+'|'+(last.rw.time||'')+'|'+(last.rw.place||'')) : [];
   let rs = g0 ? clone(pick(rec, g0.k)) : (lastG.length ? lastG.map(x => x.pos||'') : ['']).map(pos => ({ pos, vals:{} }));   /* 新しい表は、前の表と同じ位置の行を用意する */
   const g = (rs[0]||{}).g || newId('g');
@@ -3807,7 +4159,8 @@ $('#s-wbgt-file').onchange = async e => {
 }));
 $('#s-wbgt-clear').onclick =() => { if(confirm('取り込んだWBGTデータを外しますか？')){ delete db.wbgt; save(); renderSet(); } };
 $('#s-export').onclick = () => {
-  const out = { app:'日常点検', ver:APP_VER, exported:new Date().toISOString(), records:db.records, tpls:db.tpls, plan:db.plan||{}, groups:db.groups, targets:db.targets, choices:db.choices };
+  const out = { app:'日常点検', ver:APP_VER, exported:new Date().toISOString(), records:db.records, tpls:db.tpls, plan:db.plan||{}, groups:db.groups, targets:db.targets, choices:db.choices,
+    machineCatalog:db.machineCatalog, localSites:db.localSites, siteCatalog:db.siteCatalog };
   download('日常点検バックアップ_'+todayStr()+'.json', new Blob([JSON.stringify(out)], { type:'application/json' }));
 };
 $('#s-import').onchange = e => readJsonFile(e.target, d => {
@@ -3821,7 +4174,13 @@ $('#s-import').onchange = e => readJsonFile(e.target, d => {
   let tadd = 0;
   (d.tpls||[]).forEach(t => { if(!db.tpls.some(x => x.id===t.id)){ db.tpls.push(t); tadd++; } });
   db.groups = { ...d.groups, ...db.groups };
+  if(Array.isArray(d.machineCatalog) && !Array.isArray(db.machineCatalog) && !Object.hasOwn(db.choices||{}, 'machineName')){
+    db.machineCatalog = d.machineCatalog;
+  }
   db.choices = { ...d.choices, ...db.choices };
+  db.localSites = [...new Set([...(db.localSites||[]), ...(d.localSites||[])])];
+  db.siteCatalog = Object.fromEntries([...new Set(Object.keys(d.siteCatalog||{}).concat(Object.keys(db.siteCatalog||{})))]
+    .map(site => [site, { ...d.siteCatalog?.[site], ...db.siteCatalog?.[site] }]));
   const targetKey = r => JSON.stringify([r.site, r.tplId, sameKeyOf(r.target||'')]);
   db.targets = [...new Map([...(d.targets||[]), ...(db.targets||[])].map(r => [targetKey(r), r])).values()];
   /* その日に点検する点検表の選び方：この端末で選んでいない日だけ入れる */
