@@ -781,7 +781,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <script src="vendor/msal-browser-4.30.0.min.js"></script>
 <script>
 'use strict';
-const BUILD = '2026-12-29 06:09:56';   /* build.py が作った日時を入れる */
+const BUILD = '2026-12-29 06:12:27';   /* build.py が作った日時を入れる */
 const APP_VER = 'Vr011';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
 /* build.py が 共通マスタ（現場・作業員・機械）で置き換える。公開用にビルドすると null */
 const EMBED = null;
@@ -953,18 +953,19 @@ const STD_TPLS = [
     ['ボルテックスブロアー（運転中）', ['異音・異常振動','圧力計の表示・安全弁（リリーフ弁）の作動','電流値（定格内か）','本体・モーターの過熱（触れてやけどしない措置）','空気漏れ・吹出口の風量'], ['ボルテックスブロアー'], 'vbr']
   ])
 ];
+/* 2026-12-29：「地山」を 地山（開削）・地山（立坑） の2つの大分類に分け、土留の方式を小分類のタブに。覆工板を大分類に足した */
 const GROUPS = {
-  kaishi:'作業開始前', ground:'地山', shoring:'土止め支保工', gas:'酸素・ガス',
+  kaishi:'作業開始前', ground_open:'地山（開削）', ground_shaft:'地山（立坑）', shoring:'土止め支保工', fukkou:'覆工板', gas:'酸素・ガス',
   juki:'重機', vehicle:'車両', crane:'クレーン', tamakake:'玉掛用具',
   denki:'電気', kikai:'機械', hosou:'舗装', other:'その他'
 };
 const GROUP_BY_TPL = {
-  jiyama_kaisaku:'ground', jiyama_tatekou:'ground', ground_open:'ground', ground_shaft:'ground',
+  jiyama_kaisaku:'ground_open', jiyama_tatekou:'ground_shaft', ground_open:'ground_open', ground_shaft:'ground_shaft',
   sharyo:'vehicle', dump:'vehicle', suction:'vehicle', sprinkler:'vehicle',
   kogata:'crane', rafter:'crane', crawler:'crane'
 };
 const SUB_BY_TPL = {
-  ground_open:'開削', ground_shaft:'立坑', jiyama_kaisaku:'開削（従来様式）', jiyama_tatekou:'立坑（従来様式）',
+  ground_open:'地山のみ', ground_shaft:'地山のみ', jiyama_kaisaku:'従来様式', jiyama_tatekou:'従来様式',
   sharyo:'車両共通', dump:'ダンプトラック', suction:'吸引車', sprinkler:'散水車',
   kogata:'積載型クレーン', rafter:'ラフタクレーン', crawler:'クローラークレーン'
 };
@@ -986,7 +987,7 @@ const placeOpts = { target:'place', targetLabel:'点検箇所名', targetPh:'例
 for(const [id, oldId] of [['ground_open','jiyama_kaisaku'], ['ground_shaft','jiyama_tatekou']]){
   const old = stdTpl(oldId);
   const sections = old.sections.filter(s => !s.only).map(s => [s.title, s.items.map(i => i.text)]);
-  STD_TPLS.push(T(id, '地山点検（'+SUB_BY_TPL[id]+'）', {
+  STD_TPLS.push(T(id, '地山点検（'+(id==='ground_open' ? '開削' : '立坑')+'）', {
     ...placeOpts, law:old.law.replace('・第373条（土止め支保工）',''),
     signers:['地山掘削作業主任者','確認者']
   }, sections));
@@ -1000,6 +1001,41 @@ for(const [id, label] of SHORING){
     [section.title, section.items.map(i => i.text)]
   ]));
 }
+/* 地山（開削）・地山（立坑）の土留方式ごとの点検表（2026-12-29）。地山の共通の区分 ＋ その方式の土留めの区分 ＋ 周辺の区分。
+   方式の区分は従来様式（jiyama_kaisaku / jiyama_tatekou）の only 付きの区分から取る。アーバンリング・ケーソンは新しく作った一般的な項目 */
+const GROUND_METHODS = [
+  ['go_sb',      'ground_open',  '素掘り',            'jiyama_kaisaku', '素掘り（山留なし）'],
+  ['go_yaita',   'ground_open',  '矢板',              'jiyama_kaisaku', '土留め（軽量鋼矢板）'],
+  ['go_sheet',   'ground_open',  'シートパイル',      'jiyama_kaisaku', '土留め（シートパイル）'],
+  ['go_panel',   'ground_open',  '建込み簡易土留め',  'jiyama_kaisaku', '土留め（建込み簡易土留め）'],
+  ['go_soldier', 'ground_open',  '親杭横矢板',        'jiyama_kaisaku', '土留め（親杭横矢板）'],
+  ['gs_liner',   'ground_shaft', 'ライナープレート',  'jiyama_tatekou', '土留め（ライナープレート）'],
+  ['gs_sheet',   'ground_shaft', 'シートパイル',      'jiyama_tatekou', '土留め（シートパイル）'],
+  ['gs_casing',  'ground_shaft', '鋼製ケーシング',    'jiyama_tatekou', '土留め（鋼製ケーシング）'],
+  ['gs_urban',   'ground_shaft', 'アーバンリング',    'jiyama_tatekou', ['土留め（アーバンリング）', ['セグメント（リング）の変形・損傷・き裂','継手ボルトの緩み・脱落','継目・刃口からの漏水・土砂の流入','圧入装置（ジャッキ・油圧ユニット）の作動・油漏れ','反力（反力架台・アンカー）の固定・変位','立坑の傾き（鉛直度）・沈下の変化','刃口より先に掘り下げていないか（先掘りの禁止）']]],
+  ['gs_caisson', 'ground_shaft', 'ケーソン',          'jiyama_tatekou', ['ケーソン', ['躯体のひび割れ・損傷','傾き（鉛直度）・沈下量の変化（計測値の確認）','刃口まわりの掘削の状態・刃口下の土の状態','湧水・土砂の流入（ボイリングの兆候）','沈下・圧入設備（ジャッキ・反力）の作動','ニューマチックケーソン：作業室の気圧・送気設備・マンロックの状態（高圧則）','作業室・シャフトの照明・連絡設備']]]
+];
+const GROUND_IDS = GROUND_METHODS.map(([id]) => id);
+for(const [id, group, sub, oldId, sec] of GROUND_METHODS){
+  const old = stdTpl(oldId), common = old.sections.filter(s => !s.only).map(s => [s.title, s.items.map(i => i.text)]);
+  const own = typeof sec==='string' ? (s => [s.title, s.items.map(i => i.text)])(old.sections.find(s => s.title===sec)) : sec;
+  STD_TPLS.push(T(id, '地山・土留め点検（'+(group==='ground_open' ? '開削' : '立坑')+'・'+sub+'）', {
+    ...placeOpts, group, sub, law:old.law,
+    signers:id==='go_sb' ? ['地山掘削作業主任者','確認者'] : old.signers
+  }, [common[0], own, ...common.slice(1)]));
+}
+/* 覆工板（2026-12-29）。路面覆工の一般的な日常点検（がたつき・段差・ずれ・受桁・すりつけ・表示） */
+STD_TPLS.push(T('fukkou', '覆工板点検', { target:'place', targetLabel:'覆工の区間', targetPh:'例：発進立坑 覆工部', group:'fukkou', sub:'覆工板',
+    law:'建設工事公衆災害防止対策要綱（路面覆工）　作業開始前・交通開放前', signers:['点検者','確認者'] }, [
+  ['覆工板', ['覆工板のがたつき・浮き・段差','覆工板どうしのずれ・すき間','覆工板の損傷・変形・溶接部のき裂','表面の滑り止めの摩耗','ずれ止め・固定金具の外れ・緩み']],
+  ['受桁・支持', ['受桁（覆工受け）の変形・損傷','桁受け・ブラケットのボルトの緩み','受桁の沈下・支持部の洗掘','覆工板のかかり代（受桁への乗り）は十分か']],
+  ['すりつけ・周囲', ['周囲の舗装との段差・すりつけの状態','雨の日の滑り・排水の状態','表示（耐荷重・工事表示）・保安施設','開口部（点検口・材料投入口）のふた・施錠・養生','車両が通るときの異音・たわみ']]
+]));
+STD_TPLS.push(T('fukkou_round', '円形覆工板点検', { target:'place', targetLabel:'立坑・設置場所', targetPh:'例：到達立坑 No.2', group:'fukkou', sub:'円形覆工板',
+    law:'建設工事公衆災害防止対策要綱（路面覆工）　作業開始前・交通開放前', signers:['点検者','確認者'] }, [
+  ['円形覆工板', ['円形覆工板のがたつき・浮き・段差','受け枠（受け台）へのかかり・ずれ','覆工板・受け枠の損傷・変形・き裂','表面の滑り止めの摩耗','固定ボルト・ずれ止めの緩み・外れ']],
+  ['受け枠・周囲', ['受け枠（受け台）の沈下・傾き','受け枠まわりの舗装・すりつけの状態','雨水の流入・排水','表示（耐荷重）・保安施設','開け閉めのとき：吊り具・吊り金具の損傷・開口部の転落防止']]
+]));
 for(const [id, items] of VEHICLES){
   const base = stdTpl('sharyo');
   STD_TPLS.push(T(id, SUB_BY_TPL[id]+' 始業前点検', {
@@ -1007,14 +1043,16 @@ for(const [id, items] of VEHICLES){
   }, [base.sections[0], ...base.sections.slice(2)].map(s => [s.title, s.items.map(i => i.text)])
     .concat([[SUB_BY_TPL[id]+'の装置', items]])));
 }
-const groupId = t => t.group || GROUP_BY_TPL[t.id] || (Object.hasOwn(GROUPS, t.id) ? t.id : 'other');
+const groupId = t => (t.group==='ground' ? 'ground_open' : t.group) || GROUP_BY_TPL[t.id] || (Object.hasOwn(GROUPS, t.id) ? t.id : 'other');
+/* 記録があるときだけタブに出す点検表（従来様式・車両共通、方式ごとの点検表ができる前の「地山のみ」） */
+const USED_ONLY = [...LEGACY_GROUND, 'sharyo', 'ground_open', 'ground_shaft'];
 const subName = t => t.sub || SUB_BY_TPL[t.id] || t.name;
 const groupNames = () => ({ ...GROUPS, ...(db.groups||{}) });
 const isMachine = t => t.target==='machine' || t.id==='kikai' || !!t.equipment;
 const signKind = (role, i) => i===0 && !role.includes('確認者') ? 'inspector' : 'reviewer';
 
 /* 使う日だけ付ける点検表。その日に「点検する」にチェックを入れるか、記録を付けるまでは、未点検に数えない（前の日の完了の〇も変わらない） */
-const OPT_TPLS = ['sharyo','rafter','kogata','crawler','tamakake', ...LEGACY_GROUND, ...VEHICLES.map(([id]) => id), ...SHORING_IDS];
+const OPT_TPLS = ['sharyo','rafter','kogata','crawler','tamakake', ...LEGACY_GROUND, ...VEHICLES.map(([id]) => id), ...SHORING_IDS, 'ground_open', 'ground_shaft', ...GROUND_IDS, 'fukkou', 'fukkou_round'];
 const CRANES = ['rafter','kogata','crawler'];
 const TARGET_LABEL = { none:'現場全体', machine:'機械', place:'設備・場所' };
 const targetLabel = t => t.targetLabel || TARGET_LABEL[t.target];
@@ -1054,9 +1092,11 @@ function load(){
 /* 版で増やした標準の点検表・方式・区分・項目を、端末に保存済みの点検表へ足す（1回だけ。d.stdRev で覚える）。
    足すのは MERGE に書いた点検表だけ。区分は見出しで、項目は id で突き合わせ、無いものだけ足す（手で直した文言はそのまま） */
 function mergeStd(d){
-  const STD_REV = 9;   /* 関数の中に置く（load() は const の宣言より先に動くため） */
+  const STD_REV = 10;   /* 関数の中に置く（load() は const の宣言より先に動くため） */
   if((d.stdRev||0) >= STD_REV) return;
-  const MERGE = { 3:['jiyama_kaisaku','jiyama_tatekou','hosou'], 4:['jiyama_tatekou'], 7:['sharyo','rafter','kogata','crawler','tamakake'], 8:['ground_open','ground_shaft', ...SHORING_IDS, ...VEHICLES.map(([id]) => id)], 9:['kikai'] };
+  /* 10：地山（開削）・地山（立坑）の方式ごとの点検表と、覆工板を足した */
+  const MERGE = { 3:['jiyama_kaisaku','jiyama_tatekou','hosou'], 4:['jiyama_tatekou'], 7:['sharyo','rafter','kogata','crawler','tamakake'], 8:['ground_open','ground_shaft', ...SHORING_IDS, ...VEHICLES.map(([id]) => id)], 9:['kikai'],
+    10:['go_sb','go_yaita','go_sheet','go_panel','go_soldier','gs_liner','gs_sheet','gs_casing','gs_urban','gs_caisson','fukkou','fukkou_round'] };
   /* 9：設備一般の「ポンプ・換気」を外し、水中ポンプ・送風機・ボルテックスブロアーに分けた。現場ごとの点検表設定にも新しい区分を足す（記録は保存時の項目のまま） */
   if((d.stdRev||0) < 9){
     const std = STD_TPLS.find(x => x.id==='kikai'), added = ['水中ポンプ','送風機','ボルテックスブロアー'];
@@ -2494,6 +2534,9 @@ const ICONS = {
   site:'<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'
 };
 ICONS.machineName = ICONS.juki;
+ICONS.ground_open = ICONS.ground;
+ICONS.ground_shaft = '<path d="M3 6h6M15 6h6"/><path d="M9 6v14h6V6"/><path d="M9 11h6M9 16h6"/>';
+ICONS.fukkou = '<path d="M2 15h20"/><path d="M3 15V12h5v3M9.5 15V12h5v3M16 15V12h5v3"/><path d="M4 19h16"/>';
 const ico = (k, cls='ic') => ICONS[k] ? '<svg class="'+cls+'" viewBox="0 0 24 24" aria-hidden="true">'+ICONS[k]+'</svg>' : '';
 $$('#tabs button').forEach(b => { const m = b.querySelector('b'); if(m && ICONS[b.dataset.v]) m.innerHTML = ico(b.dataset.v, 'nic'); });
 document.querySelector('header h1')?.insertAdjacentHTML('afterbegin', ico('logo', 'logo'));
@@ -2510,11 +2553,11 @@ function tplTabs(on, c, mc){
   const site = c ? c.site : mc ? mc.site : '';
   const state = id => c ? tplState(tplById(id), c) : mc && site ? (db.records.some(r => r.tplId===id && r.site===site && r.date.startsWith(mc.ym)) ? 'has' : 'nodata') : '';
   const names = groupNames();
-  const legacy = t => LEGACY_GROUND.includes(t.id) || t.id==='sharyo';
+  const legacy = t => USED_ONLY.includes(t.id);
   const xBtn = (key, name) => site ? '<span class="tx" data-tthide="'+esc(key)+'" role="button" title="「'+esc(name)+'」をこの現場で使わない" aria-label="'+esc(name)+'をこの現場で使わない">×</span>' : '';
   const addBtn = g => site ? '<button type="button" class="tadd" data-ttadd="'+esc(g)+'" title="点検表を追加・戻す">＋</button>' : '';
   const visible = t => (!legacy(t) || t.id===on || db.records.some(r => r.tplId===t.id && (!site || r.site===site))) && (t.id===on || !tplHidden(t, site));
-  const order = ['dump','suction','sprinkler','kogata','rafter','crawler', ...SHORING_IDS, ...LEGACY_GROUND, 'sharyo'];
+  const order = [...GROUND_IDS, 'fukkou', 'fukkou_round', 'dump','suction','sprinkler','kogata','rafter','crawler', ...SHORING_IDS, 'ground_open', 'ground_shaft', ...LEGACY_GROUND, 'sharyo'];
   const rank = t => order.includes(t.id) ? order.indexOf(t.id) : -1;
   const list = id => db.tpls.filter(t => groupId(t)===id && visible(t)).sort((a,b) => rank(a)-rank(b));
   const major = Object.keys(names).map(id => {
@@ -2543,7 +2586,7 @@ function tabIntoView(root){
    ＋ ：非表示にした点検表を戻す／この現場独自の点検表を作る
    ============================================================ */
 const tabSite = () => view==='form' && cur ? cur.site : view==='month' ? $('#m-site').value : ctx().site;
-const firstTpl = site => (db.tpls.find(t => !tplHidden(t, site) && !LEGACY_GROUND.includes(t.id) && t.id!=='sharyo')||{}).id||'';
+const firstTpl = site => (db.tpls.find(t => !tplHidden(t, site) && !USED_ONLY.includes(t.id))||{}).id||'';
 function openTplTab(id){
   if(view==='form' && cur){ if(cur.tplId!==id) goTab(id); else renderForm(); return; }
   if(view==='month'){ tplOptions($('#m-tpl'), false); $('#m-tpl').value = id; $('#m-target').value = ''; $('#m-variant').value = ''; renderMonth(); return; }
@@ -2583,7 +2626,7 @@ function hideTplWin(key, site){
   openWin({ title:'「'+name+'」をこの現場で使わない', body, buttons:btns });
 }
 function addTplWin(group, site){
-  const names = groupNames(), legacy = t => LEGACY_GROUND.includes(t.id) || t.id==='sharyo';
+  const names = groupNames(), legacy = t => USED_ONLY.includes(t.id);
   const hidden = db.tpls.filter(t => tplHidden(t, site) && !(t.siteOnly && t.siteOnly!==site) && !legacy(t));
   const order = [...hidden].sort((a,b) => (groupId(b)===group) - (groupId(a)===group));
   const list = order.length ? '<div class="tadd-list">'+order.map(t => '<button type="button" class="btn sm" data-restore="'+esc(t.id)+'">＋ '+esc(names[groupId(t)]||'')+(subName(t)!==names[groupId(t)] ? '／'+esc(subName(t)) : '')+'</button>').join('')+'</div>'
