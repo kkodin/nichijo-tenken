@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#1d6fd1">
+<meta name="theme-color" content="#0e1a2b">
 <title>日常点検</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
@@ -69,6 +69,11 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent-w);border
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 0}
 .chip{border:1px solid var(--line);background:#fff;border-radius:16px;padding:4px 12px;cursor:pointer;font-size:13px;font-family:inherit}
 .chip.done{background:var(--ok-w);border-color:#9fd3b0;color:var(--ok)}
+.lsted-cap{font-size:12px;color:var(--sub);margin-bottom:2px}
+.lsted-rows:empty::before{content:'まだありません';display:block;color:var(--sub);font-size:12px;padding:6px 2px}
+.lsted-row{display:flex;gap:6px;align-items:center;margin-bottom:6px}
+.lsted-row input{flex:1;min-width:0}
+.lsted-row .btn{flex:none}
 /* ホームの点検カード */
 .tcard{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff;margin-bottom:8px;cursor:pointer}
 .tcard .nm{font-weight:700}
@@ -344,6 +349,73 @@ u.ok{background:var(--ok)} u.ng{background:var(--ng)} u.inc{background:#e39a00} 
 #toast.on{opacity:.93}
 .hide{display:none!important}
 #print{display:none}
+/* ---------- 見た目（2026-12-29 ユーザー要望：もっとクールに・タブにアイコン）。上の決まりを上書きする ---------- */
+:root{
+  --bg:#eef1f6; --card:#fff; --line:#dde3ec; --ink:#121a26; --sub:#647086;
+  --accent:#1f6feb; --accent-w:#e7effd; --navy:#0e1a2b; --navy2:#1b3253;
+}
+body{background:radial-gradient(1200px 500px at 50% -200px,#dfe7f3 0,transparent 70%),var(--bg);background-attachment:fixed}
+header{background:linear-gradient(120deg,var(--navy) 0%,var(--navy2) 100%);border-bottom:0;box-shadow:0 2px 12px rgba(14,26,43,.25);color:#fff}
+.hrow{padding:11px 16px}
+h1{font-size:17px;letter-spacing:.06em;display:flex;align-items:center;gap:8px}
+h1 .logo{width:24px;height:24px;fill:none;stroke:#5fb0ff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 6px rgba(95,176,255,.45))}
+.ver{color:rgba(255,255,255,.55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto} .hctx{color:#c9d5e6;flex:0 1 auto}
+h1{white-space:nowrap;flex:none}
+@media(max-width:440px){ .hrow{gap:8px;padding:10px 12px} h1{font-size:16px;letter-spacing:.03em} .ver{font-size:10px} }
+#newver{background:linear-gradient(90deg,#ffd75e,#ffb84d)}
+.card{border:1px solid #e1e7ef;border-radius:14px;padding:14px;box-shadow:0 1px 2px rgba(14,26,43,.04),0 6px 18px rgba(14,26,43,.05)}
+.card>h2{font-size:15px;border-bottom:0;padding-bottom:0;display:flex;align-items:center;gap:8px}
+.card>h2::before{content:'';width:4px;height:16px;border-radius:2px;background:linear-gradient(180deg,#5fb0ff,var(--accent))}
+input,select,textarea,.datebtn{border-radius:10px;border-color:#d3dae5}
+input:focus,select:focus,textarea:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 3px rgba(31,111,235,.18)}
+.btn{border-radius:10px;border-color:#d3dae5;font-weight:600;transition:background .15s,box-shadow .15s,transform .05s}
+.btn:hover{background:#f5f8fc} .btn:active{transform:translateY(1px)}
+.btn.pri{background:linear-gradient(180deg,#3584f5,var(--accent));border-color:#1a63d6;box-shadow:0 2px 8px rgba(31,111,235,.35)}
+.btn.pri:hover{background:linear-gradient(180deg,#3f8cf7,#1b66dc)}
+.btn.danger{background:#fff}
+.chip{border-color:#d3dae5;transition:.15s}
+.chip.on{background:var(--navy2);border-color:var(--navy2);color:#fff;font-weight:700}
+.chip small{margin-left:5px;font-size:11px;opacity:.6}
+.tcard{border-color:#e1e7ef;border-radius:12px;transition:border-color .15s,box-shadow .15s}
+.tcard:hover{border-color:#b9cbe6;box-shadow:0 4px 14px rgba(14,26,43,.08)}
+/* 上のタブ：角の丸いボタンの並び。選んだタブは紺 */
+.ttabs{gap:6px;border-bottom:0;padding:2px 2px 6px}
+.ttabs button{border:1px solid #d6dde8;border-radius:11px;background:#fff;color:#2b3a50;font-weight:600;padding:9px 14px;display:inline-flex;align-items:center;box-shadow:0 1px 2px rgba(14,26,43,.05)}
+.ttabs button:hover{border-color:#9db9e3}
+.ttabs button.on{background:linear-gradient(135deg,var(--navy) 0%,var(--navy2) 100%);border-color:var(--navy);color:#fff;box-shadow:0 4px 12px rgba(14,26,43,.28)}
+.ttabs button.on .ic{color:#5fb0ff}
+.subtabs button,.targettabs button{padding:6px 12px;border-radius:9px}
+.subtabs button.on,.targettabs button.on{background:var(--accent-w);border-color:var(--accent);color:var(--accent);box-shadow:none}
+.tabcard .tcard{border-radius:12px;margin-top:6px}
+.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;margin-right:7px;flex:none}
+.checktabs>button,.checktab{border-radius:11px}
+/* 下のタブ：紺の帯にアイコン */
+nav.tabs{background:rgba(14,26,43,.97);border-top:0;box-shadow:0 -4px 18px rgba(14,26,43,.25);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+nav.tabs button{color:#8a9ab3;font-weight:600;position:relative;padding:8px 2px 9px}
+nav.tabs button b{display:flex;justify-content:center;margin-bottom:2px}
+nav.tabs .nic{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav.tabs button.on{color:#fff}
+nav.tabs button.on .nic{stroke:#5fb0ff;filter:drop-shadow(0 0 6px rgba(95,176,255,.55))}
+nav.tabs button.on::before{content:'';position:absolute;top:0;left:28%;right:28%;height:3px;border-radius:0 0 3px 3px;background:#5fb0ff}
+.stickybar{background:rgba(238,241,246,.92);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.fwh{background:linear-gradient(180deg,#f6f8fb,#e9eef5)}
+.modal{background:rgba(9,17,29,.55)}
+.modal .box{border-radius:16px}
+.seg button{border-color:#d3dae5}
+#toast{background:var(--navy);border-radius:10px}
+/* 機械マスター：タグと能力 */
+.tag{display:inline-block;font-style:normal;font-size:11px;font-weight:600;color:#2d4467;background:#eaf0f8;border:1px solid #d6e1f0;border-radius:6px;padding:0 7px;margin:2px 4px 0 0;line-height:1.7}
+.mcard{width:100%;text-align:left;align-items:flex-start}
+.mbody{display:flex;flex-direction:column;gap:3px;min-width:0}
+.mbody b{font-size:15px}
+.tagchips{max-height:160px;overflow:auto}
+.msec{margin-top:14px;padding-top:12px;border-top:1px solid #eef1f5}
+.inrow{display:flex;gap:6px;align-items:center;margin-bottom:6px}
+.inrow input{flex:1;min-width:0} .inrow .btn{flex:none}
+.capdim{border:1px solid #e1e7ef;border-radius:12px;padding:10px;margin-bottom:8px;background:#f9fbfd}
+.capdim [data-cap-label]{font-weight:700}
+.capprev{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:16px;padding:10px 12px;border-radius:12px;background:var(--accent-w);border:1px solid #c9dbf7}
+.capprev span{font-size:12px;color:var(--sub)} .capprev b{font-size:17px}
 /* ---------- 印刷（PDF） ---------- */
 @media print{
   body{background:#fff;padding:0;font-size:10.5pt}
@@ -620,7 +692,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <script src="vendor/msal-browser-4.30.0.min.js"></script>
 <script>
 'use strict';
-const BUILD = '2026-12-29 05:16:45';   /* build.py が作った日時を入れる */
+const BUILD = '2026-12-29 05:35:58';   /* build.py が作った日時を入れる */
 const APP_VER = 'Vr011';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
 /* build.py が 共通マスタ（現場・作業員・機械）で置き換える。公開用にビルドすると null */
 const EMBED = null;
@@ -765,8 +837,8 @@ const STD_TPLS = [
   /* 機械の種類を選ぶと、その機械の項目だけ出る（Vr007）。multi＝同じ日・同じ場所でも、種類ごとに別の記録にする。
      noVariant＝種類を選ぶ前（Vr006 まで）の記録の扱い。はじめの3区分の id（kikai-1〜9）は前からのもの。区分を足すときは id の接頭辞を付ける */
   T('kikai', '機械設備点検', { target:'place', targetLabel:'機械・場所', targetPh:'例：発電機 No.1・発進立坑', law:'クレーン則 第36条・安衛則 第352条（溶接機）ほか　作業開始前',
-      variantLabel:'機械の種類', multi:true, noVariant:KIKAI_GEN, variants:[KIKAI_GEN,'エンジンコンプレッサ','発電機','エンジンウェルダ','アーク溶接機','ロータリーポンプ','グラウトミキサー'] }, [
-    ['ポンプ・換気', ['排水ポンプの作動・ホースの損傷','送風機（換気）の作動・ダクトの損傷'], [KIKAI_GEN]],
+      variantLabel:'機械の種類', multi:true, noVariant:KIKAI_GEN, variants:[KIKAI_GEN,'エンジンコンプレッサ','発電機','エンジンウェルダ','アーク溶接機','ロータリーポンプ','グラウトミキサー','水中ポンプ','送風機','ボルテックスブロアー'] }, [
+    /* 「ポンプ・換気」（kikai-1・2）は Vr011 で 水中ポンプ・送風機・ボルテックスブロアー に分けた（mergeStd の 9 で端末からも外す） */
     ['推進設備', ['推進ジャッキ・油圧ユニットの油漏れ','圧力計の表示','泥水・滑材プラントの作動','非常停止ボタンの作動'], [KIKAI_GEN]],
     ['揚重設備', ['クレーン・ホイストのブレーキ・巻過防止装置','玉掛け用具（ワイヤ・スリング・シャックル）の損傷','回転部・駆動部の覆い'], [KIKAI_GEN]],
     ['エンジンコンプレッサ（始動前）', ['水平に据えてあるか・輪止め','燃料の量・漏れ','エンジンオイル・コンプレッサオイルの量・漏れ','冷却水の量・漏れ','ファンベルトの張り・損傷','エアホース・継手の損傷・抜け止め'], ['エンジンコンプレッサ'], 'ec'],
@@ -782,7 +854,14 @@ const STD_TPLS = [
     ['ロータリーポンプ（始動前）', ['据付け・固定の状態','電源ケーブル・接地・漏電遮断器','回転部・ベルトの覆い','オイル・グリスの量・漏れ','吸込・吐出ホースの損傷・継手の抜け止め','前回の材料の固着・詰まり（洗浄の状態）'], ['ロータリーポンプ'], 'rp'],
     ['ロータリーポンプ（始動後）', ['回転方向・異音・異常振動','圧力計の表示','軸まわり・継手からの漏れ','バルブ・逃し弁の作動','停止スイッチの作動'], ['ロータリーポンプ'], 'rpr'],
     ['グラウトミキサー（始動前）', ['据付け・固定の状態','電源ケーブル・接地・漏電遮断器','投入口のふた・格子（巻き込まれ防止）','回転部・ベルトの覆い','羽根・槽の損傷・材料の固着','排出弁・ホースの損傷・漏れ'], ['グラウトミキサー'], 'gm'],
-    ['グラウトミキサー（始動後）', ['回転方向・異音・異常振動','停止スイッチ・非常停止の作動','点検・清掃のとき電源を切る決まりの周知','保護具（保護めがね・防じんマスク・手袋）'], ['グラウトミキサー'], 'gmr']
+    ['グラウトミキサー（始動後）', ['回転方向・異音・異常振動','停止スイッチ・非常停止の作動','点検・清掃のとき電源を切る決まりの周知','保護具（保護めがね・防じんマスク・手袋）'], ['グラウトミキサー'], 'gmr'],
+    /* Vr011 で追加。メーカー・工業会の資料にある日常点検（電流値・異音・振動・吸込口の詰まり・フィルタ）と、現場の安全（漏電・接地・ケーブル）から作った一般的な項目 */
+    ['水中ポンプ（据付け・始動前）', ['本体・ストレーナー（吸込口）の損傷・ごみや土砂の詰まり','吊りロープ・チェーンで吊っているか（電源ケーブルで吊らない）','据付けの状態（泥に埋まらない・水位・転倒）','電源ケーブルの被覆の損傷・張りすぎ・接続部の防水','漏電遮断器の作動（テストボタン）・接地（アース）の接続','排水ホースの損傷・折れ・継手の抜け止め・排水先'], ['水中ポンプ'], 'sp'],
+    ['水中ポンプ（運転中）', ['排水の状態（吐出量が急に減っていないか）','異音・異常振動','電流値・電流計の振れ（定格内か）','空運転になっていないか','自動運転のフロート（液面スイッチ）の作動'], ['水中ポンプ'], 'spr'],
+    ['送風機（始動前）', ['据付け・固定の状態（転倒・落下防止）','吸込口の位置（排気ガス・汚れた空気を吸わない）・吸込口の網','羽根・ケーシングの損傷・異物','電源ケーブルの損傷・接地（アース）・漏電遮断器','風管（ダクト）の破れ・つぶれ・接続部の外れ','吹出口の位置（作業場所まで届いているか）'], ['送風機'], 'fn'],
+    ['送風機（運転中）', ['回転方向・異音・異常振動','吹出口の風量（風が出ているか）','電流値・モーターの過熱','「換気中・停止禁止」の表示・不意に止めない措置','酸素・有害ガス濃度の測定の実施'], ['送風機'], 'fnr'],
+    ['ボルテックスブロアー（始動前）', ['据付け・固定の状態・雨や水たまりの対策','吸込フィルタの目詰まり・汚れ','吸込口・吐出口のふさがり（吐出側のバルブ・ホースが閉じていないか）','電源ケーブルの損傷・接地（アース）・漏電遮断器','配管・ホースの損傷・継手の緩み・抜け止め'], ['ボルテックスブロアー'], 'vb'],
+    ['ボルテックスブロアー（運転中）', ['異音・異常振動','圧力計の表示・安全弁（リリーフ弁）の作動','電流値（定格内か）','本体・モーターの過熱（触れてやけどしない措置）','空気漏れ・吹出口の風量'], ['ボルテックスブロアー'], 'vbr']
   ])
 ];
 const GROUPS = {
@@ -859,8 +938,10 @@ const recTarget = r => recTarget0(r)+(r.extra ? '（臨時）' : '');   /* 臨�
 /* 機械の名前から機械の種類を読み取る（分からなければ空） */
 function kikaiVariant(t, name){
   if(!t.multi || !name) return '';
-  const hit = [['エンジンウェルダ', /ウェルダ|ウエルダ|エンジン溶接/], ['エンジンコンプレッサ', /コンプレッサ/], ['発電機', /発電機/], ['アーク溶接機', /溶接機/],
-               ['ロータリーポンプ', /ロータリー.*ポンプ/], ['グラウトミキサー', /グラウト.*ミキサ/], [t.noVariant, /排水ポンプ|水中ポンプ|送風機|ホイスト|プラント/]].find(([v, re]) => (t.variants||[]).includes(v) && re.test(name));
+  const hit = [['エンジンウェルダ', /ウェルダ|ウエルダ|エンジン溶接/], ['エンジンコンプレッサ', /^(?!.*(モーター|モータ|電動)).*コンプレッサ/], ['発電機', /発電機/], ['アーク溶接機', /溶接機/],
+               ['ロータリーポンプ', /ロータリー.*ポンプ/], ['グラウトミキサー', /グラウト.*ミキサ/],
+               ['水中ポンプ', /水中ポンプ|排水ポンプ|サンドポンプ|汚水ポンプ/], ['ボルテックスブロアー', /ボルテックス|ブロア|ブロワ|ブロワー|ブロアー/], ['送風機', /送風機|換気扇/],
+               [t.noVariant, /ホイスト|プラント/]].find(([v, re]) => (t.variants||[]).includes(v) && re.test(name));
   return hit ? hit[0] : '';
 }
 const sectionsFor = (t, variant) => (t.sectionsAll || t.sections).filter(sec => !sec.only || !sec.only.length || sec.only.includes(variant));
@@ -884,9 +965,19 @@ function load(){
 /* 版で増やした標準の点検表・方式・区分・項目を、端末に保存済みの点検表へ足す（1回だけ。d.stdRev で覚える）。
    足すのは MERGE に書いた点検表だけ。区分は見出しで、項目は id で突き合わせ、無いものだけ足す（手で直した文言はそのまま） */
 function mergeStd(d){
-  const STD_REV = 8;   /* 関数の中に置く（load() は const の宣言より先に動くため） */
+  const STD_REV = 9;   /* 関数の中に置く（load() は const の宣言より先に動くため） */
   if((d.stdRev||0) >= STD_REV) return;
-  const MERGE = { 3:['jiyama_kaisaku','jiyama_tatekou','hosou'], 4:['jiyama_tatekou'], 7:['sharyo','rafter','kogata','crawler','tamakake'], 8:['ground_open','ground_shaft', ...SHORING_IDS, ...VEHICLES.map(([id]) => id)] };
+  const MERGE = { 3:['jiyama_kaisaku','jiyama_tatekou','hosou'], 4:['jiyama_tatekou'], 7:['sharyo','rafter','kogata','crawler','tamakake'], 8:['ground_open','ground_shaft', ...SHORING_IDS, ...VEHICLES.map(([id]) => id)], 9:['kikai'] };
+  /* 9：設備一般の「ポンプ・換気」を外し、水中ポンプ・送風機・ボルテックスブロアーに分けた。現場ごとの点検表設定にも新しい区分を足す（記録は保存時の項目のまま） */
+  if((d.stdRev||0) < 9){
+    const std = STD_TPLS.find(x => x.id==='kikai'), added = ['水中ポンプ','送風機','ボルテックスブロアー'];
+    const fix = secs => secs.filter(s => s.title!=='ポンプ・換気').concat(clone(std.sections.filter(s =>
+      (s.only||[]).some(v => added.includes(v)) && !secs.some(x => x.title===s.title))));
+    const k9 = d.tpls.find(x => x.id==='kikai');
+    if(k9) k9.sections = k9.sections.filter(s => s.title!=='ポンプ・換気');
+    Object.values(d.siteSections||{}).forEach(site => { if(site?.kikai?.sections) site.kikai.sections = fix(site.kikai.sections); });
+    Object.values(d.siteProfiles||{}).forEach(site => { if(site?.kikai?.sections) site.kikai.sections = fix(site.kikai.sections); });
+  }
   const ids = Object.keys(MERGE).filter(v => +v > (d.stdRev||0)).flatMap(v => MERGE[v]);
   ids.forEach(id => {
     const si = STD_TPLS.findIndex(x => x.id===id), std = STD_TPLS[si];
@@ -1008,7 +1099,7 @@ const serialHM = v => { const m = Math.round((v % 1) * 1440) % 1440; return pad2
 const MACHINE_CLASS = [
   ['hoan',  /電光|回転灯|矢印|ライト|コーン|標識|看板|バリケード/],
   ['denki', /発電機|溶接|ウェルダ|ウエルダ/],
-  ['kikai', /プラント|コンプレッサ|切断機|ポンプ|送風機|ミキサ|ホイスト/],
+  ['kikai', /プラント|コンプレッサ|切断機|ポンプ|送風機|ブロア|ブロワ|ボルテックス|ミキサ|ホイスト/],
   ['juki',  /バックホウ|ユンボ|ニブラ|ローダ|フィニッシャ|切削機|重機|ブレーカ|ローラー?(?!.*(クレーン|ダンプ))/],
   ['rafter', /ラフタ|ラフテレ/],
   ['crawler', /クローラー?.*クレーン/],
@@ -1265,31 +1356,120 @@ const MACHINE_GROUPS = [
   ]],
   ['設備機械', [
     ['発電・溶接', ['発電機','エンジンウェルダ','アーク溶接機'], /発電|溶接|ウェルダ|ウエルダ/],
-    ['コンプレッサー', ['コンプレッサー'], /コンプレッサ/],
+    ['コンプレッサ', ['モーターコンプレッサ','エンジンコンプレッサ'], /コンプレッサ/],
     ['ポンプ', ['水中ポンプ','ロータリーポンプ'], /ポンプ/],
     ['ミキサー', ['グラウトミキサー'], /ミキサ/],
-    ['換気・送風', ['送風機'], /換気|送風/]
+    ['換気・送風', ['送風機','ボルテックスブロアー'], /換気|送風|ブロア|ブロワ|ボルテックス/]
   ]]
 ];
-const MACHINE_DEFAULTS = MACHINE_GROUPS.flatMap(([major, groups]) =>
-  groups.flatMap(([minor, names]) => names.map(name => ({ major, minor, name }))));
+/* 既定の機械（Vr011）。tags＝分類・キーワード（いくつでも）。caps＝能力の項目ごとの候補（点検では項目を組み合わせて選ぶ）。
+   数値は一般に出回っている機種の目安。モーターで動くものは kW、ポンプ類は kW＋吐出口径＋揚程 */
+const capKW = v => v.map(x => x+'kW');
+const MOTOR_KW = capKW(['0.4','0.75','1.5','2.2','3.7','5.5','7.5']);
+const PUMP_CAPS = { 出力:capKW(['0.4','0.75','1.5','2.2','3.7','5.5']), 吐出口径:['口径40mm','口径50mm','口径80mm','口径100mm'], 揚程:['揚程8m','揚程10m','揚程15m','揚程20m','揚程30m'] };
+const MDEF = (name, tags, caps) => ({ name, tags, caps:Object.entries(caps||{}).map(([label, values]) => ({ label, values })) });
+const MACHINE_DEFAULTS = [
+  MDEF('ダンプトラック', ['車両','ダンプ'], { 積載量:['2t','3t','4t','10t'] }),
+  MDEF('吸引車', ['車両','吸引車'], { 車格:['2t車','4t車','10t車'], タンク容量:['1.8m³','3.0m³','6.0m³'] }),
+  MDEF('散水車', ['車両','散水車'], { タンク容量:['3,000L','4,000L','6,500L','8,000L'] }),
+  MDEF('平ボディトラック', ['車両','トラック'], { 積載量:['2t','3t','4t','10t'] }),
+  MDEF('軽トラック', ['車両','トラック'], { 積載量:['350kg'] }),
+  MDEF('高所作業車', ['車両','高所作業車'], { 作業床高さ:['9.9m','12m','15m','20m'] }),
+  MDEF('バックホウ', ['重機','掘削機'], { バケット容量:['0.25m³','0.45m³','0.7m³','0.8m³'] }),
+  MDEF('ミニバックホウ', ['重機','掘削機'], { バケット容量:['0.04m³','0.06m³','0.1m³','0.15m³'] }),
+  MDEF('ブルドーザー', ['重機','整地機械'], { 運転質量:['3t','6t','15t','21t'] }),
+  MDEF('モーターグレーダー', ['重機','整地機械'], { ブレード幅:['3.1m','3.7m'] }),
+  MDEF('ホイールローダー', ['重機','積込機械'], { バケット容量:['0.6m³','1.3m³','2.1m³','3.0m³'] }),
+  MDEF('転圧ローラー', ['転圧機械','ローラー'], { 運転質量:['3t','4t','10t','12t'] }),
+  MDEF('振動ローラー', ['転圧機械','ローラー'], { 運転質量:['0.8t','1t','2.5t','4t','10t'] }),
+  MDEF('タイヤローラー', ['転圧機械','ローラー'], { 運転質量:['8t','10t','15t','20t'] }),
+  MDEF('プレートコンパクター', ['転圧機械','プレート','エンジン'], { 質量:['40kg','60kg','80kg','100kg'] }),
+  MDEF('タンピングランマー', ['転圧機械','ランマー','エンジン'], { 質量:['60kg','70kg','80kg'] }),
+  MDEF('油圧ブレーカー', ['はつり','ブレーカー','重機'], { ベースマシン:['0.1m³級','0.25m³級','0.45m³級','0.7m³級'] }),
+  MDEF('電動ブレーカー', ['はつり','ブレーカー','電動'], { 出力:capKW(['1.1','1.2','1.5','1.6']) }),
+  MDEF('エアブレーカー', ['はつり','ブレーカー','エア'], { 質量:['10kg','20kg','30kg'] }),
+  MDEF('チッピングハンマー', ['はつり','チッパー','エア'], { 質量:['3kg','5kg','7kg'] }),
+  MDEF('削岩機', ['はつり','削岩機','エア'], { 質量:['15kg','20kg','25kg'] }),
+  MDEF('積載型クレーン', ['クレーン','積載型','車両'], { 車格:['3t車','4t車','10t車'], 吊上げ荷重:['2.3t','2.63t','2.93t'] }),
+  MDEF('ラフタクレーン', ['クレーン','移動式'], { 吊上げ荷重:['13t','16t','25t','50t'] }),
+  MDEF('クローラークレーン', ['クレーン','移動式'], { 吊上げ荷重:['4.9t','35t','50t','80t'] }),
+  MDEF('発電機', ['設備機械','発電','エンジン'], { 出力:['10kVA','25kVA','45kVA','60kVA','100kVA'] }),
+  MDEF('エンジンウェルダ', ['設備機械','溶接','エンジン'], { 定格出力電流:['150A','200A','270A','300A'] }),
+  MDEF('アーク溶接機', ['設備機械','溶接','電動'], { 定格出力電流:['150A','200A','300A'] }),
+  MDEF('モーターコンプレッサ', ['設備機械','コンプレッサ','はつり','電動'], { 出力:MOTOR_KW, 吐出し空気量:['0.1m³/min','0.3m³/min','0.6m³/min','1.0m³/min'] }),
+  MDEF('エンジンコンプレッサ', ['設備機械','コンプレッサ','はつり','エンジン'], { 吐出し空気量:['2.5m³/min','3.5m³/min','5.0m³/min','7.5m³/min','10.5m³/min'] }),
+  MDEF('水中ポンプ', ['設備機械','ポンプ','排水','電動'], PUMP_CAPS),
+  MDEF('ロータリーポンプ', ['設備機械','ポンプ','グラウト','電動'], { 出力:capKW(['0.75','1.5','2.2','3.7']), 吐出口径:['口径25mm','口径32mm','口径50mm'], 揚程:['揚程20m','揚程30m','揚程50m'] }),
+  MDEF('グラウトミキサー', ['設備機械','ミキサー','グラウト','電動'], { 出力:capKW(['1.5','2.2','3.7']), 槽容量:['200L','300L','400L'] }),
+  MDEF('送風機', ['設備機械','換気','送風','電動'], { 出力:MOTOR_KW, 風管径:['φ200','φ300','φ400','φ500'] }),
+  MDEF('ボルテックスブロアー', ['設備機械','換気','送風','電動'], { 出力:capKW(['0.4','0.75','1.5','2.2','3.7']) })
+];
+const tagsOf = x => uniqTrim(x.tags || [x.major, x.minor]);
+/* 能力：[{label, values}]。今日の直し（Vr011 の途中）の文字だけの形も読む */
+const capDims = x => !x || !Array.isArray(x.caps) ? [] : typeof x.caps[0]==='string' ? [{ label:'能力', values:x.caps }] :
+  x.caps.filter(d => d && (d.values||[]).length);
 function classifyMachine(name){
   const exact = MACHINE_DEFAULTS.find(x => x.name===name);
-  if(exact) return exact;
+  if(exact) return clone(exact);
   const normalized = name.normalize('NFKC');
   const rules = MACHINE_GROUPS.slice().sort(([a], [b]) => Number(b==='クレーン')-Number(a==='クレーン'));
   for(const [major, subs] of rules){
     const hit = subs.find(([, , match]) => match.test(normalized));
-    if(hit) return { major, minor:hit[0], name };
+    if(hit) return { name, tags:[major, hit[0]] };
   }
-  return { major:'その他', minor:'未分類', name };
+  return { name, tags:['その他'] };
 }
 function machineCatalog(){
-  if(Array.isArray(db.machineCatalog)) return db.machineCatalog;
+  if(Array.isArray(db.machineCatalog)){
+    if((db.machineRev||0) < 1) migrateMachines();
+    return db.machineCatalog;
+  }
   const names = Array.isArray(db.choices?.machineName) ? db.choices.machineName :
     MACHINE_DEFAULTS.map(x => x.name).concat((master().equipment||[]).map(x => x.name));
   return [...new Set(names.filter(Boolean))].map(classifyMachine);
 }
+/* 端末に保存した機械マスター（大分類・小分類の形）をタグの形へ。既定の機械にはタグと能力を足す。
+   「コンプレッサー」（前の既定）は、手を入れていなければモーター／エンジンの2つに替える */
+function migrateMachines(){
+  const rows = db.machineCatalog.filter(x => !(x.name==='コンプレッサー' && !x.caps && !x.tags));
+  const names = new Set(rows.map(x => x.name));
+  db.machineCatalog = rows.map(x => {
+    const def = MACHINE_DEFAULTS.find(d => d.name===x.name), caps = capDims(x).length ? capDims(x) : def ? clone(def.caps) : [];
+    const out = { name:x.name, tags:uniqTrim([...tagsOf(x), ...(def ? def.tags : [])]) };
+    if(caps.length) out.caps = caps;
+    return out;
+  }).concat(MACHINE_DEFAULTS.filter(d => /コンプレッサ/.test(d.name) && !names.has(d.name)).map(clone));
+  db.machineRev = 1; save();
+}
+const machineEntry = name => { name = (name||'').trim(); return name ? machineCatalog().find(x => x.name===name) || MACHINE_DEFAULTS.find(x => x.name===name) || null : null; };
+/* 能力の欄：▾ で、その機械の能力の項目（出力・吐出口径・揚程など）を1つずつ選んで組み合わせる。手で書いてもよい */
+const capFieldHtml = (attr, value) => '<div class="pkw"><input '+attr+' value="'+esc(value||'')+'" placeholder="例：2.2kW・口径50mm・揚程15m">'+
+  '<button type="button" data-cap-pick title="能力を選ぶ">▾</button></div>';
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-cap-pick]');
+  if(!b) return;
+  const i = b.parentNode.querySelector('input'), box = i.closest('.grid') || document;
+  const nameEl = box.querySelector('[data-f="machineName"],[data-reg="machineName"]'), m = machineEntry(nameEl?.value), dims = capDims(m);
+  if(!dims.length){
+    toast(nameEl?.value ? '「'+nameEl.value+'」に能力が登録されていません（マスター → 機械名称で登録できます）' : '先に機械名称を選んでください');
+    i.focus(); return;
+  }
+  const parts = (i.value||'').split(/[・\s]+/).filter(Boolean);
+  const sel = dims.map(d => d.values.find(v => parts.includes(v)) || '');
+  const set = v => { i.value = v; i.dispatchEvent(new Event('input', { bubbles:true })); i.dispatchEvent(new Event('change', { bubbles:true })); w.close(); };
+  const w = openWin({ title:'能力を選ぶ（'+m.name+'）', body:'<div data-capsel></div><div class="capprev"><span>選んだ能力</span><b data-capprev></b></div>', buttons:[
+    { label:'やめる' }, { label:'空欄にする', fn:() => set('') }, { label:'決定', pri:true, fn:() => set(sel.filter(Boolean).join('・')) }] });
+  const draw = () => {
+    w.body.querySelector('[data-capsel]').innerHTML = dims.map((d, k) => '<div class="lsted-cap" style="margin-top:10px">'+esc(d.label)+'</div><div class="chips">'+
+      d.values.map(v => '<button type="button" class="chip'+(sel[k]===v?' on':'')+'" data-capk="'+k+'" data-capv="'+esc(v)+'">'+esc(v)+'</button>').join('')+'</div>').join('');
+    w.body.querySelector('[data-capprev]').textContent = sel.filter(Boolean).join('・') || '（まだ選んでいません）';
+  };
+  w.body.addEventListener('click', ev => {
+    const c = ev.target.closest('[data-capk]'); if(!c) return;
+    const k = +c.dataset.capk; sel[k] = sel[k]===c.dataset.capv ? '' : c.dataset.capv; draw();
+  });
+  draw();
+});
 function masterValues(kind){
   if(kind==='machineName') return machineCatalog().map(x => x.name);
   if(Object.hasOwn(db.choices||{}, kind)) return db.choices[kind];
@@ -1332,19 +1512,55 @@ function pickOptions(values, selected, empty){
   return '<option value="">'+esc(empty)+'</option>'+values.map(v =>
     '<option value="'+esc(v)+'"'+(v===selected?' selected':'')+'>'+esc(v)+'</option>').join('');
 }
-function machineFilters(rows, major, minor){
-  return '<label>大分類<select data-machine-major>'+pickOptions([...new Set(rows.map(x => x.major))], major, 'すべて')+
-    '</select></label><label>小分類<select data-machine-minor>'+
-    pickOptions([...new Set(rows.filter(x => !major || x.major===major).map(x => x.minor))], minor, 'すべて')+'</select></label>';
+/* 機械のタグで絞り込む。押したタグをすべて持つ機械だけ出す（「すべて」で解除） */
+function machineTagsHtml(rows, sel){
+  const count = {};
+  rows.forEach(x => tagsOf(x).forEach(t => { count[t] = (count[t]||0)+1; }));
+  const tags = Object.keys(count).sort((a, b) => count[b]-count[a] || a.localeCompare(b, 'ja'));
+  return '<div class="lsted-cap">分類タグで絞り込み（いくつでも）</div><div class="chips tagchips">'+
+    '<button type="button" class="chip'+(sel.length?'':' on')+'" data-tagf="">すべて</button>'+
+    tags.map(t => '<button type="button" class="chip'+(sel.includes(t)?' on':'')+'" data-tagf="'+esc(t)+'">'+esc(t)+'<small>'+count[t]+'</small></button>').join('')+'</div>';
 }
-function machineFilterValues(root){
-  return { major:root.querySelector('[data-machine-major]').value, minor:root.querySelector('[data-machine-minor]').value };
-}
-function filteredMachines(rows, major, minor){
-  return rows.filter(x => (!major || x.major===major) && (!minor || x.minor===minor));
-}
-let masterTab = 'machineName', majorMaster = '車両', minorMaster = '', siteMasterMode = 'company', managedSite = '';
+const filteredMachines = (rows, sel) => rows.filter(x => sel.every(t => tagsOf(x).includes(t)));
+const toggleTag = (sel, t) => !t ? [] : sel.includes(t) ? sel.filter(x => x!==t) : sel.concat(t);
+const tagLine = x => '<span class="tagline">'+tagsOf(x).map(t => '<i class="tag">'+esc(t)+'</i>').join('')+'</span>';
+const MASTER_TABS = { site:'現場名称', machineName:'機械名称' };   /* 点検場所・点検者・確認者は現場ごと（現場名称の中）で持つ */
+let masterTab = 'site', masterTags = [], siteMasterMode = 'company', managedSite = '';
 const masterLines = s => [...new Set(s.split(/\r?\n/).map(x => x.trim()).filter(Boolean))];
+/* 候補の一覧：1件ずつの欄に「＋ 追加」「削除」。attr="値" を外側の div に付ける */
+const uniqTrim = a => [...new Set((a||[]).map(x => String(x).trim()).filter(Boolean))];
+const listRowHtml = v => '<div class="lsted-row"><input lang="ja" value="'+esc(v||'')+'">'+
+  '<button type="button" class="btn sm danger" data-list-del>削除</button></div>';
+function listEditorHtml(attr, caption, values){
+  const vals = uniqTrim(values);
+  return '<div class="lsted" '+attr+' data-orig="'+esc(JSON.stringify(vals))+'">'+
+    (caption ? '<div class="lsted-cap">'+esc(caption)+'</div>' : '')+
+    '<div class="lsted-rows">'+vals.map(listRowHtml).join('')+'</div>'+
+    '<button type="button" class="btn sm" data-list-add>＋ 追加</button></div>';
+}
+const listValues = el => uniqTrim([...el.querySelectorAll('.lsted-row input')].map(i => i.value));
+const listChanged = el => JSON.stringify(listValues(el))!==el.dataset.orig;
+function listAddRow(ed, after){
+  const row = new DOMParser().parseFromString(listRowHtml(''), 'text/html').body.firstChild;
+  if(after) after.after(row); else ed.querySelector('.lsted-rows').append(row);
+  row.querySelector('input').focus();
+}
+document.addEventListener('click', e => {
+  const add = e.target.closest('[data-list-add]');
+  if(add){ listAddRow(add.closest('.lsted')); return; }
+  const del = e.target.closest('[data-list-del]');
+  if(del){
+    const row = del.closest('.lsted-row'), next = row.nextElementSibling || row.previousElementSibling;
+    row.remove(); next?.querySelector('input')?.focus();
+  }
+});
+document.addEventListener('keydown', e => {
+  if(e.key!=='Enter' || e.isComposing || !e.target.closest('.lsted .lsted-row')) return;
+  e.preventDefault();
+  const row = e.target.closest('.lsted-row');
+  if(row.nextElementSibling) row.nextElementSibling.querySelector('input').focus();
+  else listAddRow(row.closest('.lsted'), row);
+});
 function saveMasterValue(key, value){
   const prev = db[key];
   db[key] = value;
@@ -1354,41 +1570,68 @@ function saveMasterValue(key, value){
 }
 function machineMasterHtml(){
   const rows = machineCatalog();
-  if(!rows.some(x => x.major===majorMaster)) majorMaster = '';
-  if(!filteredMachines(rows, majorMaster, minorMaster).length) minorMaster = '';
-  return '<div class="card"><div class="grid">'+machineFilters(rows, majorMaster, minorMaster)+'</div>'+
-    '<div class="btns" style="margin:10px 0"><button class="btn pri" data-new-machine>＋ 機械名称を追加</button></div>'+
-    filteredMachines(rows, majorMaster, minorMaster).map(x => '<button type="button" class="tcard" style="width:100%;text-align:left" data-edit-machine="'+
-      esc(x.name)+'"><span><b>'+esc(x.name)+'</b><br><span class="muted">'+esc(x.major)+' ／ '+esc(x.minor)+'</span></span><span class="st">編集 ›</span></button>').join('')+
+  masterTags = masterTags.filter(t => rows.some(x => tagsOf(x).includes(t)));
+  const list = filteredMachines(rows, masterTags);
+  return '<div class="card">'+machineTagsHtml(rows, masterTags)+
+    '<div class="btns" style="margin:12px 0 10px;align-items:center"><button class="btn pri" data-new-machine>＋ 機械名称を追加</button>'+
+    '<span class="muted">'+list.length+' 件</span></div>'+
+    list.map(x => {
+      const dims = capDims(x);
+      return '<button type="button" class="tcard mcard" data-edit-machine="'+esc(x.name)+'"><span class="mbody"><b>'+esc(x.name)+'</b>'+tagLine(x)+
+        (dims.length ? '<span class="muted">能力　'+dims.map(d => esc(d.label)+'：'+esc(d.values.join(' / '))).join('　')+'</span>' : '')+
+        '</span><span class="st">編集 ›</span></button>';
+    }).join('')+
     (rows.length ? '' : '<p class="muted">機械名称を登録してください。</p>')+'</div>';
 }
+const capDimHtml = d => '<div class="capdim"><div class="inrow"><input data-cap-label placeholder="項目名（例：出力・吐出口径・揚程）" value="'+esc(d.label||'')+'">'+
+  '<button type="button" class="btn sm danger" data-capdim-del>項目を削除</button></div>'+listEditorHtml('data-cap-values', '', d.values||[])+'</div>';
 function editMachine(name){
   const rows = machineCatalog(), current = rows.find(x => x.name===name);
-  const initial = current || { name:'', major:majorMaster, minor:minorMaster };
-  const majors = [...new Set(MACHINE_GROUPS.map(([a]) => a).concat(rows.map(x => x.major), 'その他'))];
-  const list = (id, values) => '<datalist id="'+id+'">'+values.map(v => '<option value="'+esc(v)+'">').join('')+'</datalist>';
-  const w = openWin({ title:current ? '機械名称を編集' : '機械名称を追加', body:'<div class="grid">'+
-    '<label>大分類<input data-category="major" list="machine-edit-major" value="'+esc(initial.major)+'"></label>'+
-    '<label>小分類<input data-category="minor" list="machine-edit-minor" value="'+esc(initial.minor)+'"></label>'+
-    '<label>機械名称<input data-category="name" value="'+esc(initial.name)+'"></label></div>'+
-    list('machine-edit-major', majors)+'<datalist id="machine-edit-minor"></datalist>', buttons:[
+  const initial = current ? clone(current) : { name:'', tags:masterTags.slice() };
+  let tags = tagsOf(initial);
+  const known = () => uniqTrim(rows.flatMap(tagsOf).concat(MACHINE_DEFAULTS.flatMap(x => x.tags), tags));
+  const w = openWin({ title:current ? '機械名称を編集' : '機械名称を追加', width:640, body:
+    '<label>機械名称<input data-mname value="'+esc(initial.name)+'"></label>'+
+    '<div class="msec"><div class="lsted-cap">分類タグ（押して付ける・外す。いくつでも）</div><div class="chips tagchips" data-mtags></div>'+
+    '<div class="inrow" style="margin-top:8px"><input data-newtag placeholder="新しいタグ（例：はつり・エンジン）"><button type="button" class="btn sm" data-addtag>＋ タグ</button></div></div>'+
+    '<div class="msec"><div class="lsted-cap">能力（項目ごとに候補を入れる。点検では項目を組み合わせて選ぶ）</div><div data-capdims>'+capDims(initial).map(capDimHtml).join('')+'</div>'+
+    '<button type="button" class="btn sm" data-capdim-add>＋ 能力の項目を追加</button></div>', buttons:[
     { label:'やめる' }, ...(current ? [{ label:'削除', danger:true, fn:() => {
       if(confirm('マスターから「'+current.name+'」を削除しますか？') &&
         saveMasterValue('machineCatalog', rows.filter(x => x!==current))){ w.close(); renderMaster(); }
     }}] : []), { label:'保存', pri:true, fn:() => {
-      const next = Object.fromEntries([...w.body.querySelectorAll('[data-category]')].map(i => [i.dataset.category, i.value.trim()]));
-      if(Object.values(next).some(x => !x)){ toast('大分類・小分類・機械名称を入れてください'); return; }
+      const next = { name:w.body.querySelector('[data-mname]').value.trim(), tags:tags.slice() };
+      if(!next.name){ toast('機械名称を入れてください'); return; }
       if(rows.some(x => x!==current && x.name===next.name)){ toast('同じ機械名称が登録済みです'); return; }
+      const caps = [...w.body.querySelectorAll('.capdim')].map(d => ({ label:d.querySelector('[data-cap-label]').value.trim() || '能力',
+        values:listValues(d.querySelector('[data-cap-values]')) })).filter(d => d.values.length);
+      if(new Set(caps.map(d => d.label)).size!==caps.length){ toast('能力の項目名が重なっています'); return; }
+      if(caps.length) next.caps = caps;
       if(!saveMasterValue('machineCatalog', current ? rows.map(x => x===current ? next : x) : rows.concat(next))) return;
-      majorMaster = next.major; minorMaster = next.minor; w.close(); renderMaster(); toast('機械名称を保存しました');
+      w.close(); renderMaster(); toast('機械名称を保存しました');
     }}] });
-  const draw = () => {
-    const major = w.body.querySelector('[data-category=major]').value.trim();
-    const builtIn = MACHINE_GROUPS.find(([k]) => k===major);
-    w.body.querySelector('#machine-edit-minor').innerHTML = [...new Set((builtIn ? builtIn[1].map(([k]) => k) : [])
-      .concat(rows.filter(x => x.major===major).map(x => x.minor)))].map(k => '<option value="'+esc(k)+'">').join('');
+  const drawTags = () => {
+    w.body.querySelector('[data-mtags]').innerHTML = known().map(t =>
+      '<button type="button" class="chip'+(tags.includes(t)?' on':'')+'" data-mtag="'+esc(t)+'">'+esc(t)+'</button>').join('');
   };
-  w.body.querySelector('[data-category=major]').addEventListener('input', draw); draw();
+  const addTag = () => {
+    const i = w.body.querySelector('[data-newtag]'), t = i.value.trim();
+    if(t && !tags.includes(t)) tags.push(t);
+    i.value = ''; drawTags(); i.focus();
+  };
+  w.body.addEventListener('click', e => {
+    const c = e.target.closest('[data-mtag]');
+    if(c){ tags = toggleTag(tags, c.dataset.mtag); drawTags(); return; }
+    if(e.target.closest('[data-addtag]')){ addTag(); return; }
+    if(e.target.closest('[data-capdim-add]')){
+      w.body.querySelector('[data-capdims]').insertAdjacentHTML('beforeend', capDimHtml({}));
+      w.body.querySelector('[data-capdims]').lastElementChild.querySelector('[data-cap-label]').focus(); return;
+    }
+    const del = e.target.closest('[data-capdim-del]');
+    if(del) del.closest('.capdim').remove();
+  });
+  w.body.querySelector('[data-newtag]').addEventListener('keydown', e => { if(e.key==='Enter' && !e.isComposing){ e.preventDefault(); addTag(); } });
+  drawTags();
 }
 function siteMasterHtml(){
   const company = siteMasterMode==='company', sites = company ? companySites() : freeSites();
@@ -1401,8 +1644,7 @@ function siteMasterHtml(){
     (!company ? '<div><label>新しい現場名称<input id="master-site-new"></label><button class="btn sm" id="master-add-site">現場を追加</button></div>' : '')+'</div>'+
     (company ? '<details style="margin-top:10px"><summary>会社の候補を編集</summary>'+masterTextarea('site')+'</details>' : '')+'</div>'+
     (managedSite ? '<div class="card"><h2>'+esc(managedSite)+'</h2><div class="grid">'+scopedFields.map(kind =>
-      '<label>'+esc(MASTER_FIELDS[kind])+'<textarea rows="4" data-site-values="'+kind+'" placeholder="1行に1件">'+
-      esc((siteCandidates(kind,managedSite)||[]).join('\n'))+'</textarea></label>').join('')+'</div>'+
+      listEditorHtml('data-site-values="'+kind+'"', MASTER_FIELDS[kind], siteCandidates(kind,managedSite)||[])).join('')+'</div>'+
       gasSiteHtml(managedSite)+
       '<div class="btns" style="margin-top:8px"><button class="btn pri" id="master-site-save">現場の設定を保存</button></div></div>' : '');
 }
@@ -1602,28 +1844,26 @@ function readGasSite(){
   };
 }
 function masterTextarea(kind){
-  return '<p class="muted">候補を1行に1件ずつ入力してください。</p>'+
-    '<textarea id="master-values" aria-label="'+esc(MASTER_FIELDS[kind])+'の候補" rows="8">'+esc(masterValues(kind).join('\n'))+
-    '</textarea><div class="btns" style="margin-top:8px"><button class="btn pri" id="master-save">保存</button></div>';
+  return '<p class="muted">「＋ 追加」で欄を増やし、「削除」で消します（Enter で次の欄へ）。</p>'+
+    listEditorHtml('id="master-values" aria-label="'+esc(MASTER_FIELDS[kind])+'の候補"', '', masterValues(kind))+
+    '<div class="btns" style="margin-top:8px"><button class="btn pri" id="master-save">保存</button></div>';
 }
 function masterCanLeave(action){
-  const changed = $$('#v-master textarea').some(f => f.value!==f.defaultValue);
+  const changed = $$('#v-master .lsted').some(listChanged);
   const gasChanged = $('#site-gas') && JSON.stringify(readGasSite())!==JSON.stringify(gasSiteSettings(managedSite));
   return (!changed && !gasChanged) || confirm('保存していない設定があります。'+action+'ますか？');
 }
 function renderMaster(){
   $('#v-master').innerHTML = '<div class="ttabs" role="tablist" aria-label="マスターの種類">'+
-    Object.entries(MASTER_FIELDS).map(([id, label]) => tabButton(label, 'data-master-tab', id, id===masterTab)).join('')+
-    '</div>'+(masterTab==='machineName' ? machineMasterHtml() : masterTab==='site' ? siteMasterHtml() :
-      '<div class="card">'+masterTextarea(masterTab)+'</div>');
+    Object.entries(MASTER_TABS).map(([id, label]) => tabButton(label, 'data-master-tab', id, id===masterTab, '', '', id)).join('')+
+    '</div>'+(masterTab==='machineName' ? machineMasterHtml() : siteMasterHtml());
   tabIntoView($('#v-master'));
 }
+$('#v-master').addEventListener('click', e => {
+  const t = e.target.closest('[data-tagf]');
+  if(t){ masterTags = toggleTag(masterTags, t.dataset.tagf); renderMaster(); }
+});
 $('#v-master').addEventListener('change', e => {
-  if(e.target.matches('[data-machine-major],[data-machine-minor]')){
-    const v = machineFilterValues($('#v-master'));
-    majorMaster = v.major; minorMaster = e.target.matches('[data-machine-major]') ? '' : v.minor;
-    renderMaster(); $('#v-master '+(e.target.matches('[data-machine-major]')?'[data-machine-major]':'[data-machine-minor]')).focus();
-  }
   if(e.target.id==='master-site'){
     if(!masterCanLeave('切り替え')){ e.target.value = managedSite; return; }
     managedSite = e.target.value; renderMaster();
@@ -1661,7 +1901,7 @@ $('#v-master').addEventListener('click', e => {
     const siteData = Object.hasOwn(db.siteCatalog||{}, managedSite) ? db.siteCatalog[managedSite] : {};
     const next = { ...siteData };
     $$('[data-site-values]').forEach(f => {
-      if(f.value!==f.defaultValue) next[f.dataset.siteValues] = masterLines(f.value);
+      if(listChanged(f)) next[f.dataset.siteValues] = listValues(f);
     });
     const gas = readGasSite();
     if(gas.extra.some(c => !c.label) || gas.checks.some(it => !it.text)){
@@ -1674,18 +1914,18 @@ $('#v-master').addEventListener('click', e => {
     renderMaster(); toast('現場の設定を保存しました'); return;
   }
   if(e.target.id!=='master-save') return;
-  if(!saveMasterValue('choices', { ...db.choices, [masterTab]:masterLines($('#master-values').value) })) return;
+  if(!saveMasterValue('choices', { ...db.choices, [masterTab]:listValues($('#master-values')) })) return;
   renderMaster(); fillDatalists(); toast('候補を保存しました');
 });
 /* 候補の窓。選ぶか「書く」で決める。cb(値) */
 function pickText(title, kind, value, cb, stamped){   /* stamped：印も選べるようにする（true＝いま印が押してある） */
-  let del = false, chosenMajor = '', chosenMinor = '';
+  let del = false, chosenTags = [];
   const classified = kind==='machineName';
   const machineRows = () => {
     const catalog = new Map(machineCatalog().map(x => [x.name,x]));
     return [...new Set([...catalog.keys(), ...candidates(kind)])].map(name => catalog.get(name)||classifyMachine(name));
   };
-  const filters = classified ? '<div class="grid" style="margin-bottom:10px" data-picker-machine></div>' : '';
+  const filters = classified ? '<div style="margin-bottom:12px" data-picker-machine></div>' : '';
   const w = openWin({ title, body:filters+'<div class="pkl"></div><div class="hide" style="margin-top:12px" data-wr><input lang="ja" style="ime-mode:active" placeholder="ここに書いて「決定」"></div>', buttons:[
     { label:'やめる' },
     { label:'書く', fn:() => { w.body.querySelector('[data-wr]').classList.remove('hide'); w.btns[1].classList.add('hide'); w.btns[2].classList.remove('hide'); const i = w.body.querySelector('[data-wr] input'); i.value = value||''; i.focus(); i.select(); } },
@@ -1694,7 +1934,7 @@ function pickText(title, kind, value, cb, stamped){   /* stamped：印も選べ�
   const st = stamped!==undefined, done = v => { if(bare(v)){ remember(kind, bare(v)); save(); } w.close(); cb(v); };
   const draw = () => {
     const h = (db.hist||{})[kind]||[];
-    const c = classified ? filteredMachines(machineRows(), chosenMajor, chosenMinor).map(x => x.name) : candidates(kind);
+    const c = classified ? filteredMachines(machineRows(), chosenTags).map(x => x.name) : candidates(kind);
     w.body.querySelector('.pkl').innerHTML = (c.length ? c.map(v => (st && !del ? '<button type="button" class="pc pst'+(stamped && v===value?' sel':'')+'" data-st="'+esc(v)+'"><img src="'+stampPreview(v)+'" alt="">'+esc(v)+'の印</button>' : '')+'<button type="button" class="pc'+(del && h.includes(v)?' del':v===value && !stamped?' sel':'')+'" data-v="'+esc(v)+'">'+esc(v)+(del && h.includes(v)?'　✕':'')+'</button>').join('') : '<span class="muted">まだ候補がありません。「書く」で入れると、次からここに出ます。</span>')
       + (value && !del ? '<button type="button" class="pc" data-clr>空欄にする</button>' : '') + (h.length ? '<button type="button" class="btn sm" data-del>'+(del?'整理を終わる':'候補を整理')+'</button>' : '');
   };
@@ -1709,12 +1949,10 @@ function pickText(title, kind, value, cb, stamped){   /* stamped：印も選べ�
   w.body.querySelector('[data-wr] input').addEventListener('keydown', e => { if(e.key==='Enter' && !e.isComposing) w.btns[2].click(); });
   if(classified){
     const controls = w.body.querySelector('[data-picker-machine]');
-    const populate = () => { controls.innerHTML = machineFilters(machineRows(), chosenMajor, chosenMinor); };
-    controls.onchange = e => {
-      const selected = machineFilterValues(controls);
-      chosenMajor = selected.major;
-      chosenMinor = e.target.matches('[data-machine-major]') ? '' : selected.minor;
-      populate(); draw(); controls.querySelector(e.target.matches('[data-machine-major]')?'[data-machine-major]':'[data-machine-minor]').focus();
+    const populate = () => { controls.innerHTML = machineTagsHtml(machineRows(), chosenTags); };
+    controls.onclick = e => {
+      const t = e.target.closest('[data-tagf]'); if(!t) return;
+      chosenTags = toggleTag(chosenTags, t.dataset.tagf); populate(); draw();
     };
     populate();
   }
@@ -2056,10 +2294,37 @@ function tplState(t, c){   /* その日の状態：'ng' 'ok' 'inc' 'none'（未�
   const ss = latestRecs(t, rs).map(r => recStatus(r).st); return ss.includes('ng') ? 'ng' : ss.includes('inc') ? 'inc' : 'ok';
 }
 const TAB_MARK = { ok:'✓', ng:'！', inc:'…', none:'', off:'' };
-function tabButton(label, attr, value, selected, state, title){
+/* タブのアイコン（線の絵。色は文字の色に合わせる）。キーは画面の名前・点検の大分類・マスターのタブ */
+const ICONS = {
+  logo:'<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
+  home:'<rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4.5V3h6v1.5"/><path d="m9 13 2.2 2.2L15.5 11"/>',
+  list:'<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01" stroke-width="3"/>',
+  month:'<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M7.5 14h2M11 14h2M14.5 14h2M7.5 17.5h2M11 17.5h2" stroke-width="2.2"/>',
+  tpl:'<path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
+  master:'<ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v13c0 1.7 3.6 3 8 3s8-1.3 8-3v-13"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+  set:'<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+  kaishi:'<path d="M3 18h18"/><path d="M5 18v-3.5a7 7 0 0 1 14 0V18"/><path d="M10 8V6h4v2"/><path d="M12 8v5"/>',
+  ground:'<path d="M2 20 8.5 9l4 6 3-4L22 20z"/><path d="M2 20h20"/>',
+  shoring:'<path d="M5 3v18M19 3v18"/><path d="M5 8h14M5 14h14"/><path d="M8 8v6M16 8v6"/>',
+  gas:'<path d="M4.5 16a7.5 7.5 0 1 1 15 0"/><path d="m12 16 4-5"/><circle cx="12" cy="16" r="1.6"/><path d="M4 20h16"/>',
+  juki:'<rect x="3" y="14" width="10" height="4" rx="2"/><path d="M5 14v-3h5l2 3"/><path d="m12 11 4-6 3.5 3.5-2 2.5"/><path d="M17.5 10.5 20 14h-3"/>',
+  vehicle:'<path d="M2 6h11v10H2zM13 9.5h4.5L21 13v3h-8"/><circle cx="6" cy="17.5" r="2"/><circle cx="17" cy="17.5" r="2"/>',
+  crane:'<path d="M6 21V4M6 4h14M6 8l4-4M18 4v7"/><path d="M16 11h4v3.5h-4z"/><path d="M3 21h7"/>',
+  tamakake:'<circle cx="12" cy="3.5" r="1.5"/><path d="M12 5v6"/><path d="M12 11a4.5 4.5 0 1 1-4.5 4.5"/><path d="m7.5 15.5-1.5-1.5"/>',
+  denki:'<path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12z"/>',
+  kikai:'<circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
+  hosou:'<path d="M8.5 3 4 21M15.5 3 20 21"/><path d="M12 4v3M12 10.5v3M12 17v3"/>',
+  other:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
+  site:'<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'
+};
+ICONS.machineName = ICONS.juki;
+const ico = (k, cls='ic') => ICONS[k] ? '<svg class="'+cls+'" viewBox="0 0 24 24" aria-hidden="true">'+ICONS[k]+'</svg>' : '';
+$$('#tabs button').forEach(b => { const m = b.querySelector('b'); if(m && ICONS[b.dataset.v]) m.innerHTML = ico(b.dataset.v, 'nic'); });
+document.querySelector('header h1')?.insertAdjacentHTML('afterbegin', ico('logo', 'logo'));
+function tabButton(label, attr, value, selected, state, title, icon){
   return '<button type="button" role="tab" aria-selected="'+selected+'" '+attr+'="'+esc(value)+'" class="'+
     (selected ? 'on ' : '')+(state ? 's-'+state : '')+'" title="'+esc(title||label)+'">'+
-    (TAB_MARK[state] ? '<i>'+TAB_MARK[state]+'</i>' : '')+esc(label)+'</button>';
+    (TAB_MARK[state] ? '<i>'+TAB_MARK[state]+'</i>' : '')+(icon ? ico(icon) : '')+esc(label)+'</button>';
 }
 function tplTabs(on, c){
   const selected = tplById(on), activeGroup = selected && groupId(selected);
@@ -2075,7 +2340,7 @@ function tplTabs(on, c){
     if(!ts.length) return '';
     const states = ts.map(t => state(t.id));
     const st = ['ng','inc','ok'].find(v => states.includes(v));
-    return tabButton(names[id], 'data-tt', id===activeGroup && selected ? selected.id : ts[0].id, id===activeGroup, st);
+    return tabButton(names[id], 'data-tt', id===activeGroup && selected ? selected.id : ts[0].id, id===activeGroup, st, '', id);
   }).join('');
   const minor = list(activeGroup);
   const showMinor = minor.length>1 || minor.some(t => subName(t)!==names[activeGroup] && (t.sub || SUB_BY_TPL[t.id] || activeGroup==='shoring' || !Object.hasOwn(GROUPS, activeGroup) || activeGroup==='other'));
@@ -2272,7 +2537,7 @@ function openTargetRegister(t, c, done){
   const picker = (kind, key, label, value='') => '<div><label>'+esc(label)+'</label>'+
     pkField(kind, 'data-reg="'+key+'"', value, '', label)+'</div>';
   const body = machine ? picker('machineName','machineName','機械名称', DEFAULT_MACHINES[t.id]||'')+
-    field('能力','capacity')+field('管理番号・リース№','lno')+picker('usePlace','usePlace','使用場所') :
+    '<div><label>能力</label>'+capFieldHtml('data-reg="capacity"', '')+'</div>'+field('管理番号・リース№','lno')+picker('usePlace','usePlace','使用場所') :
     picker('place:'+t.id,'target',placeLabel);
   const w = openWin({ title:label, body:'<div class="grid">'+body+'</div>', buttons:[
     { label:'やめる' }, { label:'登録して点検', pri:true, fn:() => {
@@ -2445,7 +2710,7 @@ function renderForm(){
   if(isMachine({...s, id:r.tplId})){
     const fields = machineFields(r);
     h += '<div><label>機械名称</label>'+pkField('machineName', 'data-f="machineName"', fields.machineName, '例：バックホウ', '機械名称')+'</div>';
-    h += '<div><label>能力</label><input data-f="capacity" value="'+esc(fields.capacity)+'" placeholder="例：0.25m³、25t"></div>';
+    h += '<div><label>能力</label>'+capFieldHtml('data-f="capacity"', fields.capacity)+'</div>';
     h += '<div><label>管理番号・リース№</label><input data-f="lno" value="'+esc(r.lno||'')+'"></div>';
     h += '<div><label>アワメーター（h）</label><input data-f="meter" inputmode="decimal" value="'+esc(r.meter)+'"></div>';
   } else if(s.target==='place'){
