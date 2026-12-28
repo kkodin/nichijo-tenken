@@ -28,6 +28,29 @@ main{padding:12px;max-width:900px;margin:0 auto}
 nav.tabs{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);display:flex;z-index:30;padding-bottom:env(safe-area-inset-bottom)}
 nav.tabs button{flex:1;border:0;background:none;padding:9px 2px 10px;font-size:12px;color:var(--sub);cursor:pointer;font-family:inherit}
 nav.tabs button b{display:block;font-size:18px;line-height:1.1;font-weight:400}
+body.month-view{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+body.month-view>main{width:100%;min-height:0;flex:1;display:flex;flex-direction:column}
+#v-month{display:flex;flex-direction:column;flex:1;min-height:0}
+#v-month>.card:first-child{flex:none;margin-bottom:6px}
+#m-tabs,#m-edtabs{flex:none;position:relative;min-width:0}
+#m-preview{min-height:0;flex:1;margin:0;overflow:auto;overscroll-behavior:contain;padding-top:0}
+#m-preview .mfw{overflow:visible}
+#m-preview .mgrid,#m-preview .mf{border-collapse:separate;border-spacing:0}
+#m-preview .mgrid th,#m-preview .mgrid td,#m-preview .mf th,#m-preview .mf td{border-width:0 1px 1px 0}
+#m-preview table thead{position:sticky;top:0;z-index:3}
+#m-preview .mgrid>thead th{background-clip:padding-box}
+.subtabs,.targettabs{margin-top:3px}
+.subtabs button,.targettabs button{padding:5px 11px;font-size:13px}
+.targettabs{border-bottom-color:var(--line)}
+@media(max-height:640px),(max-width:440px){
+  #v-month>.card:first-child{padding:7px}
+  #v-month>.card:first-child .grid{gap:4px 6px;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #v-month>.card:first-child h2{margin-bottom:3px;padding-bottom:2px}
+  #v-month>.card:first-child input,#v-month>.card:first-child select{padding:4px}
+  #v-month>.card:first-child .btn{padding:4px 8px}
+  #m-tabs button,#m-edtabs button{padding:4px 8px}
+  #m-edbar .edhint{display:none}
+}
 nav.tabs button.on{color:var(--accent);font-weight:700}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
 .card>h2{font-size:14px;margin:0 0 10px;padding-bottom:5px;border-bottom:2px solid var(--accent);display:inline-block}
@@ -388,7 +411,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
     <div class="grid" style="margin-top:10px">
       <div class="dwrap" id="h-sitewrap"><label>現場</label><input id="h-site" list="dl-site" placeholder="現場名">
         <div class="dpop spop hide" id="h-spop" role="dialog" aria-label="現場を選ぶ"></div></div>
-      <div><label>点検者</label><div class="pkw"><input id="h-insp" list="dl-worker" data-pk="person" placeholder="氏名"><button type="button" data-pkb title="候補から選ぶ">▾</button></div></div>
+      <div><label>点検者</label><div class="pkw"><input id="h-insp" list="dl-worker" data-pk="inspector" placeholder="氏名"><button type="button" data-pkb title="候補から選ぶ">▾</button></div></div>
     </div>
     <div class="chips" id="h-workerchips"></div>
     <div class="muted" id="h-nippou" style="margin-top:6px"></div>
@@ -430,7 +453,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
       <button class="btn" id="m-xlsx">Excel出力</button>
       <button class="btn" id="m-pdf">PDF（印刷）</button>
     </div>
-    <p class="muted">「編集」を押すと、表のマスを押して ○・×・－ や数値を入れられます（押すたびに保存します）。日ごとに最後に保存した記録を1列にまとめます。○＝良　×＝否　－＝該当なし　／＝対象外（熱中症対策の期間外）。数値は測定値。</p>
+
   </div>
   <div id="m-tabs"></div>
   <div class="card scroll" id="m-preview"></div>
@@ -438,6 +461,8 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 
 <!-- ========== 点検表（ひな形の編集） ========== -->
 <section id="v-tpl" class="hide"></section>
+
+<section id="v-master" class="hide"></section>
 
 <!-- ========== 設定・入出力 ========== -->
 <section id="v-set" class="hide">
@@ -544,10 +569,11 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
   <button data-v="list"><b>≡</b>記録</button>
   <button data-v="month"><b>▦</b>月間表</button>
   <button data-v="tpl"><b>✎</b>点検表</button>
+  <button data-v="master"><b>▤</b>マスター</button>
   <button data-v="set"><b>⚙</b>設定</button>
 </nav>
 
-<div id="m-ed"><div class="edbar" id="m-edbar"></div><div id="m-edbody"></div><input id="m-cin" autocomplete="off" aria-label="選んだマスの入力"></div>
+<div id="m-ed"><div class="edbar" id="m-edbar"></div><div id="m-edtabs"></div><div id="m-edbody"></div><input id="m-cin" autocomplete="off" aria-label="選んだマスの入力"></div>
 <div id="m-dd" role="listbox"></div>
 
 <datalist id="dl-site"></datalist>
@@ -582,8 +608,8 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <script src="vendor/msal-browser-4.30.0.min.js"></script>
 <script>
 'use strict';
-const BUILD = '2026-12-22 14:59:13';   /* build.py が作った日時を入れる */
-const APP_VER = 'Vr008';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
+const BUILD = '2026-12-29 02:40:37';   /* build.py が作った日時を入れる */
+const APP_VER = 'Vr009';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
 /* build.py が 共通マスタ（現場・作業員・機械）で置き換える。公開用にビルドすると null */
 const EMBED = null;
 /* 公開用ビルドだけ true（ホーム画面に追加・オフライン起動）。build.py --public が置き換える */
@@ -747,8 +773,68 @@ const STD_TPLS = [
     ['グラウトミキサー（始動後）', ['回転方向・異音・異常振動','停止スイッチ・非常停止の作動','点検・清掃のとき電源を切る決まりの周知','保護具（保護めがね・防じんマスク・手袋）'], ['グラウトミキサー'], 'gmr']
   ])
 ];
+const GROUPS = {
+  kaishi:'作業開始前', ground:'地山', shoring:'土止め支保工', gas:'酸素・ガス',
+  juki:'重機', vehicle:'車両', crane:'クレーン', tamakake:'玉掛用具',
+  denki:'電気', kikai:'機械', hosou:'舗装', other:'その他'
+};
+const GROUP_BY_TPL = {
+  jiyama_kaisaku:'ground', jiyama_tatekou:'ground', ground_open:'ground', ground_shaft:'ground',
+  sharyo:'vehicle', dump:'vehicle', suction:'vehicle', sprinkler:'vehicle',
+  kogata:'crane', rafter:'crane', crawler:'crane'
+};
+const SUB_BY_TPL = {
+  ground_open:'開削', ground_shaft:'立坑', jiyama_kaisaku:'開削（従来様式）', jiyama_tatekou:'立坑（従来様式）',
+  sharyo:'車両共通', dump:'ダンプトラック', suction:'吸引車', sprinkler:'散水車',
+  kogata:'積載型クレーン', rafter:'ラフタクレーン', crawler:'クローラークレーン'
+};
+const DEFAULT_MACHINES = { dump:'ダンプトラック', suction:'吸引車', sprinkler:'散水車',
+  kogata:'積載型クレーン', rafter:'ラフタクレーン', crawler:'クローラークレーン' };
+const LEGACY_GROUND = ['jiyama_kaisaku','jiyama_tatekou'];
+const VEHICLES = [
+  ['dump', ['荷台・あおり・ロックの損傷','ダンプ装置・油圧シリンダーの作動と油漏れ','荷台の格納・安全装置の状態']],
+  ['suction', ['吸引ホース・継手の損傷と接続','真空ポンプ・圧力計の状態','タンクのふた・排出弁の密閉と漏れ']],
+  ['sprinkler', ['散水ポンプ・散水ノズルの作動','ホース・継手の損傷と漏れ','タンク・取付金具の状態']]
+];
+const SHORING = [
+  ['sheet','シートパイル'], ['light','軽量鋼矢板'], ['panel','建込み簡易土留め'],
+  ['soldier','親杭横矢板'], ['liner','ライナープレート式'], ['casing','鋼製ケーシング']
+];
+const SHORING_IDS = SHORING.map(([id]) => 'shoring_'+id);
+const stdTpl = id => STD_TPLS.find(t => t.id===id);
+const placeOpts = { target:'place', targetLabel:'点検箇所名', targetPh:'例：発進立坑、開削区間 No.1' };
+for(const [id, oldId] of [['ground_open','jiyama_kaisaku'], ['ground_shaft','jiyama_tatekou']]){
+  const old = stdTpl(oldId);
+  const sections = old.sections.filter(s => !s.only).map(s => [s.title, s.items.map(i => i.text)]);
+  STD_TPLS.push(T(id, '地山点検（'+SUB_BY_TPL[id]+'）', {
+    ...placeOpts, law:old.law.replace('・第373条（土止め支保工）',''),
+    signers:['地山掘削作業主任者','確認者']
+  }, sections));
+}
+for(const [id, label] of SHORING){
+  const section = LEGACY_GROUND.flatMap(id => stdTpl(id).sections).find(s => (s.only||[]).includes(label));
+  STD_TPLS.push(T('shoring_'+id, '土止め支保工点検（'+label+'）', {
+    ...placeOpts, group:'shoring', sub:label, signers:['土止め支保工作業主任者','確認者']
+  }, [
+    ['支保工の共通点検', ['部材の損傷・変形・腐食','接合部・取付部の緩み・脱落','切梁の緊圧の状態・支柱の沈下']],
+    [section.title, section.items.map(i => i.text)]
+  ]));
+}
+for(const [id, items] of VEHICLES){
+  const base = stdTpl('sharyo');
+  STD_TPLS.push(T(id, SUB_BY_TPL[id]+' 始業前点検', {
+    target:'machine', signers:base.signers
+  }, [base.sections[0], ...base.sections.slice(2)].map(s => [s.title, s.items.map(i => i.text)])
+    .concat([[SUB_BY_TPL[id]+'の装置', items]])));
+}
+const groupId = t => t.group || GROUP_BY_TPL[t.id] || (Object.hasOwn(GROUPS, t.id) ? t.id : 'other');
+const subName = t => t.sub || SUB_BY_TPL[t.id] || t.name;
+const groupNames = () => ({ ...GROUPS, ...(db.groups||{}) });
+const isMachine = t => t.target==='machine' || t.id==='kikai' || !!t.equipment;
+const signKind = (role, i) => i===0 && !role.includes('確認者') ? 'inspector' : 'reviewer';
+
 /* 使う日だけ付ける点検表。その日に「点検する」にチェックを入れるか、記録を付けるまでは、未点検に数えない（前の日の完了の〇も変わらない） */
-const OPT_TPLS = ['sharyo','rafter','kogata','crawler','tamakake'];
+const OPT_TPLS = ['sharyo','rafter','kogata','crawler','tamakake', ...LEGACY_GROUND, ...VEHICLES.map(([id]) => id), ...SHORING_IDS];
 const CRANES = ['rafter','kogata','crawler'];
 const TARGET_LABEL = { none:'現場全体', machine:'機械', place:'設備・場所' };
 const targetLabel = t => t.targetLabel || TARGET_LABEL[t.target];
@@ -786,9 +872,9 @@ function load(){
 /* 版で増やした標準の点検表・方式・区分・項目を、端末に保存済みの点検表へ足す（1回だけ。d.stdRev で覚える）。
    足すのは MERGE に書いた点検表だけ。区分は見出しで、項目は id で突き合わせ、無いものだけ足す（手で直した文言はそのまま） */
 function mergeStd(d){
-  const STD_REV = 7;   /* 関数の中に置く（load() は const の宣言より先に動くため） */
+  const STD_REV = 8;   /* 関数の中に置く（load() は const の宣言より先に動くため） */
   if((d.stdRev||0) >= STD_REV) return;
-  const MERGE = { 3:['jiyama_kaisaku','jiyama_tatekou','hosou'], 4:['jiyama_tatekou'], 7:['sharyo','rafter','kogata','crawler','tamakake'] };
+  const MERGE = { 3:['jiyama_kaisaku','jiyama_tatekou','hosou'], 4:['jiyama_tatekou'], 7:['sharyo','rafter','kogata','crawler','tamakake'], 8:['ground_open','ground_shaft', ...SHORING_IDS, ...VEHICLES.map(([id]) => id)] };
   const ids = Object.keys(MERGE).filter(v => +v > (d.stdRev||0)).flatMap(v => MERGE[v]);
   ids.forEach(id => {
     const si = STD_TPLS.findIndex(x => x.id===id), std = STD_TPLS[si];
@@ -831,7 +917,7 @@ const tplById = id => db.tpls.find(t => t.id===id);
 
 /* マスタ：読み込んだもの ＞ ビルド時に埋め込んだもの */
 function master(){ return db.master || EMBED || { sites:[], workers:[], equipment:[] }; }
-function activeSites(){ return (master().sites||[]).filter(s => s.active!==false).map(s => s.name); }
+function activeSites(){ return masterValues('site'); }
 function activeWorkers(){ return (master().workers||[]).filter(w => w.active!==false).map(w => w.name); }
 function equipNames(){
   const seen = new Set(), out = [];
@@ -989,8 +1075,8 @@ function nisshiSuggest(t, e){
   const ms = cls => e.machines.filter(m => machineClass(m.name) === cls || (CRANES.includes(cls) && machineClass(m.name)==='crane')).map(m => m.label);   /* 前に読み込んだ日誌も、今の分け方で見る */
   switch(t.id){
     case 'kaishi': return '作業あり';
-    case 'jiyama_tatekou': { if(!/立坑/.test(text)) return ''; const v = nisshiVariant(t, e); return (text.match(/[^\s　]*立坑[^\s　、／]*/)||[''])[0] + (v ? '（'+v+'）' : ''); }
-    case 'jiyama_kaisaku': {
+    case 'ground_shaft': case 'jiyama_tatekou': { if(!/立坑/.test(text)) return ''; const v = nisshiVariant(t, e); return (text.match(/[^\s　]*立坑[^\s　、／]*/)||[''])[0] + (v ? '（'+v+'）' : ''); }
+    case 'ground_open': case 'jiyama_kaisaku': {
       /* 立坑の日の「掘削」は立坑の掘削。試掘・開削・床掘・布設があるときだけ開削として出す */
       const m = text.match(/[^\s　]*(試掘|開削|床掘|布設|管路|掘削)[^\s　、／]*/);
       if(!m || (/立坑/.test(text) && !/試掘|開削|床掘|布設|管路/.test(text))) return '';
@@ -999,6 +1085,7 @@ function nisshiSuggest(t, e){
     case 'hosou': { const m = text.match(/[^\s　]*(舗装|仮復旧|本復旧|切断|カッター|アスファルト|路盤)[^\s　、／]*/); return m ? m[0] : ''; }
     case 'gas': { const m = text.match(/[^\s　]*(立坑|坑内|弁室|マンホール|人孔|槽|ピット)[^\s　、／]*/); return m ? m[0]+'（酸欠のおそれ）' : ''; }
     case 'juki': { const a = ms('juki'); return a.length ? a.length+'台' : ''; }
+    case 'dump': case 'suction': case 'sprinkler': return e.machines.filter(m => vehicleType(m.name)===t.id).map(m => m.label).join('・');
     case 'sharyo': { const a = ms('sharyo'); return a.length ? a.length+'台' : ''; }
     case 'rafter': case 'kogata': case 'crawler': return ms(t.id).join('・');
     case 'tamakake': { const a = [...new Set(CRANES.flatMap(ms))]; return a.length ? 'クレーン作業（'+a.join('・')+'）' : ''; }
@@ -1016,12 +1103,14 @@ function nisshiVariant(t, e){
   return hit ? hit[0] : '';
 }
 /* その点検表の対象ボタン（日報の使用機材＋日誌の使用機械） */
+const vehicleType = name => /ダンプ/.test(name) ? 'dump' : /吸引|バキューム/.test(name) ? 'suction' :
+  /散水/.test(name) ? 'sprinkler' : '';
 function targetChips(t, np, nd){
   const out = [];
   const push = v => { if(v && !out.includes(v)) out.push(v); };
   if(t.target === 'machine'){
     /* 標準の点検表は、その種類の機械だけ出す。分けられない機械は重機に出す。自分で足した点検表には全部出す */
-    const std = t.id==='juki' || OPT_TPLS.includes(t.id), own = (name, all) => { const c = machineClass(name); return !std ? (all || !/^(hoan|denki|kikai|other)$/.test(c)) : c===t.id || (c==='crane' && CRANES.includes(t.id)) || (all && t.id==='juki' && /^(hoan|denki|kikai|other)$/.test(c)); };
+    const std = t.id==='juki' || OPT_TPLS.includes(t.id), own = (name, all) => { const c = machineClass(name); return !std ? (all || !/^(hoan|denki|kikai|other)$/.test(c)) : vehicleType(name)===t.id || c===t.id || (c==='crane' && CRANES.includes(t.id)) || (all && t.id==='juki' && /^(hoan|denki|kikai|other)$/.test(c)); };
     if(np) (np.equips||[]).filter(q => own(q.name||'', true)).forEach(q => push((q.name+' '+(q.spec||'')).trim()));
     if(nd) nd.machines.filter(m => own(m.name, false)).forEach(m => push(m.label));
   } else if(t.target === 'place' && nd){
@@ -1077,7 +1166,9 @@ function remember(kind, v){
   db.hist[kind] = [v].concat((db.hist[kind]||[]).filter(x => x!==v)).slice(0, HIST_MAX);
 }
 function rememberRec(r){
-  (r.signs||[]).slice().reverse().forEach(s => remember('person', s.name));
+  (r.signs||[]).forEach((s,i) => { remember('person', s.name); remember(signKind(s.role||'', i), s.name); });
+  if(isMachine({...r.snap, id:r.tplId})) remember('machineName', machineFields(r).machineName);
+  remember('usePlace', r.usePlace);
   if(r.snap.target==='machine') remember('equip', r.target); else if(r.snap.target==='place') remember('place:'+r.tplId, r.target);
   (r.rows||[]).forEach(w => { remember('mplace', w.place); if(!MPOS.includes(w.pos)) remember('mpos', w.pos); });
 }
@@ -1091,7 +1182,11 @@ function recCands(kind){
   const site = nowSite(), m = new Map(), add = (v, k) => { v = String(v||'').trim(); if(v) m.set(v, (m.get(v)||0)+k); }; if(!site) return [];
   const tid = kind.startsWith('place:') ? kind.slice(6) : '';
   db.records.forEach(r => { if(r.site!==site) return; const tg = (r.snap||{}).target;
-    if(kind==='person') (r.signs||[]).forEach(x => add(x.name, 1));
+    if(['person','inspector','reviewer'].includes(kind)) (r.signs||[]).forEach((x,i) => {
+      if(kind==='person' || signKind(x.role||'', i)===kind) add(x.name, 1);
+    });
+    else if(kind==='machineName' && isMachine({...r.snap, id:r.tplId})) add(machineFields(r).machineName, 1);
+    else if(kind==='usePlace') add(r.usePlace, 1);
     else if(kind==='equip'){ if(tg==='machine') add(r.target, 1); }
     else if(kind==='mpos') (r.rows||[]).forEach(w => { if(!MPOS.includes(w.pos)) add(w.pos, 1); });
     else if(tid==='kikai'){ if(r.tplId==='kikai') add(r.target, 1); }   /* 機械設備点検の名前は機械なので、立坑名と混ぜない */
@@ -1101,7 +1196,7 @@ function recCands(kind){
 }
 function candidates(kind){
   const rc = recCands(kind); let l = histCands(kind);
-  if(kind==='person') return [...new Set(l.concat(rc.map(x => x[0])))];
+  if(['person','inspector','reviewer'].includes(kind)) return [...new Set(l.concat(rc.map(x => x[0])))];
   const n = new Map(rc); l = [...new Set(rc.map(x => x[0]).concat(l))];
   const best = new Map(); l.forEach(v => { const k = sameKeyOf(v), b = best.get(k); if(b===undefined || (n.get(v)||0)>(n.get(b)||0)) best.set(k, v); });   /* 書き方違いは、記録でいちばん多い方だけ出す */
   return [...best.values()];
@@ -1109,12 +1204,57 @@ function candidates(kind){
 function histCands(kind){
   const out = [], add = v => { v = String(v||'').trim(); if(v && !out.includes(v)) out.push(v); }, h = db.hist || {};
   (h[kind]||[]).forEach(add);
-  if(kind==='person'){ const c = ctx(), np = c.site ? nippouFor(c.date, c.site, c.shift) : null; (np ? np.workers||[] : []).forEach(w => add(w.name)); activeWorkers().forEach(add); }
+  if(kind==='person' || kind==='inspector'){
+    const c = ctx(), np = c.site ? nippouFor(c.date, c.site, c.shift) : null;
+    (np ? np.workers||[] : []).forEach(w => add(w.name));
+  }
+  if(kind==='person') ['inspector','reviewer'].forEach(k => masterValues(k).forEach(add));
+  if(Object.hasOwn(MASTER_FIELDS, kind)) masterValues(kind).forEach(add);
+  if(kind.startsWith('place:')) masterValues('usePlace').forEach(add);
   if(kind==='equip') equipNames().forEach(add);
   if(kind==='mpos') MPOS.forEach(add);
   if(kind==='mplace' || kind==='place:tamakake') Object.keys(h).filter(k => k.startsWith('place:jiyama')).forEach(k => h[k].forEach(add));
   return out;
 }
+const MASTER_FIELDS = {
+  machineName:'機械名称', usePlace:'点検場所', site:'現場名称', inspector:'点検者', reviewer:'確認者'
+};
+function masterValues(kind){
+  if(Object.hasOwn(db.choices||{}, kind)) return db.choices[kind];
+  const m = master();
+  if(kind==='machineName') return [...new Set([
+    ...Object.values(DEFAULT_MACHINES), 'バックホウ','ブルドーザー','ホイールローダー','転圧ローラー',
+    '高所作業車','発電機','コンプレッサー','水中ポンプ',
+    ...(m.equipment||[]).map(e => e.name)
+  ].filter(Boolean))];
+  if(kind==='usePlace') return ['作業ヤード','資材置場','掘削箇所','発進立坑','到達立坑','坑内','車両出入口'];
+  if(kind==='site') return (m.sites||[]).filter(s => s.active!==false).map(s => s.name).filter(Boolean);
+  return activeWorkers().filter(Boolean);
+}
+let masterTab = 'machineName';
+function renderMaster(){
+  const name = MASTER_FIELDS[masterTab];
+  $('#v-master').innerHTML = '<div class="ttabs" role="tablist" aria-label="マスターの種類">'+
+    Object.entries(MASTER_FIELDS).map(([id, label]) => tabButton(label, 'data-master-tab', id, id===masterTab)).join('')+
+    '</div><div class="card"><p class="muted">候補を1行に1件ずつ入力してください。</p>'+
+    '<textarea id="master-values" aria-label="'+esc(name)+'の候補" rows="12">'+esc(masterValues(masterTab).join('\n'))+
+    '</textarea><div class="btns" style="margin-top:8px"><button class="btn pri" id="master-save">保存</button></div></div>';
+  tabIntoView($('#v-master'));
+}
+$('#v-master').addEventListener('click', e => {
+  const b = e.target.closest('[data-master-tab]');
+  const field = $('#master-values');
+  if(b){
+    if(b.dataset.masterTab===masterTab) return;
+    if(field.value!==field.defaultValue && !confirm('保存していない候補があります。切り替えますか？')) return;
+    masterTab = b.dataset.masterTab; renderMaster(); return;
+  }
+  if(e.target.id!=='master-save') return;
+  const prev = db.choices;
+  db.choices = { ...prev, [masterTab]:[...new Set(field.value.split(/\r?\n/).map(s => s.trim()).filter(Boolean))] };
+  if(!save()){ db.choices = prev; return; }
+  renderMaster(); fillDatalists(); toast('候補を保存しました');
+});
 /* 候補の窓。選ぶか「書く」で決める。cb(値) */
 function pickText(title, kind, value, cb, stamped){   /* stamped：印も選べるようにする（true＝いま印が押してある） */
   let del = false;
@@ -1283,6 +1423,7 @@ let view = 'home';
 function show(v){
   if(v!=='month') $('#m-ed').classList.remove('on');
   view = v;
+  document.body.classList.toggle('month-view', v==='month');
   if(v!=='month' && v!=='form' && monthEdit) setMonthEdit(false);
   if(v==='month' && monthEdit) $('#m-ed').classList.add('on');
   $$('main>section').forEach(s => s.classList.add('hide'));
@@ -1292,10 +1433,16 @@ function show(v){
   if(v==='list') renderList();
   if(v==='month') renderMonth();
   if(v==='tpl') renderTplList();
+  if(v==='master') renderMaster();
   if(v==='set') renderSet();
   window.scrollTo(0,0);
 }
 $$('#tabs button').forEach(b => b.onclick = () => {
+  if(view==='master'){
+    if(b.dataset.v==='master') return;
+    if($('#master-values').value!==$('#master-values').defaultValue &&
+      !confirm('保存していない候補があります。移動しますか？')) return;
+  }
   if(view==='form' && dirty && !confirm('保存していない入力があります。破棄して移動しますか？')) return;
   dirty = false; show(b.dataset.v);
 });
@@ -1454,7 +1601,7 @@ let weatherAuto = false;   /* 天候を日誌から自動で入れたか */
 $('#h-weather').addEventListener('change', () => { weatherAuto = false; });
 /* 点検表のタブ：下へ送らずに、押して切り替える（2026-12-22 ユーザー要望）。点検・入力・月間表の3つの画面で使う */
 const TAB_SHORT = { kaishi:'作業開始前', jiyama_kaisaku:'地山（開削）', jiyama_tatekou:'地山（立坑）', hosou:'舗装', gas:'酸素・ガス', juki:'重機', sharyo:'車両', rafter:'ラフタクレーン', kogata:'小型クレーン', crawler:'クローラークレーン', tamakake:'玉掛用具', denki:'電気', kikai:'機械' };
-const tabName = t => TAB_SHORT[t.id] && STD_TPLS.some(x => x.id===t.id && x.name===t.name) ? TAB_SHORT[t.id] : t.name;
+const tabName = t => t.sub || SUB_BY_TPL[t.id] || (TAB_SHORT[t.id] && STD_TPLS.some(x => x.id===t.id && x.name===t.name) ? TAB_SHORT[t.id] : t.name);
 let homeTab = '';
 function tplState(t, c){   /* その日の状態：'ng' 'ok' 'inc' 'none'（未点検）'off'（点検しない） */
   const rs = db.records.filter(r => r.tplId===t.id && r.date===c.date && r.site===c.site && r.shift===c.shift && !r.extra);
@@ -1462,17 +1609,47 @@ function tplState(t, c){   /* その日の状態：'ng' 'ok' 'inc' 'none'（未�
   const ss = latestRecs(t, rs).map(r => recStatus(r).st); return ss.includes('ng') ? 'ng' : ss.includes('inc') ? 'inc' : 'ok';
 }
 const TAB_MARK = { ok:'✓', ng:'！', inc:'…', none:'', off:'' };
-function tplTabs(on, c, hideOff){
-  return '<div class="ttabs" role="tablist">'+db.tpls.map(t => { const s = c ? tplState(t, c) : ''; if(hideOff && s==='off' && t.id!==on) return ''; return '<button type="button" role="tab" data-tt="'+t.id+'" class="'+(t.id===on ? 'on ' : '')+(s ? 's-'+s : '')+'" title="'+esc(t.name)+'">'+(TAB_MARK[s] ? '<i>'+TAB_MARK[s]+'</i>' : '')+esc(tabName(t))+'</button>'; }).join('')+'</div>';
+function tabButton(label, attr, value, selected, state, title){
+  return '<button type="button" role="tab" aria-selected="'+selected+'" '+attr+'="'+esc(value)+'" class="'+
+    (selected ? 'on ' : '')+(state ? 's-'+state : '')+'" title="'+esc(title||label)+'">'+
+    (TAB_MARK[state] ? '<i>'+TAB_MARK[state]+'</i>' : '')+esc(label)+'</button>';
 }
-function tabIntoView(root){ const w = root && root.querySelector('.ttabs'), b = w && w.querySelector('.on'); if(b) w.scrollLeft = Math.max(0, b.offsetLeft-w.clientWidth/2+b.offsetWidth/2); }
+function tplTabs(on, c){
+  const selected = tplById(on), activeGroup = selected && groupId(selected);
+  const state = id => c ? tplState(tplById(id), c) : '';
+  const names = groupNames();
+  const legacy = t => LEGACY_GROUND.includes(t.id) || t.id==='sharyo';
+  const visible = t => !legacy(t) || t.id===on || db.records.some(r => r.tplId===t.id && (!c || r.site===c.site));
+  const order = ['dump','suction','sprinkler','kogata','rafter','crawler', ...SHORING_IDS, ...LEGACY_GROUND, 'sharyo'];
+  const rank = t => order.includes(t.id) ? order.indexOf(t.id) : -1;
+  const list = id => db.tpls.filter(t => groupId(t)===id && visible(t)).sort((a,b) => rank(a)-rank(b));
+  const major = Object.keys(names).map(id => {
+    const ts = list(id);
+    if(!ts.length) return '';
+    const states = ts.map(t => state(t.id));
+    const st = ['ng','inc','ok'].find(v => states.includes(v));
+    return tabButton(names[id], 'data-tt', id===activeGroup && selected ? selected.id : ts[0].id, id===activeGroup, st);
+  }).join('');
+  const minor = list(activeGroup);
+  const showMinor = minor.length>1 || minor.some(t => subName(t)!==names[activeGroup] && (t.sub || SUB_BY_TPL[t.id] || activeGroup==='shoring' || !Object.hasOwn(GROUPS, activeGroup) || activeGroup==='other'));
+  return '<div class="ttabs" role="tablist" aria-label="大分類">'+major+'</div>'+
+    (showMinor ? '<div class="ttabs subtabs" role="tablist" aria-label="小分類">'+
+      minor.map(t => tabButton(subName(t), 'data-tt', t.id, t.id===on, state(t.id), t.name)).join('')+'</div>' : '');
+}
+function tabIntoView(root){
+  if(!root) return;
+  root.querySelectorAll('.ttabs').forEach(w => {
+    const b = w.querySelector('.on');
+    if(b) w.scrollLeft = Math.max(0, b.offsetLeft-w.offsetLeft-w.clientWidth/2+b.offsetWidth/2);
+  });
+}
 /* 入力の画面でタブを押した：書きかけがあれば聞いて保存し、その点検表の今日の記録（無ければ新しい点検）へ */
 function goTab(id){
   if(!cur || cur.tplId===id) return;
   const c = { date:cur.date, shift:cur.shift, site:cur.site }, go = () => {
     dirty = false; $('#h-date').value = c.date; $('#h-shift').value = c.shift; $('#h-site').value = c.site; homeTab = id;
     const rs = db.records.filter(r => r.tplId===id && r.date===c.date && r.site===c.site && r.shift===c.shift && !r.extra).sort((a, b) => (b.updated||'').localeCompare(a.updated||'')), t = tplById(id);
-    if(rs.length===1 || (rs.length && (t.target||'none')==='none')) openRecord(rs[0].id, 'home'); else if(rs.length){ show('home'); } else newRecord(id, ''); window.scrollTo(0, 0); };
+    if(rs.length) openRecord(rs[0].id, 'home'); else newRecord(t.id, ''); window.scrollTo(0, 0); };
   leaveForm(go);
 }
 /* 入力の画面から別の点検へ移る。書きかけがあれば聞く */
@@ -1539,7 +1716,7 @@ function renderHome(){
       + '<div><div class="nm">'+esc(t.name)+'</div>'
       + (sug ? '<div class="sug">日誌より：'+esc(sug)+'</div>' : '') + '<div class="law">'+esc(t.law||'')+'</div></div><div class="st">'+st+'</div></div>';
     if(extra && (on || opt)) h += '<div class="recs">'+extra+'</div>';
-    h += '<div class="tabact">'+rs.map(r => '<button type="button" class="btn pri" data-open="'+esc(r.id)+'">'+esc(recTarget(r)||'今日の記録')+' を開く<small>'+esc((recTime(r)||'')+'　'+({ ng:'異常あり', inc:'未記入あり', ok:'記入済み' })[recStatus(r).st])+'</small></button>').join('')
+    h += targetTabs(t, c)+'<div class="tabact">'+rs.map(r => '<button type="button" class="btn pri" data-open="'+esc(r.id)+'">'+esc(recTarget(r)||'今日の記録')+' を開く<small>'+esc((recTime(r)||'')+'　'+({ ng:'異常あり', inc:'未記入あり', ok:'記入済み' })[recStatus(r).st])+'</small></button>').join('')
       + ((on || opt) && (!rs.length || (t.target||'none')!=='none') ? '<button type="button" class="btn'+(rs.length ? '' : ' pri')+'" data-new1="'+esc(t.id)+'">'+(rs.length ? '＋ 別の'+esc(targetLabel(t))+'の点検を付ける' : 'この点検を始める')+'</button>' : '')+'</div>';
   });
   h += '</div>';
@@ -1547,7 +1724,7 @@ function renderHome(){
   renderCloudBar();
 }
 ['#h-date','#h-shift','#h-weather','#h-site','#h-insp'].forEach(s => $(s).addEventListener('change', () => {
-  const c = ctx(); db.last = { shift:c.shift, site:c.site, insp:c.insp, weather:c.weather, weatherDate:c.date }; if(s==='#h-insp') remember('person', c.insp); save(); renderHome();
+  const c = ctx(); db.last = { shift:c.shift, site:c.site, insp:c.insp, weather:c.weather, weatherDate:c.date }; if(s==='#h-insp') remember('inspector', c.insp); save(); renderHome();
 }));
 $('#h-workerchips').onclick = e => { const b = e.target.closest('[data-w]'); if(!b) return; $('#h-insp').value = b.dataset.w; $('#h-insp').dispatchEvent(new Event('change')); };
 $('#h-list').onclick = e => {
@@ -1555,7 +1732,20 @@ $('#h-list').onclick = e => {
     const u = e.target.closest('[data-use]'); if(!u) return;
     const c = ctx(); setPlan(c.date, c.site, c.shift, u.dataset.use, u.checked); renderHome(); return;
   }
-  const n1 = e.target.closest('[data-new1]'); if(n1){ if(!ctx().site){ toast('先に現場を入れてください'); $('#h-site').focus(); return; } newRecord(n1.dataset.new1, ''); return; }
+  const active = tplById(homeTab), context = ctx();
+  const tb = e.target.closest('[data-targettab]');
+  if(tb && active){ goTarget(active.id, context, tb.dataset.targettab, 'home'); return; }
+  if(e.target.closest('[data-register]') && active){
+    openTargetRegister(active, context, target => goTarget(active.id, context, target, 'home')); return;
+  }
+  const n1 = e.target.closest('[data-new1]');
+  if(n1){
+    if(!context.site){ toast('先に現場を入れてください'); $('#h-site').focus(); return; }
+    if(active && active.target!=='none' && targetsFor(context.site, active.id).length){
+      openTargetRegister(active, context, target => goTarget(active.id, context, target, 'home'));
+    } else newRecord(n1.dataset.new1, '');
+    return;
+  }
   if(e.target.closest('[data-fixdup]')){ namesWin(2); return; }
   const tt = e.target.closest('[data-tt]'); if(tt){ homeTab = tt.dataset.tt; renderHome(); return; }
   const g = e.target.closest('[data-goday]');
@@ -1593,26 +1783,100 @@ $('#h-list').onclick = e => {
 /* ============================================================
    点検フォーム
    ============================================================ */
+function machineFields(r){
+  if(r.machineName!=null) return { machineName:r.machineName, capacity:r.capacity||'' };
+  const name = String(r.target||'');
+  const embedded = (master().equipment||[]).find(e => e.spec && (e.name+' '+e.spec).trim()===name);
+  if(embedded) return { machineName:embedded.name, capacity:embedded.spec };
+  const suffix = /^(.+?)\s+(\d[\d.,]*\s*(?:t|ｔ|kg|㎏|m[³3]|㎥|kVA|kW|HP|L))$/i.exec(name);
+  return suffix ? { machineName:suffix[1], capacity:suffix[2] } : { machineName:name, capacity:'' };
+}
+function machineTarget(r){
+  return (r.lno||'').trim() || [r.machineName, r.capacity].map(v => (v||'').trim()).filter(Boolean).join(' ');
+}
+function targetsFor(site, id){
+  const options = new Map();
+  const append = r => {
+    if(r.site!==site || r.tplId!==id || !r.target) return;
+    const k = sameKeyOf(r.target);
+    const values = { site, tplId:id, target:r.target, variant:r.variant||'', lno:r.lno||'', usePlace:r.usePlace||'' };
+    if(isMachine(tplById(id)||r.snap||{})) Object.assign(values, machineFields(r));
+    options.set(k, values);
+  };
+  (db.targets||[]).forEach(append);
+  db.records.filter(r => r.site===site && r.tplId===id).sort((a,b) => (a.date+(a.updated||'')).localeCompare(b.date+(b.updated||''))).forEach(append);
+  return [...options.values()];
+}
+function writeTarget(r){
+  const prev = db.targets;
+  db.targets = (prev||[]).filter(x => !(x.site===r.site && x.tplId===r.tplId && sameKeyOf(x.target)===sameKeyOf(r.target)));
+  db.targets.push({ site:r.site, tplId:r.tplId, target:r.target, variant:r.variant||'',
+    machineName:r.machineName, lno:r.lno, capacity:r.capacity, usePlace:r.usePlace });
+  if(save()) return true;
+  db.targets = prev; return false;
+}
+function openTargetRegister(t, c, done){
+  const machine = isMachine(t), label = machine ? '機械を登録' : '点検箇所を登録';
+  const field = (name, id, value='') => '<label>'+name+'<input data-reg="'+id+'" value="'+esc(value)+'"></label>';
+  const body = machine ? field('機械名称','machineName', DEFAULT_MACHINES[t.id]||'')+
+    field('能力','capacity')+field('管理番号・リース№','lno')+field('使用場所','usePlace') : field(targetLabel(t),'target');
+  const w = openWin({ title:label, body:'<div class="grid">'+body+'</div>', buttons:[
+    { label:'やめる' }, { label:'登録して点検', pri:true, fn:() => {
+      const data = Object.fromEntries([...w.body.querySelectorAll('[data-reg]')].map(i => [i.dataset.reg, i.value.trim()]));
+      if(machine && !data.machineName){ toast('機械名称を入れてください'); return; }
+      const r = { ...data, site:c.site, tplId:t.id, target:machine ? machineTarget(data) : data.target };
+      if(!r.target){ toast(targetLabel(t)+'を入れてください'); return; }
+      if(targetsFor(c.site, t.id).some(x => sameKeyOf(x.target)===sameKeyOf(r.target))){
+        toast(machine ? '同じ管理番号または名称・能力が登録済みです' : '同じ点検箇所が登録済みです'); return;
+      }
+      if(!writeTarget(r)) return;
+      w.close(); done(r.target);
+    }}] });
+}
+function targetTabs(t, c, current){
+  if(t.target==='none' || !c.site) return '';
+  const opts = targetsFor(c.site, t.id);
+  const today = db.records.filter(r => r.site===c.site && r.tplId===t.id && r.date===c.date && r.shift===c.shift && !r.extra);
+  return '<div class="ttabs targettabs" role="tablist" aria-label="'+(isMachine(t)?'機械':'点検箇所')+'">'+opts.map(x => {
+    const r = today.find(y => sameKeyOf(y.target||'')===sameKeyOf(x.target));
+    return tabButton(x.lno || x.target, 'data-targettab', x.target,
+      !!current && sameKeyOf(current)===sameKeyOf(x.target), r ? recStatus(r).st : '',
+      [x.machineName, x.capacity, x.lno].filter(Boolean).join(' ') || x.target);
+  }).join('')+'<button type="button" data-register>＋ '+(isMachine(t)?'機械':'点検箇所')+'を登録</button></div>';
+}
+function goTarget(id, c, target, back){
+  const r = db.records.filter(r => r.tplId===id && r.site===c.site && r.date===c.date && r.shift===c.shift &&
+    !r.extra && sameKeyOf(r.target||'')===sameKeyOf(target)).sort((a,b) => (b.updated||'').localeCompare(a.updated||''))[0];
+  if(r) openRecord(r.id, back);
+  else newRecord(id, target, c, back);
+  window.scrollTo(0, 0);
+}
 let cur = null, dirty = false;
-function newRecord(tplId, target){
-  cur = makeRecord(tplId, Object.assign(ctx(), { target }));
+function newRecord(tplId, target, c=ctx(), back='home'){
+  cur = makeRecord(tplId, { ...c, target });
   if(cur.snap.measure) cur.rows.push(blankRow());
-  dirty = false; formBack = 'home'; dupAsked = ''; renderForm(); show('form'); checkDupNow();
+  dirty = false; formBack = back; dupAsked = ''; renderForm(); show('form'); checkDupNow();
   if(msalAcc && cloudOn() && navigator.onLine!==false){ const me = cur; syncAll(true).then(() => { if(cur===me) checkDupNow(); }); }   /* ほかの端末で付けた記録を受け取ってから、もう一度確かめる */
 }
 /* 空の記録。c = { date, shift, site, weather, insp, target, variant } */
 function makeRecord(tplId, c){
-  const t = tplById(tplId), target = c.target||'';
+  const t = tplById(tplId), machine = isMachine(t);
+  const known = c.target && targetsFor(c.site, tplId).find(x => sameKeyOf(x.target)===sameKeyOf(c.target));
+  const fields = machine ? (known || (c.target ? machineFields(c) :
+    { machineName:DEFAULT_MACHINES[tplId]||'', capacity:'' })) : null;
+  const target = c.target || (machine ? machineTarget(fields) : '');
   const snap = clone({ name:t.name, law:t.law, target:t.target, targetLabel:t.targetLabel, targetPh:t.targetPh, signers:t.signers, sections:liveSecs(t.sections), measure:t.measure,
-                       variantLabel:t.variantLabel, variants:t.variants, multi:t.multi, noVariant:t.noVariant, sectionsAll: t.variants && t.variants.length ? liveSecs(t.sections) : undefined });
+                       equipment:machine, variantLabel:t.variantLabel, variants:t.variants, multi:t.multi, noVariant:t.noVariant, sectionsAll: t.variants && t.variants.length ? liveSecs(t.sections) : undefined });
   let variant = '';
   if(snap.variants && snap.variants.length){
     const prev = db.records.filter(r => r.tplId===tplId && r.site===c.site && (t.multi ? target && r.target===target : !target || r.target===target) && r.variant).sort((a,b) => (a.date+a.updated).localeCompare(b.date+b.updated)).pop();
-    variant = c.variant || nisshiVariant(t, nisshiFor(c.date, c.site, c.shift)) || kikaiVariant(t, target) || (prev ? prev.variant : '');   /* 日誌に書いてあればそれ、無ければ前回 */
+    variant = c.variant || (known && known.variant) || nisshiVariant(t, nisshiFor(c.date, c.site, c.shift)) || kikaiVariant(t, machine ? fields.machineName : target) || (prev ? prev.variant : '');   /* 日誌に書いてあればそれ、無ければ前回 */
     snap.sections = sectionsFor(snap, variant);
   }
   const r = { id:null, tplId, tplName:t.name, date:c.date, time:nowHM(), shift:c.shift, site:c.site, weather:c.weather||'', target, meter:'', variant,
           heatOn: heatDefault(c.date), heatManual:false, ans:{}, nums:{}, numSrc:{}, rows:[], remarks:'', signs:snap.signers.map((role,i) => ({ role, name: i===0 ? (c.insp||'') : '', img:'' })), snap };
+  if(fields) Object.assign(r, { machineName:fields.machineName, capacity:fields.capacity, lno:fields.lno||'' });
+  r.usePlace = (known && known.usePlace)||'';
   const keep = cur; cur = r; autoWbgt(); cur = keep;
   return r;
 }
@@ -1709,7 +1973,9 @@ document.addEventListener('pointerdown', e => { if(fdOpen() && !e.target.closest
 document.addEventListener('keydown', e => { if(e.key==='Escape' && fdOpen()){ fdShow(false); $('#f-datebtn').focus(); } });
 function renderForm(){
   const r = cur, s = r.snap;
-  let h = '<div class="ftabs">'+tplTabs(r.tplId, { date:r.date, shift:r.shift, site:r.site }, true)+'</div><div class="formhead"><div style="flex:1"><h2>'+esc(s.name)+'</h2><div class="muted">'+esc(s.law||'')+'</div>'
+  const c = { date:r.date, shift:r.shift, site:r.site };
+  const t = tplById(r.tplId);
+  let h = '<div class="ftabs">'+tplTabs(r.tplId, c)+(t ? targetTabs(t, c, r.target) : '')+'</div><div class="formhead"><div style="flex:1"><h2>'+esc(s.name)+'</h2><div class="muted">'+esc(s.law||'')+'</div>'
     + '<div class="muted">'+esc(r.site)+'　'+esc(r.date)+'　'+esc(r.shift)+(r.weather?'　'+esc(r.weather):'')+'</div>'+(r.by ? '<div class="muted">最終保存 '+esc((r.updated||'').slice(5,16).replace('-','/'))+'　'+esc(r.by)+'</div>' : '')+'</div>'
     + '<div class="progress" id="f-prog"></div></div>';
   h += '<div class="card"><div class="grid">';
@@ -1720,14 +1986,17 @@ function renderForm(){
     '<div style="grid-column:1/-1"><label>'+esc(s.variantLabel||'方式')+'</label><select data-variant'+(r.variant?'':' style="border-color:var(--ng);color:var(--ng);font-weight:700"')+'><option value="">選んでください</option>'
       + s.variants.map(v => '<option'+(r.variant===v?' selected':'')+'>'+esc(v)+'</option>').join('') + '</select></div>';
   if(s.multi) h += vh;   /* 機械の種類は、名前より先に選ぶ */
-  if(s.target==='machine'){
-    h += '<div style="grid-column:1/-1"><label>'+esc(targetLabel(s))+'（名称・規格）</label>'+pkField('equip', 'data-f="target"'+(COARSE?'':' list="dl-equip"'), r.target, s.targetPh||'例：バックホウ 0.25m3', targetLabel(s))+'</div>';
+  if(isMachine({...s, id:r.tplId})){
+    const fields = machineFields(r);
+    h += '<div><label>機械名称</label>'+pkField('machineName', 'data-f="machineName"', fields.machineName, '例：バックホウ', '機械名称')+'</div>';
+    h += '<div><label>能力</label><input data-f="capacity" value="'+esc(fields.capacity)+'" placeholder="例：0.25m³、25t"></div>';
     h += '<div><label>管理番号・リース№</label><input data-f="lno" value="'+esc(r.lno||'')+'"></div>';
     h += '<div><label>アワメーター（h）</label><input data-f="meter" inputmode="decimal" value="'+esc(r.meter)+'"></div>';
   } else if(s.target==='place'){
     $('#dl-place').innerHTML = candidates('place:'+r.tplId).map(v => '<option value="'+esc(v)+'">').join('');
     h += '<div style="grid-column:1/-1"><label>'+esc(targetLabel(s))+'</label>'+pkField('place:'+r.tplId, 'data-f="target"'+(COARSE?'':' list="dl-place"'), r.target, s.targetPh||'例：発進立坑 分電盤', targetLabel(s))+'</div>';
   }
+  h += '<div><label>使用場所</label>'+pkField('usePlace', 'data-f="usePlace"', r.usePlace, '例：作業ヤード', '使用場所')+'</div>';
   if(!s.multi) h += vh;
   h += '</div></div>';
 
@@ -1753,7 +2022,7 @@ function renderForm(){
 
   h += '<div class="card"><h3 style="font-size:14px;margin:0 0 8px">署名</h3>';
   r.signs.forEach((sg, i) => {
-    h += '<div class="signbox"><div class="nm"><label>'+esc(sg.role)+'</label>'+pkField('person', 'data-signname="'+i+'"'+(COARSE?'':' list="dl-worker"'), sg.name, '氏名', sg.role)+'</div>'
+    h += '<div class="signbox"><div class="nm"><label>'+esc(sg.role)+'</label>'+pkField(signKind(sg.role, i), 'data-signname="'+i+'"', sg.name, '氏名', sg.role)+'</div>'
       + '<div class="signimg" data-sign="'+i+'">'+(sg.img ? '<img src="'+sg.img+'">' : 'タップして署名')+'</div></div>';
   });
   h += '</div>';
@@ -1904,6 +2173,14 @@ function setAns(id, v){
 }
 $('#v-form').addEventListener('click', e => {
   const tt = e.target.closest('[data-tt]'); if(tt){ goTab(tt.dataset.tt); return; }
+  const tb = e.target.closest('[data-targettab]'), reg = e.target.closest('[data-register]');
+  if(tb || reg){
+    const t = tplById(cur.tplId), c = { ...ctx(), site:cur.site, date:cur.date, shift:cur.shift }, back = formBack;
+    if(tb && tb.getAttribute('aria-selected')==='true') return;
+    const go = target => goTarget(t.id, c, target, back);
+    leaveForm(() => { if(tb) go(tb.dataset.targettab); else openTargetRegister(t, c, go); });
+    return;
+  }
   if(e.target.closest('[data-fit]')){ fitTpl(cur); dirty = true; const y = window.scrollY; renderForm(); window.scrollTo(0, y); toast('今の点検表に合わせました。「保存」を押すと残ります'); return; }
   const t = e.target;
   const ab = t.closest('[data-ans]'); if(ab){ setAns(ab.dataset.ans, ab.dataset.v); return; }
@@ -1936,7 +2213,17 @@ $('#v-form').addEventListener('click', e => {
 });
 $('#v-form').addEventListener('input', e => {
   const t = e.target;
-  if(t.dataset.f){ cur[t.dataset.f] = t.value; dirty = true;
+  if(t.dataset.f){
+    const k = t.dataset.f;
+    if(['machineName','capacity','lno'].includes(k)){
+      Object.assign(cur, machineFields(cur));
+      cur[k] = t.value; cur.target = machineTarget(cur);
+    } else cur[k] = t.value;
+    if((k==='target' || ['machineName','capacity','lno'].includes(k)) && tplById(cur.tplId)){
+      const row = $('#v-form .targettabs');
+      if(row) row.outerHTML = targetTabs(tplById(cur.tplId), cur, cur.target);
+    }
+    dirty = true;
     if(t.dataset.f==='date'){ if(!cur.heatManual) cur.heatOn = heatDefault(cur.date); autoWbgt(); refreshHeatItems(); }   /* 手でチェックを変えていなければ、日付の月で決め直す */
     return; }
   if(t.dataset.note){ const a = cur.ans[t.dataset.note] || {}; a.note = t.value; cur.ans[t.dataset.note] = a; dirty = true; return; }
@@ -1951,14 +2238,20 @@ $('#v-form').addEventListener('input', e => {
 });
 /* 方式を替える。種類ごとの点検表で名前が空（か、前の種類名のまま）なら、種類名を名前にする */
 function setVariant(v){
-  if(cur.snap.multi && (!cur.target.trim() || cur.snap.variants.includes(cur.target))) cur.target = v===cur.snap.noVariant ? '' : v;
+  if(cur.snap.multi){
+    const f = machineFields(cur);
+    if(!f.machineName.trim() || cur.snap.variants.includes(f.machineName)){
+      cur.machineName = v===cur.snap.noVariant ? '' : v;
+      cur.target = machineTarget(cur);
+    }
+  }
   cur.variant = v; cur.snap.sections = sectionsFor(cur.snap, v); dirty = true; renderForm();
 }
 $('#v-form').addEventListener('change', e => {
   if(e.target.hasAttribute('data-heat')){ cur.heatOn = e.target.checked; cur.heatManual = true; dirty = true; autoWbgt(); refreshHeatItems(); return; }
   if(e.target.hasAttribute('data-variant')){ setVariant(e.target.value); checkDupNow(); return; }
-  if(/^(target|date|shift)$/.test(e.target.dataset.f||'')) setTimeout(checkDupNow, 0);
-  if(e.target.dataset.f==='target' && cur.snap.multi && !cur.variant){ const v = kikaiVariant(cur.snap, e.target.value); if(v){ cur.target = e.target.value; setVariant(v); return; } }   /* 名前から種類が分かれば選んでおく */
+  if(/^(target|machineName|capacity|lno|date|shift)$/.test(e.target.dataset.f||'')) setTimeout(checkDupNow, 0);
+  if(['target','machineName'].includes(e.target.dataset.f) && cur.snap.multi && !cur.variant){ const v = kikaiVariant(cur.snap, e.target.value); if(v){ setVariant(v); return; } }   /* 名前から種類が分かれば選んでおく */
   if(e.target.tagName==='SELECT' && e.target.dataset.rf){ cur.rows[+e.target.dataset.row][e.target.dataset.rf] = e.target.value; dirty = true; } if(e.target.tagName==='SELECT' && e.target.dataset.f){ cur[e.target.dataset.f] = e.target.value; dirty = true; if(e.target.dataset.f==='shift'){ autoWbgt(); refreshWbgtItems(); } }
   const wh = e.target.dataset.wbgth;
   if(wh && e.target.value){ const p = wbgtPick(cur.date, cur.shift, e.target.value==='max' ? 0 : +e.target.value);
@@ -2051,6 +2344,7 @@ function askDup(ex, saving){
 function checkDupNow(){ if(!cur || cur.id || view!=='form') return; const ex = sameDayRec(cur), k = dupKey(cur); if(ex && dupAsked!==k){ dupAsked = k; askDup(ex, false); } }
 function saveRecord(silent){
   const r = cur, s = recStatus(r);
+  if(!silent && isMachine({...r.snap, id:r.tplId}) && !machineFields(r).machineName.trim()){ toast('機械名称を入れてください'); return; }
   if(!silent && r.snap.target!=='none' && !r.target.trim()){ toast(targetLabel(r.snap)+'を入れてください'); return; }
   if(!silent && r.snap.variants && r.snap.variants.length && !r.variant){ toast((r.snap.variantLabel||'方式')+'を選んでください'); return; }
   if(!silent && s.ng && !r.remarks.trim() && !Object.values(r.ans).some(a => a.v==='否' && a.note)){
@@ -2250,12 +2544,17 @@ let monthEdit = false, mShiftBack = '', mUndo = [], mTargets = [];   /* mTargets
 function renderMonth(){
   if(!$('#m-month').value) $('#m-month').value = ctx().date.slice(0,7);
   siteOptions($('#m-site'), false); tplOptions($('#m-tpl'), false);
-  $('#m-tabs').innerHTML = tplTabs($('#m-tpl').value, null); tabIntoView($('#m-tabs'));
+  const tabs = tplTabs($('#m-tpl').value, null);
+  $('#m-tabs').innerHTML = tabs; tabIntoView($('#m-tabs'));
+  if(monthEdit){ $('#m-edtabs').innerHTML = tabs; tabIntoView($('#m-edtabs')); }
   const t = tplById($('#m-tpl').value);
   $('#m-targetwrap').classList.toggle('hide', !t || t.target==='none');
   if(t && t.target!=='none'){
     const v = $('#m-target').value;
-    const ts = [...new Set(db.records.filter(r => r.tplId===t.id && r.site===$('#m-site').value && r.date.startsWith($('#m-month').value)).map(r => r.target).concat(mTargets.filter(x => x.tpl===t.id && x.site===$('#m-site').value).map(x => x.name)))].filter(Boolean);
+    const site = $('#m-site').value;
+    const ts = [...new Set(db.records.filter(r => r.tplId===t.id && r.site===site && r.date.startsWith($('#m-month').value)).map(r => r.target)
+      .concat((db.targets||[]).filter(r => r.tplId===t.id && r.site===site).map(r => r.target),
+        mTargets.filter(x => x.tpl===t.id && x.site===site).map(x => x.name)))].filter(Boolean);
     $('#m-target').innerHTML = ts.length ? ts.map(x => '<option>'+esc(x)+'</option>').join('') : '<option value="">（この月の記録なし）</option>';
     if(ts.length>1) $('#m-target').insertAdjacentHTML('afterbegin', '<option value="*">全部まとめて（'+ts.length+'か所）</option>');
     if(ts.includes(v) || (v==='*' && ts.length>1 && !monthEdit)) $('#m-target').value = v; else if(ts.length>1) $('#m-target').value = t.target==='place' && !t.multi && !monthEdit ? '*' : ts[0];
@@ -2294,6 +2593,18 @@ function setSign(signs, si, role, v){
 const stampPv = {}; function stampPreview(n){ const t = stampText(n); return stampPv[t] = stampPv[t] || drawStamp(t, 7); }
 const isStamp = sg => !!(sg && sg.kind==='stamp' && sg.img);
 function signCell(sg){ return isStamp(sg) ? '<img class="mst" src="'+sg.img+'" alt="'+esc(sg.name||'印')+'">' : sg && surname(sg.name) ? '<span class="vn">'+esc(surname(sg.name))+'</span>' : ''; }
+function monthDetails(d){
+  const rows = [];
+  if(isMachine(d.t)) rows.push(['機械名称','machineName'], ['能力','capacity'], ['管理番号','lno']);
+  rows.push(['使用場所','usePlace']);
+  return rows.map(([label, key]) => {
+    const values = Array.from({length:d.days}, (_, i) => {
+      const rs = d.all ? (d.dayRecs[i+1]||[]) : [d.byDay[i+1]].filter(Boolean);
+      return [...new Set(rs.map(r => key==='machineName' || key==='capacity' ? machineFields(r)[key] : r[key]).filter(Boolean))].join('／');
+    });
+    return { label, values };
+  }).filter(row => row.values.some(Boolean));
+}
 function monthHtml(d, forPrint){
   if(d.form) return measFormHtml(d, forPrint ? 'print' : 'view');
   const cls = forPrint ? 'pt pgrid'+(d.items.length+d.t.sections.length>=22 ? ' tight' : '') : 'mgrid';
@@ -2318,6 +2629,10 @@ function monthHtml(d, forPrint){
     });
   });
   if(d.t.target==='machine'){ h += '<tr><td></td><td class="l">アワメーター（h）</td>'; for(let i=1;i<=d.days;i++) h += '<td'+we(i)+'>'+esc((d.byDay[i]||{}).meter||'')+'</td>'; h += '</tr>'; }
+  monthDetails(d).forEach(row => {
+    h += '<tr><td></td><td class="l">'+esc(row.label)+'</td>'+
+      row.values.map((v, i) => '<td'+we(i+1)+'>'+esc(v)+'</td>').join('')+'</tr>';
+  });
   if(d.all){ h += '<tr><td></td><td class="l">点検した所の数</td>'; for(let i=1;i<=d.days;i++) h += '<td'+we(i)+'>'+((d.dayRecs[i]||[]).length||'')+'</td>'; h += '</tr>'; }
   d.t.signers.forEach((role, si) => {
     h += '<tr><td></td><td class="l">'+esc(role)+'</td>';
@@ -2451,7 +2766,18 @@ function setMonthEdit(on){
   if(on){ $('#m-edbody').dataset.fresh = 1; }
   if(view==='month') renderMonth();
 }
-$('#m-tabs').onclick = e => { const b = e.target.closest('[data-tt]'); if(!b) return; $('#m-tpl').value = b.dataset.tt; renderMonth(); };
+function monthTabClick(e){
+  const b = e.target.closest('[data-tt]');
+  if(!b || $('#m-tpl').value===b.dataset.tt) return;
+  if(monthEdit && gEdit && !gCommit()) return;
+  $('#m-tpl').value = b.dataset.tt;
+  $('#m-target').value = ''; $('#m-variant').value = '';
+  $('#m-preview').scrollTo(0,0);
+  $('#m-edbody').dataset.fresh = 1; mUndo = []; gs = null; gClose();
+  renderMonth();
+}
+$('#m-tabs').onclick = monthTabClick;
+$('#m-edtabs').onclick = monthTabClick;
 $('#m-edit').onclick = () => {
   if($('#m-target').value==='*' && !$('#m-targetwrap').classList.contains('hide')){ const ts = [...$('#m-target').options].map(o => o.value).filter(v => v!=='*'); pickOne('どこの点検を編集しますか', ts, '', v => { $('#m-target').value = v; renderMonth(); $('#m-edit').click(); }); return; }
   if(!$('#m-site').value){ toast('先に現場を選んでください'); return; }
@@ -3042,7 +3368,13 @@ function recordPrintHtml(r){
   let h = '<div class="pg"><div class="ph">'+esc(s.name)+'</div><div class="plaw">'+esc(s.law||'')+'</div>';
   h += '<table class="pt"><tr><th style="width:14%">現場</th><td>'+esc(r.site)+'</td><th style="width:14%">日付</th><td>'+esc(r.date)+'（'+esc(r.shift)+'）'+(recTime(r)?'　'+esc(recTime(r)):'')+'</td><th style="width:10%">天候</th><td style="width:10%">'+esc(r.weather||'')+'</td></tr>';
   if(s.variants && s.variants.length) h += '<tr><th>'+esc(s.variantLabel||'方式')+'</th><td colspan="5">'+esc(r.variant||'')+'</td></tr>';
-  if(s.target!=='none') h += '<tr><th>'+esc(targetLabel(s))+'</th><td colspan="3">'+esc(r.target)+(r.lno?'　№'+esc(r.lno):'')+'</td><th>'+(s.target==='machine'?'アワメーター':'')+'</th><td>'+(s.target==='machine'?esc(r.meter||'')+(r.meter?' h':''):'')+'</td></tr>';
+  if(isMachine({...s, id:r.tplId})){
+    const f = machineFields(r);
+    h += '<tr><th>機械名称</th><td>'+esc(f.machineName)+'</td><th>能力</th><td>'+esc(f.capacity)+
+      '</td><th>管理番号</th><td>'+esc(r.lno||'')+'</td></tr>'+
+      '<tr><th>アワメーター</th><td colspan="5">'+(r.meter ? esc(r.meter)+' h' : '')+'</td></tr>';
+  } else if(s.target!=='none') h += '<tr><th>'+esc(targetLabel(s))+'</th><td colspan="5">'+esc(r.target)+'</td></tr>';
+  if(r.usePlace) h += '<tr><th>使用場所</th><td colspan="5">'+esc(r.usePlace)+'</td></tr>';
   h += '</table>';
   const secs = viewSecs(s);
   if(secs.length || !s.measure){
@@ -3201,6 +3533,8 @@ function monthXlsx(d){
     });
   });
   if(d.t.target==='machine'){ const r = [{ v:'', s:4 }, { v:'アワメーター（h）', s:6 }]; for(let i=1;i<=d.days;i++) r.push({ v:(d.byDay[i]||{}).meter||'', s:we(i, 4, 10, 11), num:true }); rows.push(r); }
+  monthDetails(d).forEach(row => rows.push([{ v:'', s:4 }, { v:row.label, s:6 },
+    ...row.values.map((v,i) => ({ v, s:we(i+1, 4, 10, 11) }))]));
   /* 署名の欄より上の行の高さを決めておく（自動だと、印影の位置がずれる表計算ソフトがある） */
   rows.forEach((r, k) => { const w = [...String((r[1]||{}).v||'')].reduce((a, c) => a+(c.charCodeAt(0)<256 ? 1 : 2), 0); heights[k] = k===0 ? 24 : k<4 ? 16 : 18*Math.max(1, Math.ceil(w/32)); });
   if(d.all){ const r = [{ v:'', s:4 }, { v:'点検した所の数', s:6 }]; heights[rows.length] = 18; for(let i=1;i<=d.days;i++) r.push({ v:(d.dayRecs[i]||[]).length||'', s:we(i, 4, 10, 11) }); rows.push(r); }
@@ -3253,11 +3587,30 @@ let edTpl = null;
 function renderTplList(){
   edTpl = null;
   let h = '<div class="card"><h2>点検表</h2><p class="muted">項目の追加・削除・並べ替えができます。変えても、保存済みの記録はそのときの項目のまま残ります。</p>';
+  h += '<div class="btns" style="margin-bottom:10px"><button class="btn" id="t-group">大分類を追加・編集</button></div>';
   db.tpls.forEach((t, i) => {
-    h += '<div class="tcard" data-edtpl="'+i+'"><div><div class="nm">'+esc(t.name)+'</div><div class="law">'+esc(TARGET_LABEL[t.target])+'・'+allItems(t).length+'項目'+(t.measure?'・測定表あり':'')+'</div></div><div class="st">編集 ›</div></div>';
+    h += '<div class="tcard" data-edtpl="'+i+'"><div><div class="nm">'+esc(t.name)+'</div><div class="law">'+esc(groupNames()[groupId(t)])+' ／ '+esc(subName(t))+'・'+allItems(t).length+'項目'+(t.measure?'・測定表あり':'')+'</div></div><div class="st">編集 ›</div></div>';
   });
-  h += '<div class="btns" style="margin-top:10px"><button class="btn pri" id="t-new">＋ 点検表を追加</button><button class="btn" id="t-reset">標準の点検表を足し戻す</button></div></div>';
+  h += '<div class="btns" style="margin-top:10px"><button class="btn pri" id="t-new">＋ 小分類・点検表を追加</button><button class="btn" id="t-reset">標準の点検表を足し戻す</button></div></div>';
   $('#v-tpl').innerHTML = h;
+}
+function editGroups(){
+  const groups = Object.entries(groupNames());
+  const fields = groups.map(([id, name]) => '<label>'+esc(name)+'<input data-group="'+esc(id)+'" value="'+esc(name)+'"></label>').join('');
+  const w = openWin({ title:'大分類を追加・編集', body:'<div class="grid">'+fields+
+    '<label>新しい大分類<input data-group-new></label></div>', buttons:[
+    { label:'やめる' }, { label:'保存', pri:true, fn:() => {
+      const values = [...w.body.querySelectorAll('[data-group]')].map(i => [i.dataset.group, i.value.trim()]);
+      const add = w.body.querySelector('[data-group-new]').value.trim();
+      if(add) values.push([newId('g'), add]);
+      if(values.some(([,name]) => !name) || new Set(values.map(([,name]) => name)).size!==values.length){
+        toast('大分類名を入力し、同じ名前がないか確認してください'); return;
+      }
+      const previous = db.groups;
+      db.groups = Object.fromEntries(values);
+      if(!save()){ db.groups = previous; return; }
+      w.close(); renderTplList();
+    }}] });
 }
 const stdItem = (t, id) => { const s = STD_TPLS.find(x => x.id===t.id); return !!s && s.sections.some(x => x.items.some(it => it.id===id)); };
 /* 前に「×」で消した標準の項目も、「使わない」項目として元の場所に出す（戻せるように） */
@@ -3271,7 +3624,11 @@ function fillOff(t){
 function renderTplEdit(){
   const t = edTpl;
   const numF = (o, k, ph) => '<input data-tf="'+k+'" placeholder="'+ph+'" inputmode="decimal" value="'+esc(o[k]??'')+'">';
-  let h = '<div class="card"><div class="grid"><div style="grid-column:1/-1"><label>点検表の名前</label><input data-t="name" value="'+esc(t.name)+'"></div>'
+  const options = Object.entries(groupNames()).map(([id, label]) =>
+    '<option value="'+esc(id)+'"'+(groupId(t)===id?' selected':'')+'>'+esc(label)+'</option>').join('');
+  let h = '<div class="card"><div class="grid"><div><label>大分類</label><select data-t="group">'+options+'</select></div>'+
+    '<div><label>小分類</label><input data-t="sub" value="'+esc(subName(t))+'"></div>'+
+    '<div style="grid-column:1/-1"><label>点検表の名前</label><input data-t="name" value="'+esc(t.name)+'"></div>'
     + '<div style="grid-column:1/-1"><label>根拠・時期（表の下に小さく出る）</label><input data-t="law" value="'+esc(t.law||'')+'"></div>'
     + '<div><label>対象</label><select data-t="target">'+Object.keys(TARGET_LABEL).map(k => '<option value="'+k+'"'+(t.target===k?' selected':'')+'>'+TARGET_LABEL[k]+'</option>').join('')+'</select></div>'
     + '<div><label>署名欄（「、」区切り）</label><input data-t="signers" value="'+esc(t.signers.join('、'))+'"></div>'
@@ -3309,7 +3666,8 @@ $('#v-tpl').addEventListener('click', e => {
   const t = e.target;
   if(!edTpl){
     const ed = t.closest('[data-edtpl]'); if(ed){ edTpl = fillOff(clone(db.tpls[+ed.dataset.edtpl])); edTpl._i = +ed.dataset.edtpl; renderTplEdit(); window.scrollTo(0,0); return; }
-    if(t.id==='t-new'){ edTpl = { id:newId('t'), name:'新しい点検表', target:'none', law:'', signers:['点検者','確認者'], measure:null, sections:[{ title:'点検項目', items:[{ id:newId('i'), text:'', kind:'check' }] }], _i:-1 }; renderTplEdit(); return; }
+    if(t.id==='t-group'){ editGroups(); return; }
+    if(t.id==='t-new'){ edTpl = { id:newId('t'), group:'other', name:'新しい点検表', target:'none', law:'', signers:['点検者','確認者'], measure:null, sections:[{ title:'点検項目', items:[{ id:newId('i'), text:'', kind:'check' }] }], _i:-1 }; renderTplEdit(); return; }
     if(t.id==='t-reset'){
       const missing = STD_TPLS.filter(s => !db.tpls.some(x => x.id===s.id));
       if(!missing.length){ toast('標準の点検表はすべて入っています'); return; }
@@ -3338,7 +3696,10 @@ $('#v-tpl').addEventListener('click', e => {
     db.tpls.splice(edTpl._i, 1); save(); renderTplList(); return;
   }
   if(t.id==='te-save'){
-    const tp = edTpl, i = tp._i; delete tp._i;
+    const tp = edTpl, i = tp._i;
+    tp.name = tp.name.trim(); tp.sub = (tp.sub||'').trim();
+    if(!tp.name){ toast('点検表の名前を入れてください'); return; }
+    delete tp._i;
     tp.sections.forEach(s => { s.items = s.items.filter(it => it.text.trim()); });
     tp.sections = tp.sections.filter(s => s.items.length);
     if(!liveSecs(tp.sections).length && !(tp.measure && tp.measure.cols.some(c => c.label.trim()))){ toast('項目が1つもありません'); tp._i = i; return; }
@@ -3446,7 +3807,7 @@ $('#s-wbgt-file').onchange = async e => {
 }));
 $('#s-wbgt-clear').onclick =() => { if(confirm('取り込んだWBGTデータを外しますか？')){ delete db.wbgt; save(); renderSet(); } };
 $('#s-export').onclick = () => {
-  const out = { app:'日常点検', ver:APP_VER, exported:new Date().toISOString(), records:db.records, tpls:db.tpls, plan:db.plan||{} };
+  const out = { app:'日常点検', ver:APP_VER, exported:new Date().toISOString(), records:db.records, tpls:db.tpls, plan:db.plan||{}, groups:db.groups, targets:db.targets, choices:db.choices };
   download('日常点検バックアップ_'+todayStr()+'.json', new Blob([JSON.stringify(out)], { type:'application/json' }));
 };
 $('#s-import').onchange = e => readJsonFile(e.target, d => {
@@ -3459,16 +3820,21 @@ $('#s-import').onchange = e => readJsonFile(e.target, d => {
   });
   let tadd = 0;
   (d.tpls||[]).forEach(t => { if(!db.tpls.some(x => x.id===t.id)){ db.tpls.push(t); tadd++; } });
+  db.groups = { ...d.groups, ...db.groups };
+  db.choices = { ...d.choices, ...db.choices };
+  const targetKey = r => JSON.stringify([r.site, r.tplId, sameKeyOf(r.target||'')]);
+  db.targets = [...new Map([...(d.targets||[]), ...(db.targets||[])].map(r => [targetKey(r), r])).values()];
   /* その日に点検する点検表の選び方：この端末で選んでいない日だけ入れる */
   Object.entries(d.plan||{}).forEach(([site, days]) => { db.plan = db.plan || {}; db.plan[site] = Object.assign({}, days, db.plan[site]||{}); planTouched(site); });
   save(); cloudSoon(); renderSet(); toast('追加 '+add+'件・更新 '+upd+'件'+(tadd?'・点検表 '+tadd+'種':''));
 });
 $('#s-csv').onclick = () => {
   const q = v => '"'+String(v==null?'':v).replace(/"/g,'""')+'"';
-  const lines = [['日付','昼夜','点検時刻','現場','点検表','対象','状態','異常数','未記入数','点検者','確認者','特記事項','保存日時'].map(q).join(',')];
+  const lines = [['日付','昼夜','点検時刻','現場','点検表','対象','機械名称','能力','管理番号','使用場所','状態','異常数','未記入数','点検者','確認者','特記事項','保存日時'].map(q).join(',')];
   db.records.slice().sort((a,b) => (a.date+a.shift).localeCompare(b.date+b.shift)).forEach(r => {
     const s = recStatus(r);
-    lines.push([r.date, r.shift, recTime(r), r.site, r.tplName, recTarget(r), {ng:'異常あり',inc:'未完了',ok:'異常なし'}[s.st], s.ng, s.blank, (r.signs[0]||{}).name, (r.signs[1]||{}).name, r.remarks, r.updated].map(q).join(','));
+    const f = isMachine({...r.snap, id:r.tplId}) ? machineFields(r) : {};
+    lines.push([r.date, r.shift, recTime(r), r.site, r.tplName, recTarget(r), f.machineName, f.capacity, r.lno, r.usePlace, {ng:'異常あり',inc:'未完了',ok:'異常なし'}[s.st], s.ng, s.blank, (r.signs[0]||{}).name, (r.signs[1]||{}).name, r.remarks, r.updated].map(q).join(','));
   });
   download('日常点検一覧_'+todayStr()+'.csv', new Blob(['﻿'+lines.join('\r\n')], { type:'text/csv' }));
 };
