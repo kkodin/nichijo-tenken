@@ -196,6 +196,18 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent-w);border
 .ttabs{display:flex;gap:4px;overflow-x:auto;border-bottom:2px solid var(--accent);padding:2px 2px 0;scrollbar-width:thin}
 .ttabs button{flex:none;border:1px solid var(--line);border-bottom:0;border-radius:9px 9px 0 0;background:#eef0f3;color:var(--ink);font:inherit;font-size:15px;padding:9px 13px;cursor:pointer;white-space:nowrap}
 .ttabs button.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.checktabs{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:thin}
+.checktabs>button,.checktab{flex:none;max-width:min(290px,85%);padding:8px 12px;border:1px solid var(--line);border-radius:9px;background:white;color:var(--ink);text-align:left;font:inherit;cursor:pointer}
+.checktabs .on,.checktab:has(.on){border-color:var(--accent);background:var(--accent-w);color:var(--accent);font-weight:700}
+.checktab{display:flex;align-items:center;gap:8px;padding:4px 9px}
+.checktab button{border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;padding:4px}
+.checktab input,.sitecheck-use input{width:auto;flex:none}
+.sitecheck-use{display:flex;gap:6px;align-items:center;margin:0}
+.sitecheck-heading{display:grid;gap:8px;margin:6px 0 10px}
+.sitecheck-item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px;padding:8px 0;border-top:1px solid var(--line)}
+.sitecheck-item .sitecheck-number{grid-column:2/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(74px,1fr));gap:6px}
+.sitecheck-item .sitecheck-number input{min-width:0}
+.sitecheck-actions{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .ttabs i{font-style:normal;font-weight:700;margin-right:4px} .ttabs .s-ok:not(.on) i{color:var(--ok)} .ttabs .s-ng:not(.on) i{color:var(--ng)} .ttabs .s-inc:not(.on) i{color:var(--warn)}
 .ttabs .s-off:not(.on){color:#a8aeb8;text-decoration:line-through}
 @media(min-width:800px){ .ttabs{flex-wrap:wrap} }
@@ -608,8 +620,8 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <script src="vendor/msal-browser-4.30.0.min.js"></script>
 <script>
 'use strict';
-const BUILD = '2026-12-29 03:10:10';   /* build.py が作った日時を入れる */
-const APP_VER = 'Vr010';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
+const BUILD = '2026-12-29 05:16:45';   /* build.py が作った日時を入れる */
+const APP_VER = 'Vr011';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
 /* build.py が 共通マスタ（現場・作業員・機械）で置き換える。公開用にビルドすると null */
 const EMBED = null;
 /* 公開用ビルドだけ true（ホーム画面に追加・オフライン起動）。build.py --public が置き換える */
@@ -1407,9 +1419,159 @@ function measureForSite(t, site){
   const cols = (t.measure?.cols||[]).filter(c => !settings.off.includes(c.key)).concat(settings.extra);
   return cols.length ? { ...t.measure, cols } : null;
 }
+const scopeObject = (obj, key) => Object.hasOwn(obj||{}, key) ? obj[key] : {};
+function sectionSettings(site){
+  return scopeObject(db.siteSections, site);
+}
+function rawSectionsAtSite(t, site){
+  return scopeObject(sectionSettings(site), t.id).sections || t.sections;
+}
 function sectionsAtSite(t, site){
-  const checks = t.id==='gas' ? gasSiteSettings(site).checks : [];
-  return checks.length ? t.sections.concat([{ title:'現場独自の点検項目', items:checks }]) : t.sections;
+  const base = rawSectionsAtSite(t, site), checks = t.id==='gas' ? gasSiteSettings(site).checks : [];
+  return checks.length ? base.concat([{ title:'現場独自の点検項目', items:checks }]) : base;
+}
+function effectiveSections(t, site, variant){
+  const sections = sectionsAtSite(t, site);
+  return liveSecs((t.variants||[]).length ? sectionsFor({ sections }, variant) : sections);
+}
+function setSiteSections(site, next){
+  const old = db.siteSections;
+  db.siteSections = { ...old, [site]:next };
+  if(!Object.keys(next).length) delete db.siteSections[site];
+  if(save()) return true;
+  db.siteSections = old;
+  return false;
+}
+function saveSiteSections(site, tpl, sections){
+  const next = { ...sectionSettings(site) };
+  if(sections) next[tpl] = { sections };
+  else delete next[tpl];
+  return setSiteSections(site, next);
+}
+function siteCheckActions(site, t, canApply=false){
+  if(!site) return '';
+  return '<div class="sitecheck-actions">'+(t ? '<button type="button" class="btn sm" data-site-check="'+esc(t.id)+'">点検項目を編集</button>' : '')+
+    '<button type="button" class="btn sm" data-site-profile>現場設定を保存・読込</button>'+
+    (canApply ? '<button type="button" class="btn sm" data-apply-site-check>この記録にも現場設定を反映</button>' : '')+'</div>';
+}
+function setChecklistSnapshot(r, t){
+  r.snap.sections = clone(effectiveSections(t, r.site, r.variant));
+  if((t.variants||[]).length) r.snap.sectionsAll = clone(liveSecs(sectionsAtSite(t, r.site)));
+  r.snap.siteChecklist = Object.hasOwn(sectionSettings(r.site), t.id);
+}
+function editSiteChecklist(site, t, variant, onSave){
+  if(!site || !t) return;
+  const draft = clone(rawSectionsAtSite(t, site));
+  let active = Math.max(0,draft.findIndex(s => !s.off && (!s.only?.length || (variant && s.only.includes(variant)))));
+  const finish = () => { w.close(); onSave(); };
+  const w = openWin({ title:site+'の点検項目', width:700, body:'<div data-site-editor></div>', buttons:[
+    { label:'やめる' },
+    { label:'この点検表を初期状態に戻す', fn:() => {
+      if(!Object.hasOwn(sectionSettings(site),t.id)){ toast('この点検表は初期状態です'); return; }
+      if(confirm('この現場の「'+t.name+'」の設定を共通の点検表に戻しますか？') &&
+        saveSiteSections(site,t.id,null)) finish();
+    }},
+    { label:'現場設定を保存', pri:true, fn:() => {
+      if(draft.some(s => !s.title.trim() || s.items.some(it => !it.text.trim()))){
+        toast('区分名と点検項目の文言を入れてください'); return;
+      }
+      draft.forEach(s => { s.title = s.title.trim(); s.items.forEach(it => { it.text = it.text.trim(); }); });
+      if(saveSiteSections(site,t.id,draft)) finish();
+    }}
+  ] });
+  const editor = w.body.querySelector('[data-site-editor]');
+  const actions = '<div class="sitecheck-actions"><button type="button" class="btn sm" data-site-add-section>＋ 区分を追加</button></div>';
+  const fields = { unit:'単位', min:'下限', max:'上限', warnMin:'注意下限', warnMax:'注意上限' };
+  function render(){
+    const s = draft[active];
+    const tabs = '<div class="checktabs" role="tablist" aria-label="点検区分">'+draft.map((sec,i) =>
+      '<div class="checktab"><input type="checkbox" data-site-section-use="'+i+'" aria-label="'+esc(sec.title)+'を使う"'+(sec.off?'':' checked')+
+      '><button type="button" role="tab" aria-selected="'+(i===active)+'" data-site-section="'+i+'" class="'+(i===active?'on':'')+'">'+esc(sec.title)+'</button></div>').join('')+'</div>';
+    const items = s ? s.items.map((it,i) => '<div class="sitecheck-item" data-site-item="'+i+
+      '"><label class="sitecheck-use"><input type="checkbox" data-site-item-use'+(it.off?'':' checked')+'>使う</label>'+
+      '<input data-site-item-field="text" aria-label="点検項目の文言" value="'+esc(it.text)+'">'+
+      '<button type="button" class="btn sm danger" data-site-del-item>削除</button>'+
+      '<select data-site-item-field="kind" aria-label="項目の種類" style="grid-column:2"><option value="check"'+(it.kind==='num'?'':' selected')+
+      '>○×－</option><option value="num"'+(it.kind==='num'?' selected':'')+'>数値</option></select>'+
+      '<button type="button" class="btn sm" data-site-item-up aria-label="点検項目を上に移動"'+(i?'':' disabled')+'>↑</button>'+
+      (it.kind==='num' ? '<div class="sitecheck-number">'+Object.entries(fields).map(([key,label]) =>
+        '<label>'+label+'<input data-site-item-field="'+key+'" value="'+esc(it[key]??'')+'"></label>').join('')+'</div>' : '')+'</div>').join('') : '';
+    editor.innerHTML = '<p class="muted">'+esc(t.name)+'</p>'+tabs+actions+(s ?
+      '<div class="sitecheck-heading"><label>区分名<input data-site-section-title value="'+esc(s.title)+'"></label>'+
+      ((t.variants||[]).length ? '<fieldset><legend>表示する方式（すべて外すと共通）</legend>'+t.variants.map(v =>
+        '<label class="sitecheck-use"><input type="checkbox" data-site-variant value="'+esc(v)+'"'+((s.only||[]).includes(v)?' checked':'')+'> '+esc(v)+'</label>').join('')+'</fieldset>' : '')+
+      '<div class="btns"><button type="button" class="btn sm" data-site-section-up'+(active?'':' disabled')+'>区分を上へ</button>'+
+      '<button type="button" class="btn sm danger" data-site-del-section>区分を削除</button></div></div>'+items+
+      '<button type="button" class="btn sm" data-site-add-item>＋ 点検項目を追加</button>' : '');
+  }
+  editor.addEventListener('input', e => {
+    const el = e.target, s = draft[active], row = el.closest('[data-site-item]');
+    const key = el.dataset.siteItemField;
+    if(el.hasAttribute('data-site-section-title')){
+      s.title = el.value;
+      editor.querySelector('[data-site-section="'+active+'"]').textContent = s.title;
+    }
+    if(row && key && key!=='kind') s.items[+row.dataset.siteItem][key] = key==='text' || key==='unit' ? el.value : numOrNull(el.value);
+  });
+  editor.addEventListener('change', e => {
+    const el = e.target, s = draft[active], row = el.closest('[data-site-item]');
+    if(el.dataset.siteSectionUse!=null) draft[+el.dataset.siteSectionUse].off = !el.checked;
+    if(el.hasAttribute('data-site-item-use')) s.items[+row.dataset.siteItem].off = !el.checked;
+    if(el.hasAttribute('data-site-variant')) s.only = [...editor.querySelectorAll('[data-site-variant]:checked')].map(x => x.value);
+    if(el.dataset.siteItemField==='kind'){ s.items[+row.dataset.siteItem].kind = el.value; render(); }
+  });
+  editor.addEventListener('click', e => {
+    const el = e.target.closest('button'); if(!el) return;
+    const row = el.closest('[data-site-item]'), i = row ? +row.dataset.siteItem : -1, s = draft[active];
+    if(el.dataset.siteSection!=null){ active = +el.dataset.siteSection; render(); return; }
+    if(el.hasAttribute('data-site-add-section')){
+      draft.push({ title:'新しい区分', items:[] }); active = draft.length-1;
+      render(); editor.querySelector('[data-site-section-title]').select(); return;
+    }
+    if(el.hasAttribute('data-site-add-item')){
+      s.items.push({ id:newId('i'), text:'', kind:'check' }); render();
+      const fields = editor.querySelectorAll('[data-site-item-field=text]'); fields[fields.length-1].focus(); return;
+    }
+    if(el.hasAttribute('data-site-del-item')){ s.items.splice(i,1); render(); return; }
+    if(el.hasAttribute('data-site-item-up') && i>0){ [s.items[i-1],s.items[i]] = [s.items[i],s.items[i-1]]; render(); return; }
+    if(el.hasAttribute('data-site-section-up') && active>0){
+      [draft[active-1],draft[active]] = [draft[active],draft[active-1]]; active--; render(); return;
+    }
+    if(el.hasAttribute('data-site-del-section') && confirm('「'+s.title+'」とこの区分の点検項目を削除しますか？')){
+      draft.splice(active,1); active = Math.max(0, Math.min(active,draft.length-1)); render();
+    }
+  });
+  render();
+}
+function siteProfileWin(site, onSave){
+  if(!site) return;
+  const other = Object.keys(db.siteProfiles||{});
+  const w = openWin({ title:site+'の点検表設定', body:
+    '<div class="sitecheck-actions"><button type="button" class="btn pri" data-site-save-profile>「'+esc(site)+'」の名前で保存</button></div>'+
+    '<label>読み込む現場の設定<select data-site-profile-source>'+pickOptions(other,'','保存済みの現場を選ぶ')+'</select></label>'+
+    '<div class="sitecheck-actions"><button type="button" class="btn" data-site-load-profile'+(other.length?'':' disabled')+'>この現場に読み込む</button>'+
+    '<button type="button" class="btn danger" data-site-reset-all>この現場の点検表を初期状態に戻す</button></div>',
+    buttons:[{ label:'閉じる' }] });
+  w.body.onclick = e => {
+    if(e.target.closest('[data-site-save-profile]')){
+      if(Object.hasOwn(db.siteProfiles||{},site) && !confirm('保存済みの「'+site+'」の設定を更新しますか？')) return;
+      if(saveMasterValue('siteProfiles',{ ...db.siteProfiles,[site]:clone(sectionSettings(site)) })){
+        w.close(); toast('現場名で点検表の設定を保存しました');
+      }
+    }
+    if(e.target.closest('[data-site-load-profile]')){
+      const source = w.body.querySelector('[data-site-profile-source]').value;
+      if(!source){ toast('読み込む現場を選んでください'); return; }
+      if(!confirm('「'+source+'」の設定を「'+site+'」に読み込みますか？ この現場の点検表設定が置き換わります。')) return;
+      if(setSiteSections(site,clone(scopeObject(db.siteProfiles,source)))){ w.close(); onSave(); }
+    }
+    if(e.target.closest('[data-site-reset-all]')){
+      if(!Object.keys(sectionSettings(site)).length){ toast('この現場は初期状態です'); return; }
+      if(confirm('「'+site+'」の点検表設定をすべて共通の点検表に戻しますか？') && setSiteSections(site,{})){
+        w.close(); onSave();
+      }
+    }
+  };
 }
 function gasCheckHtml(it){
   return '<div class="grid" data-extra-check="'+esc(it.id)+'"><label>点検項目名<input data-gas-check-text value="'+
@@ -1657,7 +1819,7 @@ function limitText(it){
 }
 /* 記録に残っている昔の「測定前の確認」は出さない（Vr008 で廃止。答えは記録の中に残る） */
 /* 点検表で「使う」のチェックを外した項目（off）を除く。項目が無くなった区分も除く */
-const liveSecs = secs => secs.map(x => x.items.some(it => it.off) ? Object.assign({}, x, { items:x.items.filter(it => !it.off) }) : x).filter(x => x.items.length);
+const liveSecs = secs => secs.filter(x => !x.off).map(x => x.items.some(it => it.off) ? Object.assign({}, x, { items:x.items.filter(it => !it.off) }) : x).filter(x => x.items.length);
 const viewSecs = s => !s.measure ? s.sections : s.sections.map(x => Object.assign({}, x, { items:x.items.filter(it => !/^gas-[1-5]$/.test(it.id)) })).filter(x => x.items.length);
 const allItems = snap => viewSecs(snap).flatMap(s => s.items).filter(it => !it.off);
 /* ============================================================
@@ -2001,7 +2163,7 @@ function renderHome(){
       + '<div><div class="nm">'+esc(t.name)+'</div>'
       + (sug ? '<div class="sug">日誌より：'+esc(sug)+'</div>' : '') + '<div class="law">'+esc(t.law||'')+'</div></div><div class="st">'+st+'</div></div>';
     if(extra && (on || opt)) h += '<div class="recs">'+extra+'</div>';
-    h += targetTabs(t, c)+'<div class="tabact">'+rs.map(r => '<button type="button" class="btn pri" data-open="'+esc(r.id)+'">'+esc(recTarget(r)||'今日の記録')+' を開く<small>'+esc((recTime(r)||'')+'　'+({ ng:'異常あり', inc:'未記入あり', ok:'記入済み' })[recStatus(r).st])+'</small></button>').join('')
+    h += targetTabs(t, c)+siteCheckActions(c.site,t)+'<div class="tabact">'+rs.map(r => '<button type="button" class="btn pri" data-open="'+esc(r.id)+'">'+esc(recTarget(r)||'今日の記録')+' を開く<small>'+esc((recTime(r)||'')+'　'+({ ng:'異常あり', inc:'未記入あり', ok:'記入済み' })[recStatus(r).st])+'</small></button>').join('')
       + ((on || opt) && (!rs.length || (t.target||'none')!=='none') ? '<button type="button" class="btn'+(rs.length ? '' : ' pri')+'" data-new1="'+esc(t.id)+'">'+(rs.length ? '＋ 別の'+esc(targetLabel(t))+'の点検を付ける' : 'この点検を始める')+'</button>' : '')+'</div>';
   });
   h += '</div>';
@@ -2018,6 +2180,8 @@ $('#h-list').onclick = e => {
     const c = ctx(); setPlan(c.date, c.site, c.shift, u.dataset.use, u.checked); renderHome(); return;
   }
   const active = tplById(homeTab), context = ctx();
+  if(e.target.closest('[data-site-check]')){ editSiteChecklist(context.site, active, '', renderHome); return; }
+  if(e.target.closest('[data-site-profile]')){ siteProfileWin(context.site, renderHome); return; }
   const tb = e.target.closest('[data-targettab]');
   if(tb && active){ goTarget(active.id, context, tb.dataset.targettab, 'home'); return; }
   if(e.target.closest('[data-register]') && active){
@@ -2141,8 +2305,9 @@ function goTarget(id, c, target, back){
   else newRecord(id, target, c, back);
   window.scrollTo(0, 0);
 }
-let cur = null, dirty = false;
+let cur = null, dirty = false, formSection = 0;
 function newRecord(tplId, target, c=ctx(), back='home'){
+  formSection = 0;
   cur = makeRecord(tplId, { ...c, target });
   if(cur.snap.measure) cur.rows.push(blankRow(tplId==='gas' ? '' : nowHM()));
   dirty = false; formBack = back; dupAsked = ''; renderForm(); show('form'); checkDupNow();
@@ -2156,7 +2321,7 @@ function makeRecord(tplId, c){
     { machineName:DEFAULT_MACHINES[tplId]||'', capacity:'' })) : null;
   const target = c.target || (machine ? machineTarget(fields) : '');
   const snap = clone({ name:t.name, law:t.law, target:t.target, targetLabel:t.targetLabel, targetPh:t.targetPh, signers:t.signers, sections:liveSecs(sectionsAtSite(t, c.site)), measure:measureForSite(t, c.site),
-                       equipment:machine, variantLabel:t.variantLabel, variants:t.variants, multi:t.multi, noVariant:t.noVariant, sectionsAll: t.variants && t.variants.length ? liveSecs(t.sections) : undefined });
+                       equipment:machine, variantLabel:t.variantLabel, variants:t.variants, multi:t.multi, noVariant:t.noVariant, siteChecklist:Object.hasOwn(sectionSettings(c.site),tplId), sectionsAll: t.variants && t.variants.length ? liveSecs(sectionsAtSite(t,c.site)) : undefined });
   let variant = '';
   if(snap.variants && snap.variants.length){
     const prev = db.records.filter(r => r.tplId===tplId && r.site===c.site && (t.multi ? target && r.target===target : !target || r.target===target) && r.variant).sort((a,b) => (a.date+a.updated).localeCompare(b.date+b.updated)).pop();
@@ -2173,6 +2338,7 @@ function makeRecord(tplId, c){
 let formBack = 'home';   /* 点検画面を閉じたときに戻る所（月間表から開いたら月間表） */
 function openRecord(id, back){
   const r = db.records.find(x => x.id===id); if(!r) return;
+  formSection = 0;
   cur = clone(r); cur.snap.sections = viewSecs(cur.snap); dirty = false; formBack = back || 'home'; renderForm(); show('form');
 }
 function blankRow(time=nowHM()){ return { time, place:'', pos:'', vals:{}, g:newId('g'), auto:1 }; }   /* auto＝初めから出ている空の行。保存には残さない */
@@ -2205,14 +2371,14 @@ function measTable(cols, rs, no){
 const answered = (r, id) => !!((r.ans||{})[id]||{}).v || ((r.nums||{})[id]??'')!=='';
 function tplDiff(r){
   const t = tplById(r.tplId); if(!t || ((t.variants||[]).length && !r.variant)) return null;
-  const secs = liveSecs((t.variants||[]).length ? sectionsFor(t, r.variant) : sectionsAtSite(t, r.site)), now = new Set(secs.flatMap(x => x.items.map(it => it.id))), old = new Set(allItems(r.snap).map(it => it.id));
+  const secs = effectiveSections(t, r.site, r.variant), now = new Set(secs.flatMap(x => x.items.map(it => it.id))), old = new Set(allItems(r.snap).map(it => it.id));
   return { secs, del:[...old].filter(id => !now.has(id) && !answered(r, id)), add:[...now].filter(id => !old.has(id)) };
 }
 function fitTpl(r){
   const t = tplById(r.tplId), df = tplDiff(r); if(!df) return;
   const del = new Set(df.del), secs = clone(df.secs), now = new Set(secs.flatMap(x => x.items.map(it => it.id)));
   r.snap.sections.forEach(o => { const rest = o.items.filter(it => !now.has(it.id) && !del.has(it.id)); if(!rest.length) return; const x = secs.find(y => y.title===o.title); if(x) x.items.push(...clone(rest)); else secs.push(Object.assign({}, clone(o), { items:clone(rest) })); });
-  r.snap.sections = secs; if((t.variants||[]).length) r.snap.sectionsAll = clone(liveSecs(t.sections));
+  r.snap.sections = secs; if((t.variants||[]).length) r.snap.sectionsAll = clone(liveSecs(sectionsAtSite(t,r.site)));
 }
 /* 入力の画面の日付：開いている点検表を、その日に点検したかどうかが分かるカレンダー（2026-12-22 ユーザー要望） */
 let fdYm = '';
@@ -2289,11 +2455,20 @@ function renderForm(){
   h += '<div><label>使用場所</label>'+pkField('usePlace', 'data-f="usePlace"', r.usePlace, '例：作業ヤード', '使用場所')+'</div>';
   if(!s.multi) h += vh;
   h += '</div></div>';
+  const customized = t && (Object.hasOwn(sectionSettings(r.site),t.id) || s.siteChecklist);
+  const different = customized && r.id && JSON.stringify(effectiveSections(t,r.site,r.variant))!==JSON.stringify(s.sections);
+  h += siteCheckActions(r.site,t,different);
 
   if(vh && !r.variant && !s.sections.length) h += '<div class="card"><p class="muted" style="margin:0">上の「'+esc(s.variantLabel||'方式')+'」を選ぶと、点検項目が出ます。</p></div>';
-  const df = !r.id || recStatus(r).st==='inc' ? tplDiff(r) : null; if(df && (df.del.length || df.add.length)) h += '<div class="cloudoffer">点検表の項目が変わっています（'+[df.del.length ? '使わない項目 '+df.del.length : '', df.add.length ? '足りない項目 '+df.add.length : ''].filter(Boolean).join('・')+'）。<button type="button" class="btn pri sm" data-fit>今の点検表に合わせる</button></div>';
+  const df = !customized && (!r.id || recStatus(r).st==='inc') ? tplDiff(r) : null; if(df && (df.del.length || df.add.length)) h += '<div class="cloudoffer">点検表の項目が変わっています（'+[df.del.length ? '使わない項目 '+df.del.length : '', df.add.length ? '足りない項目 '+df.add.length : ''].filter(Boolean).join('・')+'）。<button type="button" class="btn pri sm" data-fit>今の点検表に合わせる</button></div>';
+  if(formSection>=s.sections.length) formSection=0;
+  if(s.sections.length){
+    h += '<div class="checktabs" role="tablist" aria-label="点検区分">'+s.sections.map((sec,i) =>
+      '<button type="button" role="tab" aria-selected="'+(i===formSection)+'" data-form-section="'+i+'" class="'+(i===formSection?'on':'')+'">'+esc(sec.title)+'</button>').join('')+'</div>';
+  }
+  if(!s.sections.length && !s.measure && customized) h += '<p class="muted">この点検表に表示する点検項目はありません。</p>';
   s.sections.forEach((sec, si) => {
-    h += '<div class="card sec"><div class="sech"><h3>'+esc(sec.title)+'</h3>';
+    h += '<div class="card sec'+(si===formSection?'':' hide')+'" data-form-panel="'+si+'"><div class="sech"><h3>'+esc(sec.title)+'</h3>';
     if(sec.items.some(it => it.kind!=='num')) h += '<span><button class="btn sm" data-allna="'+si+'">未記入を－</button> <button class="btn sm" data-allok="'+si+'">未記入をすべて良</button></span>';
     h += '</div>';
     if(sec.items.some(isHeat)){
@@ -2487,6 +2662,32 @@ function setAns(id, v){
   dirty = true; updateProgress();
 }
 $('#v-form').addEventListener('click', e => {
+  const sec = e.target.closest('[data-form-section]');
+  if(sec){
+    formSection = +sec.dataset.formSection;
+    $$('#v-form [data-form-section]').forEach(b => {
+      const on = +b.dataset.formSection===formSection; b.classList.toggle('on',on); b.setAttribute('aria-selected',on);
+    });
+    $$('#v-form [data-form-panel]').forEach(p => p.classList.toggle('hide',+p.dataset.formPanel!==formSection));
+    return;
+  }
+  const open = e.target.closest('[data-site-check],[data-site-profile],[data-apply-site-check]');
+  if(open){
+    const t = tplById(cur.tplId), site = cur.site;
+    const applySetting = () => {
+      if(t){ setChecklistSnapshot(cur,t); autoWbgt(); }
+      renderForm(); dirty = true;
+    };
+    const saved = () => {
+      if(!cur.id) applySetting();
+      else renderForm();
+      toast(cur.id ? '現場設定を更新しました。次回の点検から使います' : '現場設定を更新しました');
+    };
+    if(open.hasAttribute('data-site-check')) editSiteChecklist(site,t,cur.variant,saved);
+    else if(open.hasAttribute('data-site-profile')) siteProfileWin(site,saved);
+    else if(t && confirm('この記録の点検項目を現場設定に合わせますか？ 保存すると、この記録にも反映します。')) applySetting();
+    return;
+  }
   const tt = e.target.closest('[data-tt]'); if(tt){ goTab(tt.dataset.tt); return; }
   const tb = e.target.closest('[data-targettab]'), reg = e.target.closest('[data-register]');
   if(tb || reg){
@@ -2809,8 +3010,9 @@ function monthData(){
   const hasV = t.variants && t.variants.length, variant = hasV ? $('#m-variant').value : '', shift = $('#m-shift').value;
   const recs = db.records.filter(r => r.tplId===t.id && r.site===site && r.date.startsWith(ym) && (!shift || r.shift===shift) && (!target || target==='*' || r.target===target) && (!hasV || recVar(t, r)===variant))
     .sort((a,b) => (a.date+a.updated).localeCompare(b.date+b.updated));
+  t.sections = sectionsAtSite(t, site);
+  const siteCustom = Object.hasOwn(sectionSettings(site),t.id) || recs.some(r => r.snap.siteChecklist);
   if(t.id==='gas'){
-    t.sections = sectionsAtSite(t, site);
     const historical = new Map();
     const hasItem = new Set(allItems(t).map(it => it.id));
     recs.forEach(r => allItems(r.snap).forEach(it => {
@@ -2826,13 +3028,23 @@ function monthData(){
   if(hasV) t = Object.assign({}, t, { sections: sectionsFor(t, variant) });   /* その方式の区分だけ並べる */
   /* 使わない項目は出さない。ただし、その月に記入がある項目は出す */
   const used = it => recs.some(r => ((r.ans||{})[it.id]||{}).v || ((r.nums||{})[it.id]??'')!=='');
-  t = Object.assign({}, t, { sections: liveSecs(t.sections.map(x => Object.assign({}, x, { items:x.items.map(it => it.off && used(it) ? Object.assign({}, it, { off:false }) : it) }))) });
+  t = Object.assign({}, t, { sections:liveSecs(t.sections.map(s => ({ ...s,
+    items:s.items.map(it => it.off && !siteCustom && used(it) ? { ...it, off:false } : it)
+  }))) });
+  if(siteCustom){
+    const seen = new Set(allItems(t).map(it => it.id)), saved = [];
+    recs.forEach(r => allItems(r.snap).forEach(it => {
+      if(!seen.has(it.id) && answered(r,it.id)){ saved.push(it); seen.add(it.id); }
+    }));
+    if(saved.length) t.sections.push({ title:'保存済みの点検項目', items:saved });
+  }
   const byDay = {};
   const blankRec = r => !Object.values(r.ans||{}).some(a => a && a.v) && !Object.values(r.nums||{}).some(v => v!=='' && v!=null) && !(r.rows||[]).length;
   recs.forEach(r => { const k = +r.date.slice(8); const b = byDay[k]; if(b && ((r.extra && !b.extra) || (!(b.extra && !r.extra) && blankRec(r) && !blankRec(b)))) return; byDay[k] = r; });  /* 同じ日は最後に保存したもの */
   const items = allItems(t);
+  const recordItems = siteCustom ? new Map(recs.map(r => [r,new Set(allItems(r.snap).map(it => it.id))])) : null;
   const cell = (it, d) => {
-    const r = byDay[d]; if(!r) return '';
+    const r = byDay[d]; if(!r || (recordItems && !recordItems.get(r).has(it.id))) return '';
     if(itemOff(r, it)) return '／';   /* 熱中症対策の対象外 */
     if(it.kind==='num') return (r.nums||{})[it.id] ?? '';
     const v = ((r.ans||{})[it.id]||{}).v; return v==='良' ? '○' : v==='否' ? '×' : v==='－' ? '－' : '';
@@ -2862,7 +3074,8 @@ function monthData(){
   const rows = [];
   if(t.measure) recs.forEach(r => (r.rows||[]).forEach(rw => rows.push({ r, rw })));
   const names = all ? [...new Set(recs.map(r => r.target).filter(Boolean))] : [];
-  const d = { ym, y, mo, site, shift, t, target: all ? names.join('・') : target, all, names, dayRecs, variant, days, byDay, items, cell: all ? cellAll : cell, issues, rows, recs };
+  const d = { ym, y, mo, site, shift, t, target: all ? names.join('・') : target, all, names, dayRecs, variant, days, byDay, items,
+    siteCustom, currentItems:siteCustom ? new Set(effectiveSections(tplById(t.id),site,variant).flatMap(s => s.items.map(it => it.id))) : null, cell: all ? cellAll : cell, issues, rows, recs };
   /* その日の署名（まとめているときは、違う人の分を並べる） */
   d.signs = (i, si) => { if(!all){ const r = byDay[i]; return r && r.signs[si] ? [r.signs[si]] : []; } const m = new Map(); (dayRecs[i]||[]).forEach(r => { const x = r.signs[si]; if(!x || !(x.name||x.img)) return; const k = nameKey(x.name); if(!m.has(k) || (isStamp(x) && !isStamp(m.get(k)))) m.set(k, x); }); return [...m.values()]; };
   if(t.measure && !items.length) d.form = measForm(d);   /* 測定だけの点検表は、月1枚の測定記録の形 */
@@ -3339,7 +3552,11 @@ function gSet(list){
     if(x.r<0 || x.r>=rows.length || x.c<1 || x.c>max) return;
     const mk = rows[x.r], v = gNorm(d, mk, x.v), it = gItem(d, mk), rec = d.byDay[x.c];
     if(v===undefined){ bad++; return; }
-    if(it && (rec ? itemOff(rec, it) || !allItems(rec.snap).some(y => y.id===it.id) : isHeat(it) && !heatDefault(d.ym+'-'+pad2(x.c)))){ off++; return; }
+    if(it){
+      const unavailable = rec ? itemOff(rec,it) || !allItems(rec.snap).some(y => y.id===it.id) :
+        (d.siteCustom && !d.currentItems.has(it.id)) || (isHeat(it) && !heatDefault(d.ym+'-'+pad2(x.c)));
+      if(unavailable){ off++; return; }
+    }
     if(v==='' && !rec) return;
     if(v[0]===ST && !rec){ noRec++; return; }
     (days[x.c] = days[x.c] || []).push([mk, v]);
@@ -3620,7 +3837,9 @@ document.addEventListener('paste', e => {
 /* 点検項目のマス */
 function cellEdit(d, day, it, r){
   const title = mdText(day)+'　'+it.text;
-  if(r && !allItems(r.snap).some(x => x.id===it.id)){ toast('この日の記録には、この項目がありません（あとから点検表に足した項目です）'); return; }
+  if(r ? !allItems(r.snap).some(x => x.id===it.id) : (d.siteCustom && !d.currentItems.has(it.id))){
+    toast('この日の点検表には、この項目がありません'); return;
+  }
   if(r ? itemOff(r, it) : isHeat(it) && !heatDefault(d.ym+'-'+pad2(day))){
     const w = openWin({ title, body:'<p style="margin-top:0">熱中症対策の期間外なので、この日は「対象外」です。</p><button type="button" class="btn pri" data-on>この日を対象にする</button>', buttons:[{ label:'閉じる' }] });
     w.body.querySelector('[data-on]').onclick = () => { w.close(); if(monthApply(day, x => { x.heatOn = true; x.heatManual = true; const k = cur; cur = x; autoWbgt(); cur = k; })) cellEdit(monthData(), day, it, monthData().byDay[day]); };
@@ -4160,7 +4379,8 @@ $('#s-wbgt-file').onchange = async e => {
 $('#s-wbgt-clear').onclick =() => { if(confirm('取り込んだWBGTデータを外しますか？')){ delete db.wbgt; save(); renderSet(); } };
 $('#s-export').onclick = () => {
   const out = { app:'日常点検', ver:APP_VER, exported:new Date().toISOString(), records:db.records, tpls:db.tpls, plan:db.plan||{}, groups:db.groups, targets:db.targets, choices:db.choices,
-    machineCatalog:db.machineCatalog, localSites:db.localSites, siteCatalog:db.siteCatalog };
+    machineCatalog:db.machineCatalog, localSites:db.localSites, siteCatalog:db.siteCatalog,
+    siteSections:db.siteSections, siteProfiles:db.siteProfiles };
   download('日常点検バックアップ_'+todayStr()+'.json', new Blob([JSON.stringify(out)], { type:'application/json' }));
 };
 $('#s-import').onchange = e => readJsonFile(e.target, d => {
@@ -4181,6 +4401,9 @@ $('#s-import').onchange = e => readJsonFile(e.target, d => {
   db.localSites = [...new Set([...(db.localSites||[]), ...(d.localSites||[])])];
   db.siteCatalog = Object.fromEntries([...new Set(Object.keys(d.siteCatalog||{}).concat(Object.keys(db.siteCatalog||{})))]
     .map(site => [site, { ...d.siteCatalog?.[site], ...db.siteCatalog?.[site] }]));
+  db.siteSections = Object.fromEntries([...new Set(Object.keys(d.siteSections||{}).concat(Object.keys(db.siteSections||{})))]
+    .map(site => [site, { ...d.siteSections?.[site], ...db.siteSections?.[site] }]));
+  db.siteProfiles = { ...d.siteProfiles, ...db.siteProfiles };
   const targetKey = r => JSON.stringify([r.site, r.tplId, sameKeyOf(r.target||'')]);
   db.targets = [...new Map([...(d.targets||[]), ...(db.targets||[])].map(r => [targetKey(r), r])).values()];
   /* その日に点検する点検表の選び方：この端末で選んでいない日だけ入れる */
