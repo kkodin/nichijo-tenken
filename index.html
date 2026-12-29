@@ -864,7 +864,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <script src="vendor/msal-browser-4.30.0.min.js"></script>
 <script>
 'use strict';
-const BUILD = '2026-12-29 13:19:27';   /* build.py が作った日時を入れる */
+const BUILD = '2026-12-29 14:53:05';   /* build.py が作った日時を入れる */
 const APP_VER = 'Vr012';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
 /* build.py が 共通マスタ（現場・作業員・機械）で置き換える。公開用にビルドすると null */
 const EMBED = null;
@@ -1703,6 +1703,38 @@ async function linkLoadList(){
   C.list = list.sort((a, b) => (a.abbr||a.name).localeCompare(b.abbr||b.name, 'ja')); C.at.list = stampNow();
   linkTouch(); save(); return C.list;
 }
+/* 配置表の読み方（配置表 見るだけ版と同じ：新しいフォルダ名 → 前の名前） */
+const HAICHI_DIRS = [KOTEI_SRC.haichi, '社内共有フォルダ/02_配置表/配置表データ'];
+const HAI = { y:{}, add:null, addAt:0, dir:'' };   /* 年のデータは大きいので端末には残さない（開いている間だけ） */
+async function haichiText(name){
+  let last = null;
+  for(const dir of HAI.dir ? [HAI.dir] : HAICHI_DIRS){
+    try{
+      const meta = await graph('/drives/'+encodeURIComponent(KOTEI_SRC.drive)+'/root:/'+dir.split('/').concat(name).map(encodeURIComponent).join('/'));
+      const url = meta['@microsoft.graph.downloadUrl']; if(!url) throw Error(name+' を読めません');
+      const res = await fetch(url, { cache:'no-store' }); if(!res.ok) throw Error(name+' を読めません（'+res.status+'）');
+      HAI.dir = dir; return await res.text();
+    }catch(e){ last = e; if(e.status!==404 && e.status!==403) throw e; }
+  }
+  if(last && last.status===404) return null;
+  throw last || Error(name+' を読めません');
+}
+/* 「… = {…};」の形の .js から中身（JSON）を取り出す（実行はしない） */
+function jsBody(t){ if(!t) return null; const a = t.indexOf('{'), b = t.lastIndexOf('}'); return a>=0 && b>a ? JSON.parse(t.slice(a, b+1)) : null; }
+async function haichiDay(date, force){
+  const y = date.slice(0, 4), now = Date.now();
+  if(force || !HAI.add || now - HAI.addAt > 10*60*1000){ HAI.add = jsBody(await haichiText('追加分.js')) || { 確定:{}, 予定:{} }; HAI.addAt = now; }
+  if(force || !HAI.y[y] || now - HAI.y[y].at > 60*60*1000){
+    const t = await haichiText(y+'.js'), a = t ? t.indexOf('] = ') : -1;
+    HAI.y[y] = { at:now, d:a>=0 ? JSON.parse(t.slice(a+4).trim().replace(/;\s*$/, '')) : {} };
+  }
+  const pick = kind => (HAI.add[kind]||{})[date] || ((HAI.y[y].d||{})[kind]||{})[date];
+  const r = pick('確定') || pick('予定'), D = r && (r.data || r);
+  return D && (D.現場 || D.外注) ? { ...D, 版:pick('確定') ? '確定' : '予定' } : null;
+}
+/* 日常点検に残すのは、現場名・コード・区分・作業内容・人数だけ（名前は残さない） */
+const haichiSlim = h => ({ 版:h.版, 現場:(h.現場||[]).map(x => ({ 現場名:x.現場名, 現場コード:x.現場コード, 区分:x.区分, 作業内容:x.作業内容, 作業員:(x.作業員||[]).map(() => 1) })),
+  外注:(h.外注||[]).map(x => ({ 現場名:x.現場名, 現場コード:x.現場コード, 昼夜:x.昼夜, 業者:x.業者, 員数:x.員数, 作業内容:x.作業内容 })) });
 /* その現場の工程・機械・配置表（その日の前後）を読む。10分に1回まで（force で今すぐ） */
 async function linkRefresh(site, date, force){
   const L = linkOf(site); if(!L || !L.kotei || !cloudUser() || linkBusy[site]) return false;
@@ -1712,16 +1744,10 @@ async function linkRefresh(site, date, force){
   try{
     const d = await kReadByName(KOTEI_SRC.kotei, L.kotei.file || ('現場_'+L.kotei.id+'.json')); if(d) C.kotei[L.kotei.id] = d;
     if(force || now - (C.at.kikai||0) > 10*60*1000){ const k = await kReadByName(KOTEI_SRC.kikai, '稼働データ.json'); if(k && Array.isArray(k.予約)) { C.kikai = { 機械:k.機械||[], 現場:k.現場||[], 予約:k.予約 }; C.at.kikai = now; } }
-    for(const dd of [date]){
-      let h = null;
-      for(const v of ['確定', '予定']){
-        try{ const it = await graph('/drives/'+encodeURIComponent(KOTEI_SRC.drive)+'/root:/'+KOTEI_SRC.haichi.split('/').concat(dd+'_'+v+'.json').map(encodeURIComponent).join('/')+'?$select=id');
-          h = await readItem(kFolder(it.id), it.id); if(h){ h.版 = h.版 || v; break; } }
-        catch(e){ if(e.status!==404) throw e; }
-      }
-      C.haichi[dd] = h ? { 版:h.版, 現場:(h.現場||[]).map(x => ({ 現場名:x.現場名, 現場コード:x.現場コード, 区分:x.区分, 作業内容:x.作業内容, 作業員:(x.作業員||[]).map(() => 1) })),
-        外注:(h.外注||[]).map(x => ({ 現場名:x.現場名, 現場コード:x.現場コード, 昼夜:x.昼夜, 業者:x.業者, 員数:x.員数, 作業内容:x.作業内容 })) } : null;
-    }
+    /* 配置表：OneDrive の 配置表データ には日ごとのファイルは無く、年ごとの 2026.js（配置表データを作る.bat が作る）と
+       追加分.js（Excelに出力した日）がある（2026-12-29 試して何も出なかった）。中身は 配置表入力の read_haichi の形 */
+    try{ const h = await haichiDay(date, force); C.haichi[date] = h ? haichiSlim(h) : null; }
+    catch(e){ console.warn('配置表を読めませんでした', e); C.lastErr = '配置表を読めませんでした：'+e.message; }
     /* 配置表は2週間分だけ残す */
     Object.keys(C.haichi).sort().slice(0, -14).forEach(k => delete C.haichi[k]);
     C.at[site] = now; linkTouch(); save(); return true;
