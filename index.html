@@ -883,7 +883,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <script src="vendor/msal-browser-4.30.0.min.js"></script>
 <script>
 'use strict';
-const BUILD = '2026-12-29 21:57:42';   /* build.py が作った日時を入れる */
+const BUILD = '2026-12-29 22:15:13';   /* build.py が作った日時を入れる */
 const APP_VER = 'Vr012';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
 /* build.py が 共通マスタ（現場・作業員・機械）で置き換える。公開用にビルドすると null */
 const EMBED = null;
@@ -4393,9 +4393,20 @@ $('#cp-weekday').onclick = () => {
 };
 $('#cp-clear').onclick = () => { cp.sel.clear(); renderCopy(); };
 $('#cp-cancel').onclick = () => $('#copymodal').classList.remove('on');
+/* もう記録がある日を選んでいて「上書き」にチェックが無いときは、黙って飛ばさずに聞く
+   （2026-12-29 ユーザー：コピーしても印が文字のまま → 前にコピーした文字の記録が残っていて、飛ばされていた） */
 $('#cp-ok').onclick = () => {
   if(!cp.sel.size){ toast('日を選んでください'); return; }
-  const withSign = $('#cp-sign').checked, over = $('#cp-over').checked, undo = [];
+  if($('#cp-over').checked){ cpRun(true); return; }
+  const has = [...cp.sel].sort().filter(ds => cp.bases.some(b => db.records.some(r => r.id!==b.id && sameKey(r, b, ds))));
+  if(!has.length){ cpRun(false); return; }
+  const md = d => +d.slice(8)+'日', all = has.length===cp.sel.size;
+  const w = openWin({ title:'もう記録がある日があります', width:520, body:'<p style="margin-top:0"><b>'+esc(has.map(md).join('・'))+'</b> は、もう記録があります。</p><p>上書きすると、その日の内容をコピー元と同じにします（印も押し直します）。</p>',
+    buttons:[{ label:'やめる' }].concat(all ? [] : [{ label:'その日は飛ばして入れる', fn:x => { x.close(); cpRun(false); } }], [{ label:'上書きする', pri:true, fn:x => { x.close(); cpRun(true); } }]) });
+  w.el.style.zIndex = 200;   /* コピーの窓（150）より前に */
+};
+function cpRun(over){
+  const withSign = $('#cp-sign').checked, undo = [];
   const dates = [...cp.sel].sort(), skipped = [];
   const now = new Date(), stamp = now.getFullYear()+'-'+pad2(now.getMonth()+1)+'-'+pad2(now.getDate())+' '+pad2(now.getHours())+':'+pad2(now.getMinutes())+':'+pad2(now.getSeconds());
   const keep = cur; let made = 0, upd = 0;
@@ -4424,7 +4435,7 @@ $('#cp-ok').onclick = () => {
   $('#copymodal').classList.remove('on'); if(view==='month') renderMonth();
   const md = d => d.slice(5).replace('-','/');
   const nb = cp.bases.length>1 ? '件' : '日'; toast((made ? made+nb+'に入れました'.replace('に', nb==='件' ? '' : 'に') : '') + (upd ? (made?'・':'')+upd+nb+'を上書き' : '') + (skipped.length ? '（記録がある '+skipped.map(md).join('・')+' は飛ばしました）' : '') || '入れた日はありません');
-};
+}
 
 /* 同じ現場・日・昼夜・点検表・対象の、別の記録（臨時点検は除く）。測点・場所・機械が違えば別。土留方式が違うだけなら同じ1件とみなす。機械の種類（multi）は別の機械なので分ける。1日1件にする（2026-12-22 ユーザー指摘「そもそも打てるのがおかしい」） */
 const dupKey = r => [r.site, r.date, r.shift, r.tplId, sameKeyOf(r.target||''), (r.snap||{}).multi ? r.variant||'' : ''].join('\u0001');
