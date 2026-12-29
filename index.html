@@ -477,6 +477,33 @@ nav.tabs button.on::before{content:'';position:absolute;top:0;left:28%;right:28%
 .wkbar{display:flex;gap:6px;align-items:center} .wkbar input{flex:1;min-width:0} .wkbar .btn{white-space:nowrap;flex:none}
 .wgrid th.dc{min-width:64px} .wgrid td{height:34px;font-size:16px} .wgrid th.today{background:#dbe9fb;color:var(--navy2)}
 .wkhead{margin:0 0 6px;font-weight:700;color:var(--ink)}
+/* 酸素・有害ガス測定の週間表 */
+.wgas{display:grid;gap:14px}
+.wg-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:8px 20px;padding:14px 18px;border-radius:14px;background:linear-gradient(120deg,var(--navy) 0%,var(--navy2) 70%,#2f6fd6 140%);color:#fff}
+.wg-head b{display:block;font-size:18px;letter-spacing:.04em} .wg-head span{font-size:13px;opacity:.85}
+.wg-std{display:flex;flex-wrap:wrap;gap:6px} .wg-std span{font-size:12px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:3px 10px}
+.wg-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.wg-day{border-radius:12px;padding:10px 10px 8px;background:#fff;border:1px solid #dfe5ee;border-top:5px solid #c9d1dc;display:grid;gap:4px;cursor:pointer;transition:transform .12s,box-shadow .12s}
+.wg-day:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(14,26,43,.12)}
+.wg-day.ok{border-top-color:#1f9d55} .wg-day.warn{border-top-color:#e0a106;background:#fffbea} .wg-day.ng{border-top-color:#d93025;background:#fff1f0} .wg-day.fut{opacity:.55} .wg-day.today{box-shadow:0 0 0 2px var(--accent)}
+.wg-dt{display:flex;align-items:baseline;gap:6px} .wg-dt b{font-size:17px} .wg-dt small{color:var(--sub)}
+.wg-o2{display:flex;align-items:baseline;gap:3px;min-height:30px} .wg-o2 b{font-size:24px;font-weight:800;color:var(--navy2);font-variant-numeric:tabular-nums} .wg-o2 small{font-size:11px;color:var(--sub)}
+.wg-day.ng .wg-o2 b{color:#d93025} .wg-st{font-size:12px;color:var(--sub)} .wg-day.ok .wg-st{color:#1f7a45} .wg-day.ng .wg-st{color:#c0261b;font-weight:700} .wg-day.warn .wg-st{color:#9a6b00;font-weight:700}
+.wg-tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:14px;background:#fff;border:1px solid #dfe5ee;border-radius:12px;overflow:hidden}
+.wg-tbl th{background:#f1f4f9;color:#3d4d66;font-weight:700;padding:8px 6px;border-bottom:1px solid #dfe5ee;font-size:13px} .wg-tbl th small{display:block;font-weight:400;font-size:10px;color:var(--sub)}
+.wg-tbl td{padding:7px 6px;border-bottom:1px solid #eef1f5;text-align:center;font-variant-numeric:tabular-nums}
+.wg-tbl tr.wg-first td,.wg-tbl tr.wg-empty td{border-top:2px solid #e3e8ef}
+.wg-d{font-weight:800;color:var(--navy2);background:#fafbfd;white-space:nowrap} .wg-d small{display:block;font-weight:400;color:var(--sub)} .wg-d.sun{color:#d93025} .wg-d.sat{color:#2f6fd6}
+.wg-pl{text-align:left!important} .wg-v.ng{background:#fde2e0;color:#b3261e;font-weight:800} .wg-v.warn{background:#fff4cc;color:#8a6100;font-weight:700}
+.wg-j{display:inline-block;min-width:3.5em;border-radius:999px;padding:2px 8px;font-size:12px;font-weight:700} .wg-j.ok{background:#e3f4ea;color:#1f7a45} .wg-j.warn{background:#fff1c2;color:#8a6100} .wg-j.ng{background:#fde2e0;color:#b3261e}
+.wg-who{font-size:13px;white-space:nowrap} .wg-empty td{color:#a3acb9}
+.wg-sum{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.wg-card{border-radius:12px;padding:10px 14px;background:#fff;border:1px solid #dfe5ee;border-left:5px solid #1f9d55;display:grid;gap:2px}
+.wg-card.warn{border-left-color:#e0a106} .wg-card.ng{border-left-color:#d93025} .wg-card b{font-size:26px;font-weight:800;color:var(--navy2);font-variant-numeric:tabular-nums} .wg-card b i{font-style:normal;font-size:12px;margin-left:3px;color:var(--sub)} .wg-card.ng b{color:#d93025} .wg-card small{font-size:12px;color:var(--sub)}
+.wg-iss{background:#fff8f0;border:1px solid #f3d5b5;border-radius:12px;padding:10px 14px;font-size:13px} .wg-iss b{display:block;margin-bottom:4px}
+.wg-foot{margin:0;font-size:11px;color:var(--sub)}
+.wgas.pr{gap:4mm} .wgas.pr .wg-head{-webkit-print-color-adjust:exact;print-color-adjust:exact} .wgas.pr .wg-day,.wgas.pr .wg-v,.wgas.pr .wg-j,.wgas.pr .wg-card{-webkit-print-color-adjust:exact;print-color-adjust:exact} .wgas.pr .wg-tbl{font-size:10pt} .wgas.pr .wg-day{cursor:default}
+@media(max-width:700px){ .wg-days{grid-template-columns:repeat(4,minmax(0,1fr))} .wg-tbl{font-size:12px} }
 /* 月間表のマス：押すと ○→×→－→空欄 */
 #m-preview td.mc{cursor:pointer}
 #m-preview td.mc:hover{background:#e8f1fd!important;outline:1px solid #9db9e3;outline-offset:-1px}
@@ -824,7 +851,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <script src="vendor/msal-browser-4.30.0.min.js"></script>
 <script>
 'use strict';
-const BUILD = '2026-12-29 10:09:55';   /* build.py が作った日時を入れる */
+const BUILD = '2026-12-29 10:12:28';   /* build.py が作った日時を入れる */
 const APP_VER = 'Vr012';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
 /* build.py が 共通マスタ（現場・作業員・機械）で置き換える。公開用にビルドすると null */
 const EMBED = null;
@@ -4038,7 +4065,7 @@ function weekData(){
   days.forEach(x => { const ym = x.slice(0,7); if(!(ym in data)){ $('#m-month').value = ym; data[ym] = monthData(); } });
   $('#m-month').value = days[0].slice(0,7);
   const d0 = data[days[0].slice(0,7)]; if(!d0) return null;
-  if(d0.form || (d0.t.measure && !d0.items.length)){ toast('測定記録は月間表から出力してください'); return null; }
+  if(d0.form || (d0.t.measure && !d0.items.length)){ const g = weekGas(); return g ? { gasWeek:g, recs:g.recs } : null; }
   const c = i => { const x = days[i-1]; return { d:data[x.slice(0,7)], day:+x.slice(8) }; };
   const byDay = {}, dayRecs = {};
   for(let i=1;i<=7;i++){ const k = c(i); if(k.d){ if(k.d.byDay[k.day]) byDay[i] = k.d.byDay[k.day]; if(k.d.dayRecs[k.day]) dayRecs[i] = k.d.dayRecs[k.day]; } }
@@ -4053,12 +4080,93 @@ function weekData(){
     issues:all.flatMap(d => d.issues).filter(x => days.includes(x[0])),
     names:[...new Set(all.flatMap(d => d.names))] };
 }
+/* ============================================================
+   酸素・有害ガス測定の週間表（2026-12-29 ユーザー要望「格好よく」）
+   上：7日のタイル（その日の判定の色・測定回数・O2 のいちばん低い値）→ 押すとその日の点検
+   中：週の測定結果（日ごとにまとめた表。基準外は赤、注意は黄）
+   下：測定項目ごとの、週のいちばん悪い値
+   ============================================================ */
+function weekGas(){
+  const days = weekDays(), data = {};
+  days.forEach(x => { const ym = x.slice(0,7); if(!(ym in data)){ $('#m-month').value = ym; data[ym] = monthData(); } });
+  $('#m-month').value = days[0].slice(0,7);
+  const d0 = data[days[0].slice(0,7)]; if(!d0 || !d0.t.measure) return null;
+  const all = Object.values(data).filter(Boolean);
+  const rows = all.flatMap(d => d.rows).filter(x => days.includes(x.r.date)).sort((a, b) => (a.r.date+(a.rw.time||'')).localeCompare(b.r.date+(b.rw.time||'')));
+  const cols = d0.t.measure.cols.slice(); all.forEach(d => (d.t.measure?.cols||[]).forEach(c => { if(!cols.some(x => x.key===c.key) && rows.some(x => (x.rw.vals[c.key]??'')!=='')) cols.push(c); }));
+  rows.forEach(x => { x.js = cols.map(c => judgeNum(x.rw.vals[c.key], c)); });
+  const recs = all.flatMap(d => d.recs).filter(r => days.includes(r.date));
+  const issues = all.flatMap(d => d.issues).filter(x => days.includes(x[0]));
+  return { days, t:d0.t, site:d0.site, shift:d0.shift, cols, rows, recs, issues };
+}
+const GJ = { NG:'ng', '注意':'warn' };
+function weekGasHtml(g, forPrint){
+  const md = x => (+x.slice(5,7))+'/'+(+x.slice(8)), dw = x => '日月火水木金土'[new Date(x+'T00:00').getDay()], today = todayStr();
+  const o2 = g.cols.find(c => c.key==='o2');
+  const signs = (date, si) => [...new Set(g.recs.filter(r => r.date===date).map(r => (r.signs||[])[si]).filter(s => s && (s.name||s.img)).map(s => surname(s.name)))].filter(Boolean).join('・');
+  const dayInfo = x => { const rs = g.rows.filter(y => y.r.date===x), js = rs.flatMap(y => y.js);
+    return { rs, st:!rs.length ? (x>today ? 'fut' : 'none') : js.includes('NG') ? 'ng' : js.includes('注意') ? 'warn' : 'ok',
+      o2min:o2 ? rs.map(y => parseFloat(String(y.rw.vals.o2??'').normalize('NFKC'))).filter(isFinite).sort((a, b) => a-b)[0] : undefined }; };
+  const WORD = { ok:'異常なし', warn:'注意あり', ng:'基準外あり', none:'測定なし', fut:'' };
+  let h = '<div class="wgas'+(forPrint ? ' pr' : '')+'">';
+  h += '<div class="wg-head"><div><b>'+esc(g.t.name)+'　週間表</b><span>'+esc(g.site)+'　'+md(g.days[0])+'（月）〜'+md(g.days[6])+'（日）'+(g.shift ? '　'+esc(g.shift) : '')+'</span></div>'
+    + '<div class="wg-std">'+g.cols.map(c => '<span><b>'+esc(GAS_SHORT[c.key]||c.label)+'</b> '+esc(limitText(c)||'基準なし')+'</span>').join('')+'</div></div>';
+  /* 7日のタイル */
+  h += '<div class="wg-days">'+g.days.map(x => { const k = dayInfo(x);
+    return '<div class="wg-day '+k.st+(x===today ? ' today' : '')+'"'+(forPrint ? '' : ' data-vday="'+(+x.slice(8))+'" data-wym="'+x.slice(0,7)+'" role="button" tabindex="0"')+'>'
+      + '<div class="wg-dt"><b>'+md(x)+'</b><small>'+dw(x)+'</small></div>'
+      + '<div class="wg-o2">'+(k.o2min!=null ? '<small>O2 最低</small><b>'+k.o2min+'</b><small>%</small>' : '<small>'+(k.st==='fut' ? '' : '—')+'</small>')+'</div>'
+      + '<div class="wg-st">'+(k.rs.length ? k.rs.length+'回　' : '')+WORD[k.st]+'</div></div>'; }).join('')+'</div>';
+  /* 測定結果の表 */
+  h += '<table class="wg-tbl"><thead><tr><th>日付</th><th>測定箇所</th><th>時刻</th>'+g.cols.map(c => '<th>'+esc(GAS_SHORT[c.key]||c.label)+'<small>'+esc(c.unit||'')+'</small></th>').join('')+'<th>判定</th><th>測定者</th><th>確認者</th></tr></thead><tbody>';
+  g.days.forEach(x => {
+    const k = dayInfo(x), n = Math.max(1, k.rs.length), w = new Date(x+'T00:00').getDay();
+    const dcell = '<td class="wg-d'+(w===0 ? ' sun' : w===6 ? ' sat' : '')+'" rowspan="'+n+'">'+md(x)+'<small>'+dw(x)+'</small></td>';
+    const sg = '<td class="wg-who" rowspan="'+n+'">'+esc(signs(x, 0))+'</td><td class="wg-who" rowspan="'+n+'">'+esc(signs(x, 1))+'</td>';
+    if(!k.rs.length){ h += '<tr class="wg-empty">'+dcell+'<td colspan="'+(g.cols.length+3)+'">'+(k.st==='fut' ? '' : '測定なし')+'</td>'+sg+'</tr>'; return; }
+    k.rs.forEach((y, i) => {
+      const j = rowJudge(y.js);
+      h += '<tr class="'+(i===0 ? 'wg-first' : '')+'">'+(i===0 ? dcell : '')+'<td class="wg-pl">'+esc(rwLabel(y.rw))+'</td><td class="wg-tm">'+esc((y.rw.time||'').replace(/^0/,''))+'</td>'
+        + g.cols.map((c, ci) => '<td class="wg-v '+(GJ[y.js[ci]]||'')+'">'+esc(y.rw.vals[c.key]??'')+'</td>').join('')
+        + '<td><span class="wg-j '+(j==='基準外' ? 'ng' : j==='注意' ? 'warn' : j ? 'ok' : '')+'">'+esc(j)+'</span></td>'+(i===0 ? sg : '')+'</tr>';
+    });
+  });
+  h += '</tbody></table>';
+  /* 週のいちばん悪い値 */
+  if(g.rows.length) h += '<div class="wg-sum">'+g.cols.map((c, ci) => {
+    const vs = g.rows.map(y => ({ v:parseFloat(String(y.rw.vals[c.key]??'').normalize('NFKC')), j:y.js[ci] })).filter(z => isFinite(z.v));
+    if(!vs.length) return '';
+    const low = c.key==='o2', worst = vs.reduce((a, b) => (low ? b.v<a.v : b.v>a.v) ? b : a), bad = vs.filter(z => z.j==='NG').length;
+    return '<div class="wg-card '+(GJ[worst.j]||'ok')+'"><small>'+esc(GAS_SHORT[c.key]||c.label)+'　週の'+(low ? 'いちばん低い値' : 'いちばん高い値')+'</small><b>'+worst.v+'<i>'+esc(c.unit||'')+'</i></b><small>'+vs.length+'回測定'+(bad ? '・基準外 '+bad+'回' : '')+'</small></div>';
+  }).join('')+'</div>';
+  if(g.issues.length) h += '<div class="wg-iss"><b>異常・特記事項</b>'+g.issues.map(x => '<div>'+esc(md(x[0]))+'　'+esc(x[1])+'：'+esc(x[2])+'</div>').join('')+'</div>';
+  return h+'<p class="wg-foot">※ 10,000ppm = 1%　3年間保存</p></div>';
+}
+/* Excel：週の測定結果を1枚に */
+function weekGasXlsx(g){
+  const md = x => (+x.slice(5,7))+'/'+(+x.slice(8)), W = g.cols.length+6, last = colName(W-1), rows = [], merges = [];
+  rows.push([{ v:g.t.name+'　週間表　'+md(g.days[0])+'（月）〜'+md(g.days[6])+'（日）', s:3 }]); merges.push('A1:'+last+'1');
+  rows.push([{ v:'現場：'+g.site+(g.shift ? '　　'+g.shift : '') }]); merges.push('A2:'+last+'2');
+  rows.push([{ v:'基準：'+g.cols.map(c => (GAS_SHORT[c.key]||c.label)+' '+(limitText(c)||'なし')).join('　') }]); merges.push('A3:'+last+'3');
+  rows.push([]);
+  rows.push([{ v:'日付', s:2 }, { v:'測定箇所', s:2 }, { v:'時刻', s:2 }].concat(g.cols.map(c => ({ v:(GAS_SHORT[c.key]||c.label)+'('+(c.unit||'')+')', s:2 })), [{ v:'判定', s:2 }, { v:'測定者', s:2 }, { v:'確認者', s:2 }]));
+  g.days.forEach(x => {
+    const rs = g.rows.filter(y => y.r.date===x), sg = si => [...new Set(g.recs.filter(r => r.date===x).map(r => (r.signs||[])[si]).filter(s => s && s.name).map(s => surname(s.name)))].join('・');
+    const dl = md(x)+'（'+'日月火水木金土'[new Date(x+'T00:00').getDay()]+'）';
+    if(!rs.length){ rows.push([{ v:dl, s:4 }, { v:'測定なし', s:6 }].concat(Array.from({ length:W-2 }, (_, i) => ({ v:i===W-4 ? sg(0) : i===W-3 ? sg(1) : '', s:4 })))); return; }
+    rs.forEach((y, i) => rows.push([{ v:i ? '' : dl, s:4 }, { v:rwLabel(y.rw), s:6 }, { v:(y.rw.time||'').replace(/^0/,''), s:4 }]
+      .concat(g.cols.map((c, ci) => ({ v:y.rw.vals[c.key]??'', s:y.js[ci]==='NG' ? 5 : 4, num:true })), [{ v:rowJudge(y.js), s:y.js.includes('NG') ? 5 : 4 }, { v:i ? '' : sg(0), s:4 }, { v:i ? '' : sg(1), s:4 }])));
+  });
+  rows.push([]); rows.push([{ v:'※ 10,000ppm = 1%　　3年間保存' }]);
+  g.issues.forEach(x => rows.push([{ v:md(x[0])+'　'+x[1]+'：'+x[2] }]));
+  return buildXlsx([{ name:'週間測定', rows, merges, cols:[11, 20, 7].concat(g.cols.map(() => 9), [8, 12, 12]), landscape:false }]);
+}
 function weekHtml(){
   const days = weekDays(), data = {};
   days.forEach(x => { const ym = x.slice(0,7); if(!(ym in data)){ $('#m-month').value = ym; data[ym] = monthData(); } });
   $('#m-month').value = days[0].slice(0,7);   /* 項目の直し（右クリック）は週の初めの月の表で行う */
   const d0 = data[days[0].slice(0,7)]; if(!d0) return '<p class="muted">点検表を選んでください。</p>';
-  if(d0.form || (d0.t.measure && !d0.items.length)) return '<p class="muted">測定記録は月間表で見てください。</p>';
+  if(d0.form || (d0.t.measure && !d0.items.length)){ const g = weekGas(); return g ? weekGasHtml(g, false) : ''; }   /* 酸素・ガス：週間の測定表 */
   const cols = days.map(x => ({ x, ym:x.slice(0,7), day:+x.slice(8), d:data[x.slice(0,7)] }));
   const wy = c => ' data-wym="'+c.ym+'"', fut = c => c.x > todayStr() ? ' fut' : '';
   const live = c => c.d && !c.d.all;
@@ -5173,12 +5281,14 @@ function measureEdit(d, day, rec, ri, pl0){
 $('#m-pdf').onclick = () => {
   const d = weekMode ? weekData() : monthData(); if(!d) return;
   if(!d.recs.length && !confirm('この'+(weekMode ? '週' : '月')+'の記録がありません。空の表を印刷しますか？')) return;
+  if(d.gasWeek){ $('#print').innerHTML = '<div class="pg">'+weekGasHtml(d.gasWeek, true)+'</div>'; doPrint('portrait'); return; }
   $('#print').innerHTML = '<div class="pg">'+monthHtml(d, true)+'</div>';
   doPrint(d.form ? 'portrait' : 'landscape');
 };
 $('#m-xlsx').onclick = () => {
   const d = weekMode ? weekData() : monthData(); if(!d) return;
   if(!d.recs.length && !confirm('この'+(weekMode ? '週' : '月')+'の記録がありません。空の表を出力しますか？')) return;
+  if(d.gasWeek){ const g = d.gasWeek; download(g.t.name+'_'+g.site+'_'+g.days[0]+'週.xlsx', weekGasXlsx(g)); return; }
   const blob = monthXlsx(d);
   download(d.t.name+'_'+d.site+'_'+(d.fileKey || d.ym)+(d.all ? '_全部' : d.target?'_'+d.target:'')+(d.variant?'_'+d.variant:'')+'.xlsx', blob);
 };
