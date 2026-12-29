@@ -883,7 +883,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <script src="vendor/msal-browser-4.30.0.min.js"></script>
 <script>
 'use strict';
-const BUILD = '2026-12-29 23:57:27';   /* build.py が作った日時を入れる */
+const BUILD = '2026-12-30 00:03:00';   /* build.py が作った日時を入れる */
 const APP_VER = 'Vr012';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
 /* build.py が 共通マスタ（現場・作業員・機械）で置き換える。公開用にビルドすると null */
 const EMBED = null;
@@ -2788,6 +2788,21 @@ document.addEventListener('keydown', e => {
   if(e.key==='Enter') tmFix(i);
   if(e.key==='ArrowUp' || e.key==='ArrowDown'){ e.preventDefault(); const v = parseTime(i.value) || nowHM(), [h, m] = v.split(':').map(Number), n = (h*60+m+(e.key==='ArrowUp' ? 1 : -1)*(e.shiftKey ? 10 : 1)+1440)%1440; i.value = String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0'); tmFix(i); i.select(); }
 }, true);
+/* 数字だけの入力欄（時刻・測定値・アワメーターなど）：PC では readOnly にして、打った数字をこちらで入れる。
+   日本語入力（IME）がオンでも変換が始まらないので、Enter で決める手間がない（2026-12-30 ユーザー要望）。指で触る画面は今までどおり（数字のキーボード） */
+const numIn = i => !COARSE && i && i.tagName==='INPUT' && i.id!=='m-cin' && !i.disabled && !i.dataset.pk && (i.classList.contains('tmx') || /^(decimal|numeric)$/.test(i.inputMode));
+document.addEventListener('focusin', e => { const i = e.target; if(numIn(i) && !i.readOnly){ i.readOnly = true; i.dataset.nt = 1; } });
+document.addEventListener('focusout', e => { const i = e.target; if(i.dataset && i.dataset.ntd){ delete i.dataset.ntd; i.dispatchEvent(new Event('change', { bubbles:true })); } });
+document.addEventListener('keydown', e => {
+  const i = e.target; if(!i.dataset || !i.dataset.nt || e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key, ch = k.length===1 ? toHalf(k) : k==='Process' ? ({ Period:'.', NumpadDecimal:'.', Semicolon:':', Minus:'-', NumpadSubtract:'-' }[e.code] || (/^(?:Digit|Numpad)(\d)$/.exec(e.code)||[])[1] || '') : '';
+  const v = i.value, a = i.selectionStart??v.length, b = i.selectionEnd??v.length; let nv = null, at = a;
+  if(ch && /^[0-9.:\-]$/.test(ch)){ nv = v.slice(0, a)+ch+v.slice(b); at = a+1; }
+  else if(k==='Backspace' || k==='Delete'){ if(a!==b) nv = v.slice(0, a)+v.slice(b); else if(k==='Backspace' && a>0){ nv = v.slice(0, a-1)+v.slice(a); at = a-1; } else if(k==='Delete') nv = v.slice(0, a)+v.slice(a+1); else nv = v; }
+  else if(k.length===1) { e.preventDefault(); return; }
+  if(nv===null) return;
+  e.preventDefault(); i.value = nv; i.setSelectionRange(at, at); i.dataset.ntd = 1; i.dispatchEvent(new Event('input', { bubbles:true }));
+}, true);
 /* 候補ボタンの付いた入力欄。指で触る画面では、欄を押しても候補の窓を出す（キーボードが候補を隠すため） */
 const pkField = (kind, attrs, value, ph, label) => '<div class="pkw"><input '+attrs+' data-pk="'+esc(kind)+'" data-pkt="'+esc(label||'候補')+'"'+(COARSE?' readonly':'')+' value="'+esc(value)+'"'+(ph?' placeholder="'+esc(ph)+'"':'')+'><button type="button" data-pkb title="候補から選ぶ">▾</button></div>';
 if(COARSE){ $('#h-insp').readOnly = true; }
@@ -2823,7 +2838,7 @@ function pickWheel(title, it, value, cb){
   const btn = [{ label:'やめる' }]; if(v0) btn.push({ label:'空欄', fn:() => { w.close(); cb(''); } });
   btn.push({ label:'決定', pri:true, fn:() => {
     let v = vals[at];
-    if(typing){ v = toHalf(ti.value); if(!/^-?\d+(\.\d+)?$/.test(v)){ toast('数字を入れてください'); return; } }
+    if(typing){ v = toHalf(ti.value); if(it.key && GAS_RANGE[it.key]){ const g = gasFix(v, it.key); if(g===undefined){ toast(gasMsg); return; } v = g; } if(!/^-?\d+(\.\d+)?$/.test(v)){ toast('数字を入れてください'); return; } }
     w.close(); cb(v);
   } });
   const lim = limitText(it);
@@ -5474,8 +5489,19 @@ function gVal(d, p){
   return '';
 }
 /* 文字をそのマスに入れられる値に直す。入れられなければ undefined */
+/* 測定値の入る範囲（測定器で測れる範囲。基準ではない：基準を外れた値も記録できるように）と、O2 の小数点の省略（209 → 20.9）。2026-12-30 ユーザー要望 */
+const GAS_RANGE = { o2:[0, 25], h2s:[0, 100], co:[0, 2000], lel:[0, 100] };
+let gasMsg = '';
+function gasFix(v, key){
+  v = toHalf(v); gasMsg = ''; if(v==='' || !GAS_RANGE[key]) return v;
+  if(key==='o2' && /^\d{3}$/.test(v)) v = v.slice(0, 2)+'.'+v[2];
+  const n = parseFloat(v), [lo, hi] = GAS_RANGE[key], c = gasBaseCols().find(x => x.key===key) || {};
+  if(isFinite(n) && (n<lo || n>hi)){ gasMsg = (GAS_SHORT[key]||c.label||key)+' は '+lo+'〜'+hi+(c.unit ? ' '+c.unit : '')+' の範囲で入れてください'; return undefined; }
+  return v;
+}
 function gNorm(d, mk, s){
-  s = String(s??''); if(!mk.startsWith('s:') && mk!=='f:who') s = bare(s); const h = toHalf(s), it = gItem(d, mk);
+  s = String(s??''); if(!mk.startsWith('s:') && mk!=='f:who') s = bare(s); const h0 = toHalf(s), it = gItem(d, mk);
+  gasMsg = ''; const h = mk.startsWith('f:v:') ? gasFix(h0, mk.slice(4)) : h0; if(h===undefined) return undefined;
   if(it && it.kind!=='num') return h==='' ? '' : /^[○〇◯oO0良]$/.test(h) ? '良' : /^[×✕✖xX否]$/.test(h) ? '否' : /^[-‐−–—―ー－]$/.test(h) ? '－' : undefined;
   if(it || mk==='meter'){ const v = h.replace(/\s*(ppm|%LEL|%|℃|h)$/i,''); return v==='' || /^-?\d+(\.\d+)?$/.test(v) || (it && BOUND.test(v)) ? v : undefined; }
   if(mk==='f:time' && h==='') return '';
@@ -5593,7 +5619,7 @@ function gPlace(){ const t = gs && gTd(gs.a); if(!t) return; const a = t.getBoun
 let gEditWide = false;
 function gFocus(){
   if(!gs || !monthEdit || winStack.length || view!=='month') return;
-  const d = monthData(), mk = gMk(d, gs.a); if(!gEdit){ gIn.readOnly = gIsMark(d, mk) || mk==='gas' || mk==='rem'; gIn.value = ''; gIn.lang = /^(s:|f:place|f:who)/.test(mk) ? 'ja' : 'en'; }
+  const d = monthData(), mk = gMk(d, gs.a); if(!gEdit){ gIn.readOnly = gIsMark(d, mk) || mk==='gas' || mk==='rem' || gNumCell(d, mk); gIn.value = ''; gIn.lang = /^(s:|f:place|f:who)/.test(mk) ? 'ja' : 'en'; }
   gPlace(); gIn.focus({ preventScroll:true });
 }
 function gShow(p){   /* 見出しの下・左の列の右に入るように動かす */
@@ -5633,13 +5659,29 @@ function gEdge(p, dr, dc){   /* Ctrl+矢印：記入の切れ目まで */
   return q;
 }
 /* --- 中を直す --- */
-function gBegin(mode, v){ gEdit = mode; gEditWide = /^(s:|f:place|f:who)/.test(gMk(monthData(), gs.a)); gIn.readOnly = false; if(v!==undefined) gIn.value = v; gIn.classList.add('on'); gPlace(); gIn.focus({ preventScroll:true }); if(v!==undefined) gIn.setSelectionRange(v.length, v.length); }
+function gBegin(mode, v){ const d0 = monthData(), mk0 = gMk(d0, gs.a); gEdit = mode; gEditWide = /^(s:|f:place|f:who)/.test(mk0); gIn.readOnly = gNumCell(d0, mk0); if(v!==undefined) gIn.value = v; gIn.classList.add('on'); gPlace(); gIn.focus({ preventScroll:true }); if(v!==undefined) gIn.setSelectionRange(v.length, v.length); }
+/* 時刻・測定値・数値のマスは、入力欄を readOnly のままにして、打った数字をこちらで入れる。
+   こうすると日本語入力（IME）がオンでも変換が始まらず、Enter で決める手間がない（2026-12-30 ユーザー要望：時刻・酸素濃度は IME をオフに） */
+function gNumCell(d, mk){ if(mk==='f:time' || mk.startsWith('f:v:') || mk==='time' || mk==='meter') return true; const it = mk.startsWith('i:') && gItem(d, mk); return !!it && it.kind==='num'; }
+function gNumKey(e){
+  if(!gs || gDD || e.ctrlKey || e.metaKey || e.altKey || !gIn.readOnly) return false;
+  const d = monthData(), mk = gMk(d, gs.a); if(!gNumCell(d, mk)) return false;
+  const k = e.key, ch = k.length===1 ? toHalf(k) : k==='Process' ? ({ Period:'.', NumpadDecimal:'.', Semicolon:':', Minus:'-', NumpadSubtract:'-' }[e.code] || (/^(?:Digit|Numpad)(\d)$/.exec(e.code)||[])[1] || '') : '';
+  const put = (v, at) => { gIn.value = v; gIn.setSelectionRange(at, at); gPlace(); };
+  if(ch && /^[0-9.:\-]$/.test(ch)){ e.preventDefault(); e.stopPropagation(); if(!gEdit) gBegin('type', '');
+    const v = gIn.value, a = gIn.selectionStart??v.length, b = gIn.selectionEnd??v.length; put(v.slice(0, a)+ch+v.slice(b), a+1); return true; }
+  if(gEdit && (k==='Backspace' || k==='Delete')){ e.preventDefault(); e.stopPropagation();
+    const v = gIn.value, a = gIn.selectionStart??v.length, b = gIn.selectionEnd??v.length;
+    if(a!==b) put(v.slice(0, a)+v.slice(b), a); else if(k==='Backspace' && a>0) put(v.slice(0, a-1)+v.slice(a), a-1); else if(k==='Delete') put(v.slice(0, a)+v.slice(a+1), a);
+    return true; }
+  return false;
+}
 function gClose(){ gEdit = ''; gIn.classList.remove('on'); gIn.value = ''; gDDclose(); }
 /* 打った値を決める。all＝選んだマスすべてへ。入れられない値なら false（打ったまま残す） */
 function gCommit(all){
   if(!gEdit) return true;
   const d = monthData(), mk = gMk(d, gs.a), v = gIn.value;
-  if(gNorm(d, mk, v)===undefined){ toast(/time$/.test(mk) ? '時刻は 8:00 や 800 のように入れてください' : '数字を入れてください'); gIn.focus(); return false; }
+  if(gNorm(d, mk, v)===undefined){ toast(gasMsg || (/time$/.test(mk) ? '時刻は 8:00 や 800 のように入れてください' : '数字を入れてください')); gIn.focus(); return false; }
   const cs = all ? gCells() : [gs.a]; gClose();
   if((mk.startsWith('s:') || mk==='f:who') && v.trim()) remember('person', v.trim());
   if(mk==='f:place' && v.trim()) remember('mplace', splitLabel(v).place);
@@ -5750,6 +5792,7 @@ gIn.addEventListener('blur', () => { setTimeout(() => { if(gs && gEdit && docume
 const G_ARROW = { ArrowUp:[-1,0], ArrowDown:[1,0], ArrowLeft:[0,-1], ArrowRight:[0,1] };
 gIn.addEventListener('keydown', e => {
   if(!gs || e.isComposing || winStack.length) return;
+  if(gNumKey(e)) return;
   const k = e.key, ctrl = e.ctrlKey || e.metaKey, ar = G_ARROW[k], stop = () => { e.preventDefault(); e.stopPropagation(); };
   if(gDD){
     if(/^(Control|Shift|Alt|Meta)$/.test(k)) return;   /* Ctrl＋クリックで選ぶとき、Ctrl を押しただけで候補が閉じないように */
