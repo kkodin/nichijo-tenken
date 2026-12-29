@@ -332,6 +332,7 @@ body:has(.modal.on),body:has(#m-ed.on){overflow:hidden}
 .dcal button.fin::before{content:'';position:absolute;left:50%;top:50%;width:32px;height:32px;margin:-16px 0 0 -16px;border:2.5px solid var(--ok);border-radius:50%}
 .dcal button.finng::before{content:'';position:absolute;left:50%;top:50%;width:32px;height:32px;margin:-16px 0 0 -16px;border:2.5px solid var(--ng);border-radius:50%}
 .dfoot .btn{white-space:nowrap;flex:none}
+.btn.secdel{white-space:nowrap;flex:none;min-width:max-content}
 #h-dpop{width:min(400px,calc(100vw - 50px));scroll-margin:70px 0 calc(80px + env(safe-area-inset-bottom))}
 .dcal button.part{padding-bottom:12px} .dcal .dd{position:absolute;left:2px;right:2px;bottom:4px;display:flex;flex-wrap:wrap;justify-content:center;gap:2px;pointer-events:none}
 .dd u,#h-dnote u{display:inline-block;width:5px;height:5px;border-radius:50%;box-sizing:border-box;text-decoration:none} #h-dnote u{width:9px;height:9px;margin-right:3px} #h-dnote .k{color:var(--ok);margin-right:2px}
@@ -689,6 +690,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
       <div id="m-targetwrap"><label>対象（機械・場所）</label><select id="m-target"></select></div>
       <div id="m-variantwrap"><label id="m-variantlabel">方式</label><select id="m-variant"></select></div>
     </div>
+    <div id="m-scopewrap" style="margin-top:8px"><label>表で直した点検項目を</label><select id="m-scope"><option value="site">この現場だけに反映</option><option value="all">全部の現場に反映（運用中の現場は今のまま）</option></select></div>
     <div class="btns" id="m-btns" style="margin-top:10px">
       <button class="btn pri hide" id="m-edit">✎ 編集</button>   <!-- 表の上で直せるので出さない（2026-12-29） -->
       <button class="btn" id="m-xlsx">Excel出力</button>
@@ -730,6 +732,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
       <div class="btns" style="margin-top:8px"><button class="btn" id="s-cl-add">この現場を登録</button></div>
       <p class="muted">協力業者には、先に OneDrive でその現場のフォルダだけを「編集可能」で共有し、そのあと上の一覧の「協力業者に送るURLをコピー」で取った URL を送ります。</p>
     </details>
+    <label class="sitecheck-use" style="margin-top:10px"><input type="checkbox" id="s-admin"> この端末は管理する人（点検項目の直しを、全部の現場に反映できる）</label>
     <details style="margin-top:6px"><summary>詳しい設定（ふつうは触りません：テナントID・クライアントID）</summary>
       <div class="grid" style="margin-top:8px"><div style="grid-column:1/-1"><label>テナントID</label><input id="s-cl-tenant"></div><div style="grid-column:1/-1"><label>クライアントID</label><input id="s-cl-client"></div></div>
       <div class="btns" style="margin-top:8px"><button class="btn" id="s-cl-ids">保存</button></div>
@@ -851,7 +854,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <script src="vendor/msal-browser-4.30.0.min.js"></script>
 <script>
 'use strict';
-const BUILD = '2026-12-29 10:12:28';   /* build.py が作った日時を入れる */
+const BUILD = '2026-12-29 10:17:36';   /* build.py が作った日時を入れる */
 const APP_VER = 'Vr012';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
 /* build.py が 共通マスタ（現場・作業員・機械）で置き換える。公開用にビルドすると null */
 const EMBED = null;
@@ -1984,7 +1987,7 @@ function editSiteChecklist(site, t, variant, onSave){
       ((t.variants||[]).length ? '<fieldset><legend>表示する方式（すべて外すと共通）</legend>'+t.variants.map(v =>
         '<label class="sitecheck-use"><input type="checkbox" data-site-variant value="'+esc(v)+'"'+((s.only||[]).includes(v)?' checked':'')+'> '+esc(v)+'</label>').join('')+'</fieldset>' : '')+
       '<div class="btns"><button type="button" class="btn sm" data-site-section-up'+(active?'':' disabled')+'>区分を上へ</button>'+
-      '<button type="button" class="btn sm danger" data-site-del-section>区分を削除</button></div></div>'+items+
+      '<button type="button" class="btn sm danger secdel" data-site-del-section title="この区分と中の項目を削除">× 区分を削除</button></div></div>'+items+
       '<button type="button" class="btn sm" data-site-add-item>＋ 点検項目を追加</button>' : '');
   }
   editor.addEventListener('input', e => {
@@ -4203,7 +4206,7 @@ function renderMonth(){
   weekUi();
   if(weekMode) $('#m-month').value = weekDays()[0].slice(0,7);   /* 週間表：対象・方式の候補は週の初めの月で作る */
   if(!$('#m-month').value) $('#m-month').value = ctx().date.slice(0,7);
-  mDateBtn();
+  mDateBtn(); $('#m-scopewrap').classList.toggle('hide', !isAdmin());
   siteOptions($('#m-site'), false); tplOptions($('#m-tpl'), false);
   const tabs = tplTabs($('#m-tpl').value, null, { site:$('#m-site').value, ym:$('#m-month').value });
   $('#m-tabs').innerHTML = tabs; tabIntoView($('#m-tabs'));
@@ -5032,30 +5035,74 @@ const mRedraw = () => renderMonth();   /* 週間表のときは週間表を描�
 /* 点検項目の直し。kind：rename { id, text } / del { id } / hide { id } / show { id } / add { title, after, item } */
 function mItemChange(kind, a){
   const c = mEditCtx(); if(!c) return false;
-  let ok = false;
-  if(kind==='add'){
-    const s = c.draft.find(s => mSecOk(s, a.title, c.v));
-    if(s){ const i = a.after ? s.items.findIndex(it => it.id===a.after) : -1; s.items.splice(i<0 ? s.items.length : i+1, 0, a.item); ok = true; }
-  } else c.draft.forEach(s => {
-    const i = s.items.findIndex(it => it.id===a.id); if(i<0) return; ok = true;
-    if(kind==='del') s.items.splice(i,1); else if(kind==='hide') s.items[i].off = true; else if(kind==='show') delete s.items[i].off; else s.items[i].text = a.text;
-  });
-  if(!ok){ toast('この点検項目は「点検表で詳しく編集」から直してください'); return false; }
+  const f = draft => { let ok = false;
+    if(kind==='add'){
+      const s = draft.find(s => mSecOk(s, a.title, c.v));
+      if(s){ const i = a.after ? s.items.findIndex(it => it.id===a.after) : -1; s.items.splice(i<0 ? s.items.length : i+1, 0, clone(a.item)); ok = true; }
+    } else draft.forEach(s => {
+      const i = s.items.findIndex(it => it.id===a.id); if(i<0) return; ok = true;
+      if(kind==='del') s.items.splice(i,1); else if(kind==='hide') s.items[i].off = true; else if(kind==='show') delete s.items[i].off; else s.items[i].text = a.text;
+    });
+    return ok; };
+  if(!f(clone(c.draft))){ toast('この点検項目は「点検表で詳しく編集」から直してください'); return false; }
+  if(mScopeAll()){   /* 全部の現場に反映（運用中の現場は今のまま） */
+    if(Object.hasOwn(sectionSettings(c.site), c.t.id)){ f(c.draft); db.siteSections = { ...db.siteSections, [c.site]:{ ...sectionSettings(c.site), [c.t.id]:{ sections:c.draft } } }; }
+    return applyAllSites(c.t, c.site, d => { f(d); return true; }, c.site);
+  }
+  f(c.draft);
   return saveSiteSections(c.site, c.t.id, c.draft);
 }
 /* 区分の直し。kind：rename { title, to } / del { title } / hide { title } / show { title } / add { title, after, item } */
 function mSecChange(kind, a){
   const c = mEditCtx(); if(!c) return false;
-  if(kind==='add'){
-    const i = a.after!=null ? c.draft.findIndex(s => mSecOk(s, a.after, c.v)) : -1;
-    c.draft.splice(i<0 ? c.draft.length : i+1, 0, { title:a.title, items:[a.item], ...((c.t.variants||[]).length && c.v ? { only:[c.v] } : {}) });
-  } else {
-    const ri = c.draft.findIndex(s => mSecOk(s, a.title, c.v));
-    if(ri<0){ toast('この区分は「点検表で詳しく編集」から直してください'); return false; }
-    if(kind==='hide') c.draft[ri].off = true; else if(kind==='show') delete c.draft[ri].off; else if(kind==='rename') c.draft[ri].title = a.to; else c.draft.splice(ri,1);
+  const f = draft => {
+    if(kind==='add'){
+      const i = a.after!=null ? draft.findIndex(s => mSecOk(s, a.after, c.v)) : -1;
+      draft.splice(i<0 ? draft.length : i+1, 0, { title:a.title, items:[clone(a.item)], ...((c.t.variants||[]).length && c.v ? { only:[c.v] } : {}) }); return true;
+    }
+    const ri = draft.findIndex(s => mSecOk(s, a.title, c.v)); if(ri<0) return false;
+    if(kind==='hide') draft[ri].off = true; else if(kind==='show') delete draft[ri].off; else if(kind==='rename') draft[ri].title = a.to; else draft.splice(ri,1);
+    return true; };
+  if(!f(clone(c.draft))){ toast('この区分は「点検表で詳しく編集」から直してください'); return false; }
+  if(mScopeAll()){
+    if(Object.hasOwn(sectionSettings(c.site), c.t.id)){ f(c.draft); db.siteSections = { ...db.siteSections, [c.site]:{ ...sectionSettings(c.site), [c.t.id]:{ sections:c.draft } } }; }
+    return applyAllSites(c.t, c.site, d => { f(d); return true; }, c.site);
   }
+  f(c.draft);
   return saveSiteSections(c.site, c.t.id, c.draft);
 }
+/* ============================================================
+   点検項目の直しを「全部の現場」に反映する（2026-12-29 ユーザー要望・管理する人だけ）
+   ・運用を始めている現場（記録が1件でもある現場）は今の点検項目のまま（共通の点検表を直す前に、その現場の分として写しておく）
+   ・いま開いている現場には反映する
+   ・まだ運用していない現場で、現場ごとに直してある現場にも、同じ直しを当てる
+   ・付けた記録は、付けたときの点検項目のまま（もともと変わらない）
+   ============================================================ */
+const isAdmin = () => db.admin!==false;
+const opSites = () => [...new Set(db.records.map(r => r.site).filter(Boolean))];
+/* 共通の点検表を直す前に：運用中の現場（except は除く）で、現場ごとの点検項目がまだ無い現場に、今の点検項目を写す。写した現場の名前を返す */
+function freezeOpSites(t, except){
+  const done = [];
+  opSites().filter(s => s!==except && !Object.hasOwn(sectionSettings(s), t.id)).forEach(s => {
+    db.siteSections = { ...db.siteSections, [s]:{ ...sectionSettings(s), [t.id]:{ sections:clone(t.sections) } } }; done.push(s);
+  });
+  return done;
+}
+/* f(draft) で直す。ok なら保存して true */
+function applyAllSites(t, site, f, done){
+  const backup = JSON.stringify({ s:db.siteSections, t:t.sections }), op = new Set(opSites());
+  const frozen = freezeOpSites(t, site);
+  const base = clone(t.sections); if(!f(base)){ db.siteSections = JSON.parse(backup).s; return false; }
+  t.sections = base;
+  Object.keys(db.siteSections||{}).filter(s => s!==done && (s===site || !op.has(s)) && Object.hasOwn(sectionSettings(s), t.id)).forEach(s => {
+    const d = clone(sectionSettings(s)[t.id].sections); if(f(d)) db.siteSections = { ...db.siteSections, [s]:{ ...sectionSettings(s), [t.id]:{ sections:d } } };
+  });
+  if(!save()){ const b = JSON.parse(backup); db.siteSections = b.s; t.sections = b.t; return false; }
+  const keep = [...op].filter(s => s!==site);
+  toast('全部の現場に反映しました'+(keep.length ? '（運用中の現場 '+keep.length+'件は今のまま）' : ''));
+  return true;
+}
+const mScopeAll = () => isAdmin() && $('#m-scope') && $('#m-scope').value==='all';
 const mRawItem = id => { const c = mEditCtx(); if(!c) return null; for(const s of c.draft) for(const it of s.items) if(it.id===id) return { c, s, it }; return null; };
 /* その場で書き換える（表のマスを入力欄にする） */
 function mInlineEdit(td, val, done, cancel){
@@ -5575,7 +5622,7 @@ function renderTplEdit(){
   h += '<p class="muted">点検しない項目は「使う」のチェックを外して、下の「保存」を押してください。外した項目は薄く残り、いつでも戻せます。</p>';
   t.sections.forEach((sec, si) => {
     h += '<div class="card ed-sec"><div class="irow"><input data-sec="'+si+'" value="'+esc(sec.title)+'" style="font-weight:700">'
-      + '<button class="btn sm" data-secup="'+si+'">↑</button><button class="btn sm danger" data-secdel="'+si+'">区分を削除</button></div>'
+      + '<button class="btn sm" data-secup="'+si+'">↑</button><button class="btn sm danger secdel" data-secdel="'+si+'" title="この区分と中の項目を削除">× 区分を削除</button></div>'
       + ((t.variants && t.variants.length) || (sec.only && sec.only.length) ? '<div style="margin-top:4px"><input data-seconly="'+si+'" placeholder="この区分を出す方式（「、」区切り・空欄＝共通）" value="'+esc((sec.only||[]).join('、'))+'" style="font-size:14px"></div>' : '');
     sec.items.forEach((it, ii) => {
       h += '<div class="ed-item'+(it.off?' off':'')+'" data-si="'+si+'" data-ii="'+ii+'"><label class="euse"><input type="checkbox" data-iuse'+(it.off?'':' checked')+'>使う</label><input data-tf="text" value="'+esc(it.text)+'">'
@@ -5643,8 +5690,10 @@ $('#v-tpl').addEventListener('click', e => {
     if(!liveSecs(tp.sections).length && !(tp.measure && tp.measure.cols.some(c => c.label.trim()))){ toast('項目が1つもありません'); tp._i = i; return; }
     if(tp.measure){ tp.measure.cols = tp.measure.cols.filter(c => c.label.trim()); if(!tp.measure.cols.length) tp.measure = null; }
     if(!tp.signers.length) tp.signers = ['点検者'];
+    let kept = [];
+    if(i>=0 && JSON.stringify(db.tpls[i].sections)!==JSON.stringify(tp.sections)) kept = freezeOpSites(db.tpls[i], '');   /* 運用中の現場は今の点検項目のまま（2026-12-29） */
     if(i>=0) db.tpls[i] = tp; else db.tpls.push(tp);
-    save(); toast('点検表を保存しました（この端末で、これから付ける点検に出ます）'); renderTplList(); return;
+    save(); toast('点検表を保存しました。まだ運用していない現場と、これから作る現場に出ます'+(kept.length ? '（運用中の現場 '+kept.length+'件は今のまま）' : '')); renderTplList(); return;
   }
 });
 $('#v-tpl').addEventListener('input', e => {
@@ -5673,6 +5722,7 @@ $('#v-tpl').addEventListener('change', e => {
    設定・入出力
    ============================================================ */
 function renderSet(){
+  $('#s-admin').checked = isAdmin();
   const m = master();
   $('#s-master').textContent = (db.master ? '読み込んだマスタを使用中' : EMBED ? 'アプリに埋め込んだマスタを使用中' : 'マスタなし（現場・氏名は手入力）')
     + '　現場 '+(m.sites||[]).length+'・作業員 '+(m.workers||[]).length+'・機械 '+(m.equipment||[]).length;
@@ -6300,6 +6350,7 @@ window.addEventListener('offline', renderGate); window.addEventListener('online'
 $('#gate-skip').onclick = () => { gateSkip = true; renderGate(); };
 async function joinShare(ref, site){
   cloudErr = '';
+  if(ref.kind==='share' && db.admin===undefined){ db.admin = false; save(); }   /* 協力業者用のURLで参加した端末は、管理する人にしない */
   try{
     await msalInit();
     if(!msalAcc || needSign){ await signIn(!msalAcc, { ref, site }); return; }   /* サインインのあと、戻ってきてから続ける */
@@ -6374,6 +6425,7 @@ $('#s-cl-sites').onclick = async e => {
     if(!confirm('「'+n+'」の共有の登録を外しますか？（この端末の記録も、OneDrive の記録も消えません。外したあとは送受信しません）')) return;
     delete cloudCfg().sites[n]; Object.keys(db.dirty).forEach(id => { if(db.dirty[id]===n) delete db.dirty[id]; }); save(); renderSet(); renderCloudBar(); }
 };
+$('#s-admin').onchange = e => { db.admin = e.target.checked; save(); toast(e.target.checked ? '管理する人の端末にしました' : '管理する人の端末をやめました'); };
 $('#s-cl-ids').onclick = () => { cloudCfg().tenant = $('#s-cl-tenant').value.trim(); cloudCfg().client = $('#s-cl-client').value.trim(); msalApp = null; save(); toast('保存しました（サインインし直してください）'); renderSet(); };
 /* 起動時：サインインから戻ってきたか・共有用URLから開いたか・自動で同期 */
 async function cloudBoot(){
