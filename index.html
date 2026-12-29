@@ -525,7 +525,7 @@ nav.tabs button.on::before{content:'';position:absolute;top:0;left:28%;right:28%
 .smk:empty{display:none}
 .smk{font-style:normal;margin-right:4px;font-weight:700}
 .smk[data-m="✓"]{color:#1f8a4c}
-.smk[data-m="…"]{color:#c98a00}
+.smk[data-m*="/"]{color:#c98a00;font-size:.85em}
 .smk[data-m="！"]{color:#c0392b}
 /* 月間表：その月に記録がある点検表は ● 、記録が無い点検表は薄く */
 .ttabs button.s-has i{color:#1f8a4c;font-style:normal;font-size:10px;margin-right:4px}
@@ -859,7 +859,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <script src="vendor/msal-browser-4.30.0.min.js"></script>
 <script>
 'use strict';
-const BUILD = '2026-12-29 11:49:35';   /* build.py が作った日時を入れる */
+const BUILD = '2026-12-29 12:00:19';   /* build.py が作った日時を入れる */
 const APP_VER = 'Vr012';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
 /* build.py が 共通マスタ（現場・作業員・機械）で置き換える。公開用にビルドすると null */
 const EMBED = null;
@@ -1075,15 +1075,35 @@ for(const [id, oldId] of [['ground_open','jiyama_kaisaku'], ['ground_shaft','jiy
     signers:['地山掘削作業主任者','確認者']
   }, sections));
 }
-for(const [id, label] of SHORING){
-  const section = LEGACY_GROUND.flatMap(id => stdTpl(id).sections).find(s => (s.only||[]).includes(label));
-  STD_TPLS.push(T('shoring_'+id, '土止め支保工点検（'+label+'）', {
-    ...placeOpts, group:'shoring', sub:label, signers:['土止め支保工作業主任者','確認者']
-  }, [
-    ['支保工の共通点検', ['部材の損傷・変形・腐食','接合部・取付部の緩み・脱落','切梁の緊圧の状態・支柱の沈下']],
-    [section.title, section.items.map(i => i.text)]
-  ]));
+/* 土止め支保工の点検表（2026-12-29 見直し・stdRev 15）
+   ・部材：安衛則 第373条の点検事項（損傷・変形・腐食・変位・脱落、切梁の緊圧の度合、接続部・取付け部・交さ部）
+   ・工法ごとの項目：その工法だけのもの（共通と重なる項目・湧水・背面の項目は外した）
+   ・掘削と支保の手順：切梁式（braced）は切梁・腹起しの順序、リング・ケーシング・ケーソンは刃口・下端より先に掘らない
+   ・背面・周辺：漏水・湧水が「あり」のときだけ、土砂の流出・ボイリング・水替えの項目が出る
+   ・計測：計測をしているときだけ、管理値・急な変化の項目が出る
+   区分ごとに id の接頭辞（a・m・b・c・d）を付けた（前の版の id と意味がぶつからないように） */
+const SHORING_LAW = '安衛則 第373条（土止め支保工の点検）　7日をこえない期間ごと・中震以上の地震の後・大雨などで地山が急に軟らかくなるおそれのあった後';
+function shoringTpl(id, label, braced, own){
+  return T('shoring_'+id, '土止め支保工点検（'+label+'）', { ...placeOpts, group:'shoring', sub:label, law:SHORING_LAW }, [
+    ['部材（安衛則 第373条）', ['部材の損傷・変形・腐食の有無','部材の変位・脱落の有無','部材の接続部・取付け部・交さ部の状態', ...(braced ? ['切梁の緊圧の度合（ジャッキ・くさびの緩み）'] : [])], null, 'a'],
+    [label, own, null, 'm'],
+    ['掘削と支保の手順', braced
+      ? ['切梁・腹起しを所定の位置に入れてから次を掘っているか（先掘りの禁止）','切梁の上に資材を置いたり、通路にしたりしていないか','切梁・腹起しの取付け・取外しは作業主任者の指揮で行い、下を立入禁止にしているか']
+      : ['土留めの下端（刃口・最下段）より先に掘り下げていないか（先掘りの禁止）','部材の取付け・継ぎ足しは作業主任者の指揮で行っているか'], null, 'b'],
+    ['背面・周辺', ['土留め背面の地盤の沈下・亀裂・空洞','背面の近くに重機・資材の大きな荷重をかけていないか',
+      YN('漏水・湧水はあるか', 'wet'), WHEN('継目・隙間からの土砂の流出はないか', 'wet'), WHEN('掘削底のボイリング・盤ぶくれの兆候はないか', 'wet'), WHEN('水替え・排水は適切に行われているか', 'wet')], null, 'c'],
+    ['計測', [YN('土留めの計測（変位・切梁軸力・傾きなど）をしているか', 'meas'), WHEN('計測値は管理値の範囲内か', 'meas'), WHEN('前回から急な変化はないか', 'meas')], null, 'd']
+  ]);
 }
+const SHORING_OWN = {
+  sheet:   [true,  ['鋼矢板の変形・傾き・継手の外れ','腹起し・切梁・火打ちの配置は計画どおりか','中間杭（支持杭）の沈下・傾き','火打ち・ブラケットの溶接部のき裂']],
+  light:   [true,  ['軽量鋼矢板の変形・曲がり・継手の外れ','矢板の建込み深さ（掘削底より下まで入っているか）','矢板より先に掘り下げていないか','矢板の隙間からの土砂の流出','切梁（パイプサポート・水圧サポート）の圧力・抜け止め']],
+  panel:   [true,  ['パネル（土留め板）の変形・損傷','スライドレール・縦梁の変形・損傷','パネルを掘削に遅れず押し込んでいるか（掘削底との隙間）','切梁（ストラット）のロックピンの差し込み','吊り込み・引抜きのワイヤ・フックの状態']],
+  soldier: [true,  ['親杭（H鋼）の変形・傾き','横矢板のはめ込み・欠落・隙間からの土砂の流出','横矢板を掘削に遅れず入れているか（素掘り面を長く残さない）','横矢板の背面の空洞への裏込め','くさび・横矢板の抜け止め']],
+  liner:   [false, ['ライナープレートの変形・損傷','継手ボルトの緩み・脱落','補強リングの変形・取付状態','背面の空洞（裏込め注入の状態）','立坑の傾き・変形（真円度）の変化']],
+  casing:  [false, ['ケーシングの変形・損傷・腐食','継手（ボルト・溶接）の緩み・き裂','ケーシングの傾き（鉛直度）の変化','天端の固定・坑口まわりの段差や隙間の養生','揺動・全旋回機の据付（水平・敷板・固定）','孔内の水位を保っているか（ボイリング・土砂の吹き上げの防止）']]
+};
+for(const [id, label] of SHORING) STD_TPLS.push(shoringTpl(id, label, ...SHORING_OWN[id]));
 /* 地山（開削）・地山（立坑）の土留方式ごとの点検表（2026-12-29）。地山の共通の区分 ＋ その方式の土留めの区分 ＋ 周辺の区分。
    方式の区分は従来様式（jiyama_kaisaku / jiyama_tatekou）の only 付きの区分から取る。アーバンリング・ケーソンは新しく作った一般的な項目 */
 const GROUND_METHODS = [
@@ -1184,14 +1204,13 @@ STD_TPLS.push(T('suishin', '推進工点検', { ...placeOpts, targetLabel:'立�
 ]));
 /* 特殊な土留め工法（2026-12-29）：土止め支保工の大分類に足す。アーバンリング・ケーソンは地山（立坑）から移した */
 const SHORING_SP = [
-  ['urban', 'アーバンリング', ['アーバンリング（セグメント）の変形・損傷・き裂','継手ボルトの緩み・脱落','継目・刃口からの漏水・土砂の流入','圧入装置（ジャッキ・油圧ユニット）の作動・油漏れ','反力（グラウンドアンカー・反力架台）の固定・変位','傾斜計・沈下計の値（立坑の傾き・沈下）の確認','刃口より先に掘り下げていないか（先掘りの禁止）']],
-  ['caisson', 'ケーソン', ['躯体のひび割れ・損傷','傾き（鉛直度）・沈下量の変化（計測値の確認）','刃口まわりの掘削の状態・刃口下の土の状態','湧水・土砂の流入（ボイリングの兆候）','沈下・圧入設備（ジャッキ・反力）の作動']],
-  ['pcaisson', 'ニューマチックケーソン', ['作業室の気圧・送気設備（高圧則）','マンロック・マテリアルロックの状態','作業室・シャフトの照明・連絡設備','刃口まわりの掘削の状態','傾き（鉛直度）・沈下量の変化（計測値の確認）','加圧・減圧の記録・作業時間の管理']],
-  ['smw', 'ソイルセメント壁（SMW）', ['壁面の欠損・はく離・漏水','芯材（H鋼）の変形・露出','腹起し・切梁・火打ちの変形・脱落','ボルト・ブラケットの緩み','切梁の緊圧の状態','壁の背面の沈下・空洞']]
+  ['urban', 'アーバンリング', false, ['アーバンリング（セグメント）の変形・損傷・き裂','継手ボルトの緩み・脱落','刃口の損傷・刃口からの土砂の流入','圧入装置（ジャッキ・油圧ユニット）の作動・油漏れ','反力（グラウンドアンカー・反力架台）の固定・変位','傾斜計・沈下計の値（立坑の傾き・沈下）の確認']],
+  ['caisson', 'ケーソン', false, ['躯体のひび割れ・損傷','傾き（鉛直度）・沈下量の変化（計測値の確認）','刃口まわりの掘削の状態・刃口下の土の状態','沈下・圧入設備（ジャッキ・反力）の作動']],
+  ['pcaisson', 'ニューマチックケーソン', false, ['作業室の気圧・送気設備（高圧則）','マンロック・マテリアルロックの状態','作業室・シャフトの照明・連絡設備','刃口まわりの掘削の状態','傾き（鉛直度）・沈下量の変化（計測値の確認）','加圧・減圧の記録・作業時間の管理']],
+  ['smw', 'ソイルセメント壁（SMW）', true, ['壁面の欠損・はく離','芯材（H鋼）の変形・露出','腹起し・切梁・火打ちの配置は計画どおりか','中間杭（支持杭）の沈下・傾き']]
 ];
 const SHORING_SP_IDS = SHORING_SP.map(([id]) => 'shoring_'+id);
-for(const [id, label, items] of SHORING_SP) STD_TPLS.push(T('shoring_'+id, '土止め支保工点検（'+label+'）', { ...placeOpts, group:'shoring', sub:label }, [
-  ['支保工の共通点検', ['部材の損傷・変形・腐食','接合部・取付部の緩み・脱落','切梁の緊圧の状態・支柱の沈下']], [label, items]]));
+for(const [id, label, braced, items] of SHORING_SP) STD_TPLS.push(shoringTpl(id, label, braced, items));
 const NEW_GROUND = ['gnd_open','gnd_cut','gnd_shaft','suishin', ...SHORING_SP_IDS];
 for(const [id, items] of VEHICLES){
   const base = stdTpl('sharyo');
@@ -1259,8 +1278,18 @@ function load(){
 /* 版で増やした標準の点検表・方式・区分・項目を、端末に保存済みの点検表へ足す（1回だけ。d.stdRev で覚える）。
    足すのは MERGE に書いた点検表だけ。区分は見出しで、項目は id で突き合わせ、無いものだけ足す（手で直した文言はそのまま） */
 function mergeStd(d){
-  const STD_REV = 14;   /* 関数の中に置く（load() は const の宣言より先に動くため） */
+  const STD_REV = 15;   /* 関数の中に置く（load() は const の宣言より先に動くため） */
   if((d.stdRev||0) >= STD_REV) return;
+  /* 15：土止め支保工の点検項目を見直した。その点検表の記録がある現場（運用中）は、今の点検項目のまま（現場ごとの点検項目として写しておく） */
+  if((d.stdRev||0) < 15) [...SHORING_IDS, ...SHORING_SP_IDS].forEach(id => {
+    const t = d.tpls.find(x => x.id===id), std = STD_TPLS.find(x => x.id===id); if(!t || !std) return;
+    d.siteSections = d.siteSections || {};
+    [...new Set(d.records.filter(r => r.tplId===id).map(r => r.site).filter(Boolean))].forEach(site => {
+      const ss = d.siteSections[site] || {}; if(Object.hasOwn(ss, id)) return;
+      d.siteSections[site] = { ...ss, [id]:{ sections:clone(t.sections) } };
+    });
+    t.sections = clone(std.sections); t.law = std.law;
+  });
   /* 13：どの点検表も署名欄を3つ（stdSigners）。標準の点検表は元請・確認者が無ければ直す。自分で作った点検表は、作ったときの既定（点検者・確認者）のままなら直す */
   if((d.stdRev||0) < 13) d.tpls.forEach(t => {
     const sg = t.signers||[]; if(sg.includes('元請・確認者')) return;
@@ -3645,7 +3674,8 @@ function secMarkText(r, sec){
   const its = sec.items.filter(it => !itemOff(r, it)); if(!its.length) return '';
   const ng = its.some(it => it.kind==='num' ? judgeNum((r.nums||{})[it.id], it)==='NG' : ((r.ans||{})[it.id]||{}).v==='否');
   const blank = its.some(it => it.kind==='num' ? ((r.nums||{})[it.id]??'')==='' : !((r.ans||{})[it.id]||{}).v);
-  return ng ? '！' : !blank ? '✓' : its.some(it => answered(r, it.id)) ? '…' : '';
+  const n = its.filter(it => answered(r, it.id)).length;
+  return ng ? '！' : !blank ? '✓' : n ? n+'/'+its.length : '';   /* 途中は「入れた数/項目の数」（2026-12-29：「…」では分かりにくい） */
 }
 function updateProgress(){
   $$('#v-form .checktabs [data-form-section]:not(.remtab)').forEach(b => { const sec = cur.snap.sections[+b.dataset.formSection], m = b.querySelector('.smk'); if(sec && m){ const v = secMarkText(cur, sec); m.textContent = v; m.dataset.m = v; } });
