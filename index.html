@@ -882,7 +882,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <script src="vendor/msal-browser-4.30.0.min.js"></script>
 <script>
 'use strict';
-const BUILD = '2026-12-29 18:01:43';   /* build.py が作った日時を入れる */
+const BUILD = '2026-12-29 18:03:29';   /* build.py が作った日時を入れる */
 const APP_VER = 'Vr012';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
 /* build.py が 共通マスタ（現場・作業員・機械）で置き換える。公開用にビルドすると null */
 const EMBED = null;
@@ -5992,11 +5992,28 @@ function mSignAllMenu(e, td){
     renderMonth(); toast(n ? '「'+role+'」に入れました' : '変わった記録はありません');
   }, false) }]);
 }
+/* 署名のマス（点検者・確認者など）を右クリック：人を選んで印を押す・名前だけにする・印を消す（2026-12-29 ユーザー要望） */
+function mSignCellMenu(e, td){
+  const d = monthData(); if(!d) return;
+  const day = +td.dataset.mcd, si = +td.dataset.msi, r = monthDayRec(d, day), role = d.t.signers[si];
+  if(!r){ toast(NO_REC); return; }
+  const sg = (r.signs||[])[si] || {}, put = v => { if(monthApply(day, y => setSign(y.signs = y.signs||[], si, role, v), r.id)) renderMonth(); };
+  const names = candidates(signKind(role, si)).slice(0, 12);
+  const list = names.map(n => ({ label:(isStamp(sg) && sg.name===n ? '✓ ' : '')+'印を押す：'+n, fn:() => put(ST+n) }));
+  list.push({ label:'ほかの人の印を押す…', fn:() => pickText(mdText(day)+'　'+role, signKind(role, si), '', v => { if(v) put(ST+v); }, false) });
+  if(sg.name){
+    list.push('-');
+    if(isStamp(sg)) list.push({ label:'名前だけにする（'+surname(sg.name)+'）', fn:() => put(PL+sg.name) });
+    list.push({ label:'印を消す（空欄にする）', danger:true, fn:() => put('') });
+  }
+  ctxMenu(e.clientX, e.clientY, list);
+}
 function mTableContext(e){
   const wy = e.target.closest('[data-wym]'); if(wy) $('#m-month').value = wy.dataset.wym;   /* 週間表：その日の月 */
   const th = e.target.closest('th[data-vday]'); if(th){ e.preventDefault(); mTimeWin(th); return; }
   const up = e.target.closest('[data-mup]'); if(up){ e.preventDefault(); mUsePlaceMenu(e, up); return; }
   const sl = e.target.closest('[data-msl]'); if(sl){ e.preventDefault(); mSignAllMenu(e, sl); return; }
+  const sc = e.target.closest('td[data-msi]'); if(sc){ e.preventDefault(); mSignCellMenu(e, sc); return; }
   const row = e.target.closest('[data-mrow]'), sec = !row && e.target.closest('[data-msec]');
   if(!row && !sec) return;
   if(e.target.closest('td[data-mci],td[data-msi]') && !e.target.closest('.mno,.mtx')) return;   /* 日付のマスはふつうの右クリック */
