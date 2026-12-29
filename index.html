@@ -883,7 +883,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <script src="vendor/msal-browser-4.30.0.min.js"></script>
 <script>
 'use strict';
-const BUILD = '2026-12-29 22:15:13';   /* build.py が作った日時を入れる */
+const BUILD = '2026-12-29 22:29:22';   /* build.py が作った日時を入れる */
 const APP_VER = 'Vr012';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
 /* build.py が 共通マスタ（現場・作業員・機械）で置き換える。公開用にビルドすると null */
 const EMBED = null;
@@ -5147,19 +5147,22 @@ function measFormHtml(d, mode){
   const lines = (L, h) => L.map(l => {
     const ds = d.dateOf ? d.dateOf(l.day) : d.ym+'-'+pad2(l.day), fut = ed && ds>today, on = ed && !fut, w = new Date(ds+'T00:00').getDay();
     const at = k => ' data-ff="1" data-r="'+l.r+'" data-d="'+l.day+'" data-c="'+(h*nF+d.form.F.findIndex(f => f.k===k)+1)+'"';
-    const own = l.rw ? ' data-rec="'+esc(l.rec.id)+'" data-ri="'+l.ri+'"' : '', blank = ' data-mk="gas" data-pl="'+esc(l.label)+'"', cl = (c, x) => ' class="'+c+(fut ? ' fut' : '')+(l.r===l.d0 ? ' d1' : '')+(x||'')+'"';
+    const own = l.rw ? ' data-rec="'+esc(l.rec.id)+'" data-ri="'+l.ri+'"' : '', blank = ' data-mk="gas" data-pl="'+esc(l.label)+'"', cl0 = (c, x) => ' class="'+c+(fut ? ' fut' : '')+(l.r===l.d0 ? ' d1' : '')+(x||'')+'"';
+    /* 画面の表（月間・週間）：マスを押すと、そのマスから Excel のように入れる（2026-12-29 ユーザー要望・mGasEdit） */
+    const vw = mode==='view' && ds<=today, gx = k => vw ? ' data-gx="'+esc([ds, k, l.rw ? l.rec.id : '', l.rw ? l.ri : '', l.label].join('|'))+'" title="押すとキーボードで入れられます（ダブルクリックで入力）"' : '';
+    const cl = (c, x, k) => cl0(c, (x||'')+(k && vw ? ' gx' : ''))+(k ? gx(k) : '');
     let x = '';
     if(l.r===l.d0) x += '<td rowspan="'+l.dn+'"'+cl('dy', w===0 ? ' sun' : w===6 ? ' sat' : '')+(on ? ' data-mk="day" data-d="'+l.day+'"' : mode==='view' ? ' data-vday="'+l.day+'"'+(d.dateOf ? ' data-wym="'+ds.slice(0,7)+'"' : '') : '')+'>'+(d.dateOf ? (+ds.slice(5,7))+'/' : '')+l.day+'日<br><small>'+W[w]+'</small></td>';
-    if(l.r===l.g0) x += '<td rowspan="'+l.gn+'"'+cl('pc')+(on ? at('place')+(l.rw ? ' data-mk="row"'+own : blank) : '')+'>'+esc(l.label).replace(/（[^（）]+）$/, '<span class="ps">$&</span>')+'</td>';
-    x += '<td'+cl('tm')+(on ? at('time')+(l.rw ? ' data-mk="row"'+own : blank) : '')+'>'+esc(l.rw ? (l.rw.time||'').replace(/^0/,'') : '')+'</td>';
+    if(l.r===l.g0) x += '<td rowspan="'+l.gn+'"'+cl('pc', '', 'place')+(on ? at('place')+(l.rw ? ' data-mk="row"'+own : blank) : '')+'>'+esc(l.label).replace(/（[^（）]+）$/, '<span class="ps">$&</span>')+'</td>';
+    x += '<td'+cl('tm', '', 'time')+(on ? at('time')+(l.rw ? ' data-mk="row"'+own : blank) : '')+'>'+esc(l.rw ? (l.rw.time||'').replace(/^0/,'') : '')+'</td>';
     const enabled = on ? new Set(monthMeasureCols(d, l.rec||d.byDay[l.day]).map(c => c.key)) : null;
     cols.forEach(f => {
       const v = l.rw ? l.rw.vals[f.col.key]??'' : '', j = judgeNum(v, f.col);
       const edit = enabled?.has(f.col.key);
-      x += '<td'+cl('vl', j==='NG' ? ' x' : on && !edit ? ' fut' : '')+
+      x += '<td'+cl('vl', j==='NG' ? ' x' : on && !edit ? ' fut' : '', f.k)+
         (edit ? at(f.k)+(l.rw ? ' data-mk="val:'+esc(f.col.key)+'"'+own : blank) : '')+'>'+esc(v)+'</td>';
     });
-    if(l.r===l.wh.r0) x += '<td rowspan="'+l.wh.n+'"'+cl('wh')+(on ? at('who')+' data-mk="s:'+l.wh.si+'"' : '')+'>'+whoHtml(d, l.day, l.wh.si)+'</td>';
+    if(l.r===l.wh.r0) x += '<td rowspan="'+l.wh.n+'"'+cl('wh', '', 'who')+(on ? at('who')+' data-mk="s:'+l.wh.si+'"' : '')+'>'+whoHtml(d, l.day, l.wh.si)+'</td>';
     return x;
   });
   const LR = d.form.H.map(lines);
@@ -5219,7 +5222,7 @@ function setMonthEdit(on){
   if(on){   /* 昼と夜は別の記録なので、どちらかに決めて編集する */
     mShiftBack = $('#m-shift').value;
     if(!mShiftBack){ const d = monthData(), n = d ? d.recs.filter(r => r.shift==='夜').length : 0; $('#m-shift').value = d && n > d.recs.length-n ? '夜' : '昼'; }
-  } else $('#m-shift').value = mShiftBack;
+  } else { $('#m-shift').value = mShiftBack; if(mEditWeek){ weekMode = true; mEditWeek = false; } }   /* 週間表のマスから開いたときは週間表に戻る */
   $('#m-ed').classList.toggle('on', on);
   if(on){ $('#m-edbody').dataset.fresh = 1; }
   if(view==='month') renderMonth();
@@ -5574,6 +5577,10 @@ function gStep(key, back){
     const cs = gCells().sort((p, q) => key==='Tab' ? p.r-q.r || p.c-q.c : p.c-q.c || p.r-q.r), i = cs.findIndex(p => p.r===a.r && p.c===a.c);
     gs.a = cs[(i+s+cs.length)%cs.length]; gPaint(); gShow(gs.a); gFocus(); return;
   }
+  if(key==='Tab' && gForm && !back && gLn(a)){   /* 測定記録の形：最後の測定値の次は、次の行の頭（同じ箇所なら時刻、次の箇所なら箇所。2026-12-29 ユーザー要望） */
+    const n = gForm.F.length, i = (a.c-1)%n, nx = gForm.F[i+1];
+    if(!nx || nx.k==='who'){ const t = gs.tab || (a.c-i+(gFk(a)==='time' ? 1 : 0)); gGo(gLineHead(a, t), false, true); gs.tab = t; return; }
+  }
   if(key==='Tab'){ const t = gs.tab || a.c; gGo({ r:a.r, c:a.c+s }, false, true); gs.tab = t; }
   else gGo(!back && gs.tab ? gLineHead(a, gs.tab) : gNext(a, s, 0));
 }
@@ -5647,6 +5654,7 @@ gList.addEventListener('pointermove', e => { const x = e.target.closest('[data-i
 /* --- マウス --- */
 gBody.addEventListener('pointerdown', e => {
   gPtr = e.pointerType; if(gPtr!=='mouse' || e.button!==0) return;
+  if(Date.now()<mGasT){ e.preventDefault(); return; }   /* 表のマスから開いた直後（ダブルクリックの2回目）は、選んだマスのまま */
   if(e.target.closest('.gdd')){ e.preventDefault(); const was = gDD; if(gEdit && !gCommit()) return; gDDclose(); if(!was) gOpen('list'); gFocus(); return; }
   const t = e.target.closest('td[data-r]'), l = e.target.closest('td[data-rl]');
   if(!t && !l){ gDDclose(); return; }
@@ -5667,6 +5675,31 @@ gBody.addEventListener('pointermove', e => {
 document.addEventListener('pointerup', () => { gDrag = false; });
 gBody.addEventListener('dblclick', e => { if(gPtr==='mouse' && gs && !gDD && !winStack.length && !e.ctrlKey && !e.shiftKey && e.target.closest('td[data-r]')) gOpen('f2'); });
 gBody.addEventListener('scroll', () => { if(gs){ gDDclose(); gPlace(); } });
+/* 酸素・ガスの月間表・週間表（画面）のマスを押すと、その月の入力の表を開いて、そのマスを選ぶ（2026-12-29 ユーザー要望）。
+   あとは Excel のように：矢印で動く・打てば入る・Enter 下・Tab 右（最後の測定値の次は次の行の時刻）・F2／ダブルクリックで中を直す・Alt+↓ 候補。
+   ダブルクリックしたときは、開いてすぐ中を直す。週間表から開いたときは「終わる」で週間表に戻る */
+let mEditWeek = false, mGasT = 0;
+function mGasEdit(gx, dbl){
+  if(COARSE) return false;
+  const [ds, k, recId, ri, label] = gx.split('|'), day = +ds.slice(8);
+  if(weekMode){ mEditWeek = true; weekMode = false; }
+  $('#m-month').value = ds.slice(0,7);
+  setMonthEdit(true);
+  const d = monthData(); if(!d || !d.form || !gForm){ return true; }
+  const h = day<=16 ? 0 : 1, L = gForm.H[h].filter(l => l.day===day), fi = gForm.F.findIndex(f => f.k===k); if(!L.length || fi<0) return true;
+  const l = L.find(x => recId && x.rw && x.rec.id===recId && x.ri===+ri) || L.find(x => x.label===label) || L[0];
+  const p = gOwn({ r:k==='who' ? (L.find(x => x.wh.si===(l.wh||{}).si)||l).wh.r0 : l.r, c:h*gForm.F.length+fi+1 });
+  if(!gOk(d, p)) return true;
+  gs = { a:p, o:p, e:p, ex:[], tab:0 }; gPaint(); gShow(p); gFocus();
+  mGasT = Date.now()+500;
+  if(dbl) gOpen('f2');
+  return true;
+}
+$('#m-preview').addEventListener('click', e => {
+  const c = e.target.closest('td[data-gx]'); if(!c || e.ctrlKey || e.shiftKey || e.metaKey) return;
+  if(mGasEdit(c.dataset.gx, e.detail>1)){ e.stopPropagation(); }
+}, true);
+gBody.addEventListener('dblclick', e => { if(Date.now()<mGasT+300 && gs && !gEdit && !gDD && !winStack.length){ e.stopImmediatePropagation(); gOpen('f2'); } }, true);
 window.addEventListener('resize', () => { if(gs){ gDDclose(); gPlace(); } });
 /* --- キー --- */
 gIn.addEventListener('compositionstart', () => { if(!gEdit) gBegin('type'); });
@@ -5961,11 +5994,14 @@ function ctxMenu(x, y, list){
   document.body.append(m);
   const r = m.getBoundingClientRect();
   m.style.left = Math.max(4, Math.min(x, innerWidth - r.width - 4))+'px'; m.style.top = Math.max(4, Math.min(y, innerHeight - r.height - 4))+'px';
-  const close = () => { m.remove(); document.removeEventListener('pointerdown', out, true); document.removeEventListener('keydown', key, true); window.removeEventListener('scroll', close, true); };
+  /* 閉じるのは、外を押したとき・Esc・ホイールや指で動かしたときだけ。
+     表の描き直し（保存・クラウドの取り込み）で起きるスクロールでは閉じない（2026-12-29 何もしていないのに消えた） */
+  const close = () => { m.remove(); document.removeEventListener('pointerdown', out, true); document.removeEventListener('keydown', key, true); window.removeEventListener('wheel', wheel, true); window.removeEventListener('touchmove', close, true); };
   const out = e => { if(!m.contains(e.target)) close(); };
   const key = e => { if(e.key==='Escape'){ e.preventDefault(); close(); } };
+  const wheel = e => { if(!m.contains(e.target)) close(); };
   m.onclick = e => { const b = e.target.closest('[data-i]'); if(!b) return; close(); list[+b.dataset.i].fn(); };
-  setTimeout(() => { document.addEventListener('pointerdown', out, true); document.addEventListener('keydown', key, true); window.addEventListener('scroll', close, true); }, 0);
+  setTimeout(() => { document.addEventListener('pointerdown', out, true); document.addEventListener('keydown', key, true); window.addEventListener('wheel', wheel, { capture:true, passive:true }); window.addEventListener('touchmove', close, { capture:true, passive:true }); }, 0);
   m.querySelector('button')?.focus();
 }
 function mDetailEdit(){
