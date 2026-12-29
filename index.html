@@ -883,7 +883,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <script src="vendor/msal-browser-4.30.0.min.js"></script>
 <script>
 'use strict';
-const BUILD = '2026-12-29 23:55:24';   /* build.py が作った日時を入れる */
+const BUILD = '2026-12-29 23:56:10';   /* build.py が作った日時を入れる */
 const APP_VER = 'Vr012';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
 /* build.py が 共通マスタ（現場・作業員・機械）で置き換える。公開用にビルドすると null */
 const EMBED = null;
@@ -5245,12 +5245,13 @@ function measFormSheet(d){
    月間表の編集（Vr006）：全画面の表のマスを押して入れる。押すたびに、その日の記録へ保存する
    ============================================================ */
 const mdText = day => +$('#m-month').value.slice(5)+'/'+day;
-function setMonthEdit(on){
+function setMonthEdit(on, pref){
   if(on===monthEdit) return;
   monthEdit = on; mUndo = []; gs = null; gForm = null; gClose();
   if(on){   /* 昼と夜は別の記録なので、どちらかに決めて編集する */
     mShiftBack = $('#m-shift').value;
-    if(!mShiftBack){ const d = monthData(), n = d ? d.recs.filter(r => r.shift==='夜').length : 0; $('#m-shift').value = d && n > d.recs.length-n ? '夜' : '昼'; }
+    if(!mShiftBack && pref) $('#m-shift').value = pref;   /* 押したマスの記録の昼夜（2026-12-29 ユーザー：夜で見ていたのに昼になる） */
+    else if(!mShiftBack){ const d = monthData(), n = d ? d.recs.filter(r => r.shift==='夜').length : 0; $('#m-shift').value = d && n > d.recs.length-n ? '夜' : '昼'; }
   } else { $('#m-shift').value = mShiftBack; if(mEditWeek){ weekMode = true; mEditWeek = false; } }   /* 週間表のマスから開いたときは週間表に戻る */
   $('#m-ed').classList.toggle('on', on);
   if(on){ $('#m-edbody').dataset.fresh = 1; }
@@ -5720,7 +5721,9 @@ function mGasEdit(gx, dbl){
   const [ds, k, recId, ri, label] = gx.split('|'), day = +ds.slice(8);
   if(weekMode){ mEditWeek = true; weekMode = false; }
   $('#m-month').value = ds.slice(0,7);
-  setMonthEdit(true);
+  const own = recId && db.records.find(x => x.id===recId), sh = $('#m-shift').value;
+  const dayRecs = !own && !sh ? (monthData()?.recs||[]).filter(r => r.date===ds) : [];
+  setMonthEdit(true, own ? own.shift : dayRecs.length && dayRecs.every(r => r.shift==='夜') ? '夜' : '');
   const d = monthData(); if(!d || !d.form || !gForm){ return true; }
   const h = gForm.week || day<=16 ? 0 : 1, L = gForm.H[h].filter(l => l.day===day), fi = gForm.F.findIndex(f => f.k===k); if(!L.length || fi<0) return true;
   const l = L.find(x => recId && x.rw && x.rec.id===recId && x.ri===+ri) || L.find(x => x.label===label) || L[0];
