@@ -867,7 +867,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <script src="vendor/msal-browser-4.30.0.min.js"></script>
 <script>
 'use strict';
-const BUILD = '2026-12-29 15:02:30';   /* build.py が作った日時を入れる */
+const BUILD = '2026-12-29 15:16:28';   /* build.py が作った日時を入れる */
 const APP_VER = 'Vr012';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
 /* build.py が 共通マスタ（現場・作業員・機械）で置き換える。公開用にビルドすると null */
 const EMBED = null;
@@ -923,6 +923,8 @@ function T(id, name, opt, secs){
 const YN = (text, key) => ({ text, kind:'yn', key });
 const WHEN = (text, key) => ({ text, kind:'check', when:key });
 const KIKAI_GEN = '設備一般（ポンプ・推進・揚重）';
+/* 2026-12-29：機械稼働表にランマ・プレートがあるのに点検表が無かった（ユーザー）。メーカーの取扱説明書にある日常点検と、現場の安全から作った一般的な項目 */
+const COMPACTOR = '転圧機械（ランマ・プレート）';
 const STD_TPLS = [
   T('kaishi', '作業開始前点検（現場）', { law:'作業開始前・毎日', signers:['点検者','職長・確認者','元請・確認者'] }, [
     ['全般', ['KY活動・作業手順の周知','作業員の健康状態（体調・飲酒）','保護具の着用（ヘルメット・安全帯・安全靴）','作業主任者・有資格者の配置']],
@@ -1017,7 +1019,7 @@ const STD_TPLS = [
   /* 機械の種類を選ぶと、その機械の項目だけ出る（Vr007）。multi＝同じ日・同じ場所でも、種類ごとに別の記録にする。
      noVariant＝種類を選ぶ前（Vr006 まで）の記録の扱い。はじめの3区分の id（kikai-1〜9）は前からのもの。区分を足すときは id の接頭辞を付ける */
   T('kikai', '機械設備点検', { target:'place', targetLabel:'機械・場所', targetPh:'例：発電機 No.1・発進立坑', law:'クレーン則 第36条・安衛則 第352条（溶接機）ほか　作業開始前',
-      variantLabel:'機械の種類', multi:true, noVariant:KIKAI_GEN, variants:[KIKAI_GEN,'エンジンコンプレッサ','発電機','エンジンウェルダ','アーク溶接機','ロータリーポンプ','グラウトミキサー','水中ポンプ','送風機','ボルテックスブロアー'] }, [
+      variantLabel:'機械の種類', multi:true, noVariant:KIKAI_GEN, variants:[KIKAI_GEN,'エンジンコンプレッサ','発電機','エンジンウェルダ','アーク溶接機','ロータリーポンプ','グラウトミキサー','水中ポンプ','送風機','ボルテックスブロアー',COMPACTOR] }, [
     /* 「ポンプ・換気」（kikai-1・2）は Vr011 で 水中ポンプ・送風機・ボルテックスブロアー に分けた（mergeStd の 9 で端末からも外す） */
     ['推進設備', ['推進ジャッキ・油圧ユニットの油漏れ','圧力計の表示','泥水・滑材プラントの作動','非常停止ボタンの作動'], [KIKAI_GEN]],
     ['揚重設備', ['クレーン・ホイストのブレーキ・巻過防止装置','玉掛け用具（ワイヤ・スリング・シャックル）の損傷','回転部・駆動部の覆い'], [KIKAI_GEN]],
@@ -1041,7 +1043,9 @@ const STD_TPLS = [
     ['送風機（始動前）', ['据付け・固定の状態（転倒・落下防止）','吸込口の位置（排気ガス・汚れた空気を吸わない）・吸込口の網','羽根・ケーシングの損傷・異物','電源ケーブルの損傷・接地（アース）・漏電遮断器','風管（ダクト）の破れ・つぶれ・接続部の外れ','吹出口の位置（作業場所まで届いているか）'], ['送風機'], 'fn'],
     ['送風機（運転中）', ['回転方向・異音・異常振動','吹出口の風量（風が出ているか）','電流値・モーターの過熱','「換気中・停止禁止」の表示・不意に止めない措置','酸素・有害ガス濃度の測定の実施'], ['送風機'], 'fnr'],
     ['ボルテックスブロアー（始動前）', ['据付け・固定の状態・雨や水たまりの対策','吸込フィルタの目詰まり・汚れ','吸込口・吐出口のふさがり（吐出側のバルブ・ホースが閉じていないか）','電源ケーブルの損傷・接地（アース）・漏電遮断器','配管・ホースの損傷・継手の緩み・抜け止め'], ['ボルテックスブロアー'], 'vb'],
-    ['ボルテックスブロアー（運転中）', ['異音・異常振動','圧力計の表示・安全弁（リリーフ弁）の作動','電流値（定格内か）','本体・モーターの過熱（触れてやけどしない措置）','空気漏れ・吹出口の風量'], ['ボルテックスブロアー'], 'vbr']
+    ['ボルテックスブロアー（運転中）', ['異音・異常振動','圧力計の表示・安全弁（リリーフ弁）の作動','電流値（定格内か）','本体・モーターの過熱（触れてやけどしない措置）','空気漏れ・吹出口の風量'], ['ボルテックスブロアー'], 'vbr'],
+    ['転圧機械（始動前）', ['燃料の量・漏れ（給油はエンジンを止めて冷えてから・火気厳禁）','エンジンオイルの量・漏れ','エアクリーナーの汚れ・詰まり','ボルト・ナットの緩み・脱落（防振ゴム・ハンドル・ガード）','締固め板（プレート）・足（ランマ）の損傷・摩耗','水タンク・散水の状態（水タンク付きのもの）'], [COMPACTOR], 'cp'],
+    ['転圧機械（運転中）', ['停止スイッチ・スロットルレバーの作動','異音・異常振動','排気がこもらないか（溝・立坑の中などでは換気）','保護具（耳栓・安全靴・手袋）と振動工具の作業時間の管理','溝の縁・段差での転倒・転落、まわりの人への注意'], [COMPACTOR], 'cpr']
   ])
 ];
 /* 2026-12-29：「地山」を 地山（開削）・地山（立坑） の2つの大分類に分け、土留の方式を小分類のタブに。覆工板を大分類に足した */
@@ -1278,7 +1282,7 @@ function kikaiVariant(t, name){
   if(!t.multi || !name) return '';
   const hit = [['エンジンウェルダ', /ウェルダ|ウエルダ|エンジン溶接/], ['エンジンコンプレッサ', /^(?!.*(モーター|モータ|電動)).*コンプレッサ/], ['発電機', /発電機/], ['アーク溶接機', /溶接機/],
                ['ロータリーポンプ', /ロータリー.*ポンプ/], ['グラウトミキサー', /グラウト.*ミキサ/],
-               ['水中ポンプ', /水中ポンプ|排水ポンプ|サンドポンプ|汚水ポンプ/], ['ボルテックスブロアー', /ボルテックス|ブロア|ブロワ|ブロワー|ブロアー/], ['送風機', /送風機|換気扇/],
+               ['水中ポンプ', /水中ポンプ|排水ポンプ|サンドポンプ|汚水ポンプ/], [COMPACTOR, /ランマ|プレート|コンパクタ/], ['ボルテックスブロアー', /ボルテックス|ブロア|ブロワ|ブロワー|ブロアー/], ['送風機', /送風機|換気扇/],
                [t.noVariant, /ホイスト|プラント/]].find(([v, re]) => (t.variants||[]).includes(v) && re.test(name));
   return hit ? hit[0] : '';
 }
@@ -1303,7 +1307,7 @@ function load(){
 /* 版で増やした標準の点検表・方式・区分・項目を、端末に保存済みの点検表へ足す（1回だけ。d.stdRev で覚える）。
    足すのは MERGE に書いた点検表だけ。区分は見出しで、項目は id で突き合わせ、無いものだけ足す（手で直した文言はそのまま） */
 function mergeStd(d){
-  const STD_REV = 17;   /* 関数の中に置く（load() は const の宣言より先に動くため） */
+  const STD_REV = 18;   /* 関数の中に置く（load() は const の宣言より先に動くため） */
   if((d.stdRev||0) >= STD_REV) return;
   /* 15：土止め支保工の点検項目を見直した。その点検表の記録がある現場（運用中）は、今の点検項目のまま（現場ごとの点検項目として写しておく） */
   /* 16：部材の項目から「腐食」を外し、ライナープレートに補強リング・支保工の分岐を足した（同じやり方でもう一度） */
@@ -1317,6 +1321,17 @@ function mergeStd(d){
     });
     t.sections = clone(std.sections); t.law = std.law;
   });
+  /* 18：機械設備点検に「転圧機械（ランマ・プレート）」を足した。種類と、その種類だけの区分を足す（ほかの種類の項目は変えない） */
+  if((d.stdRev||0) < 18){
+    const t = d.tpls.find(x => x.id==='kikai'), std = STD_TPLS.find(x => x.id==='kikai');
+    if(t && std){
+      if(!(t.variants||[]).includes(COMPACTOR)) t.variants = (t.variants||[]).concat(COMPACTOR);
+      const add = std.sections.filter(x => (x.only||[]).includes(COMPACTOR));
+      const fix = secs => Array.isArray(secs) ? secs.concat(add.filter(a => !secs.some(x => x.title===a.title)).map(clone)) : secs;
+      t.sections = fix(t.sections);
+      [d.siteSections, d.siteProfiles].forEach(m => Object.values(m||{}).forEach(site => { if(site?.kikai?.sections) site.kikai.sections = fix(site.kikai.sections); }));
+    }
+  }
   /* 13：どの点検表も署名欄を3つ（stdSigners）。標準の点検表は元請・確認者が無ければ直す。自分で作った点検表は、作ったときの既定（点検者・確認者）のままなら直す */
   if((d.stdRev||0) < 13) d.tpls.forEach(t => {
     const sg = t.signers||[]; if(sg.includes('元請・確認者')) return;
@@ -1463,7 +1478,7 @@ const serialHM = v => { const m = Math.round((v % 1) * 1440) % 1440; return pad2
 const MACHINE_CLASS = [
   ['hoan',  /電光|回転灯|矢印|ライト|コーン|標識|看板|バリケード/],
   ['denki', /発電機|溶接|ウェルダ|ウエルダ/],
-  ['kikai', /プラント|コンプレッサ|切断機|ポンプ|送風機|ブロア|ブロワ|ボルテックス|ミキサ|ホイスト/],
+  ['kikai', /プラント|コンプレッサ|切断機|ポンプ|送風機|ブロア|ブロワ|ボルテックス|ミキサ|ホイスト|ランマ|プレート|コンパクタ/],
   ['juki',  /バックホウ|ユンボ|ニブラ|ローダ|フィニッシャ|切削機|重機|ブレーカ|ローラー?(?!.*(クレーン|ダンプ))/],
   ['rafter', /ラフタ|ラフテレ/],
   ['crawler', /クローラー?.*クレーン/],
@@ -2209,6 +2224,17 @@ function pickOptions(values, selected, empty){
     '<option value="'+esc(v)+'"'+(v===selected?' selected':'')+'>'+esc(v)+'</option>').join('');
 }
 /* 機械のタグで絞り込む。押したタグをすべて持つ機械だけ出す（「すべて」で解除） */
+/* 大分類・小分類で絞る（2026-12-29 ユーザー要望）。tags の1つ目＝大分類、2つ目＝小分類 */
+function machineTreeHtml(rows, sel){
+  const major = sel[0] || '', count = {}, sub = {};
+  rows.forEach(x => { const t = tagsOf(x), m = t[0] || 'その他'; count[m] = (count[m]||0)+1; if(m===major && t[1]) sub[t[1]] = (sub[t[1]]||0)+1; });
+  const order = MACHINE_GROUPS.map(([m]) => m), majors = Object.keys(count).sort((a, b) => (order.indexOf(a)<0 ? 99 : order.indexOf(a)) - (order.indexOf(b)<0 ? 99 : order.indexOf(b)) || a.localeCompare(b, 'ja'));
+  return '<div class="lsted-cap">大分類</div><div class="chips tagchips"><button type="button" class="chip'+(major?'':' on')+'" data-mjr="">すべて</button>'
+    + majors.map(m => '<button type="button" class="chip'+(m===major?' on':'')+'" data-mjr="'+esc(m)+'">'+esc(m)+'<small>'+count[m]+'</small></button>').join('')+'</div>'
+    + (major && Object.keys(sub).length ? '<div class="lsted-cap">小分類</div><div class="chips tagchips"><button type="button" class="chip'+(sel[1]?'':' on')+'" data-mnr="">すべて</button>'
+    + Object.keys(sub).map(m => '<button type="button" class="chip'+(m===sel[1]?' on':'')+'" data-mnr="'+esc(m)+'">'+esc(m)+'<small>'+sub[m]+'</small></button>').join('')+'</div>' : '');
+}
+const treeFilter = (rows, sel) => rows.filter(x => { const t = tagsOf(x); return (!sel[0] || (t[0]||'その他')===sel[0]) && (!sel[1] || t[1]===sel[1]); });
 function machineTagsHtml(rows, sel){
   const count = {};
   rows.forEach(x => tagsOf(x).forEach(t => { count[t] = (count[t]||0)+1; }));
@@ -2614,6 +2640,11 @@ $('#v-master').addEventListener('click', e => {
   renderMaster(); fillDatalists(); toast('候補を保存しました');
 });
 /* 候補の窓。選ぶか「書く」で決める。cb(値) */
+/* 点検画面・ホームで開いている日・現場の、機械稼働表の機械 */
+function todayMachines(){
+  const r = view==='form' && cur ? cur : null, c = r ? { date:r.date, site:r.site, shift:r.shift } : ctx();
+  return c.site ? linkFacts(c.site, c.date, c.shift).filter(x => x.src==='機械').map(x => x.text) : [];
+}
 function pickText(title, kind, value, cb, stamped){   /* stamped：印も選べるようにする（true＝いま印が押してある） */
   let del = false, chosenTags = [];
   const classified = kind==='machineName';
@@ -2630,8 +2661,10 @@ function pickText(title, kind, value, cb, stamped){   /* stamped：印も選べ�
   const st = stamped!==undefined, done = v => { if(bare(v)){ remember(kind, bare(v)); save(); } w.close(); cb(v); };
   const draw = () => {
     const h = (db.hist||{})[kind]||[];
-    const c = classified ? filteredMachines(machineRows(), chosenTags).map(x => x.name) : candidates(kind);
-    w.body.querySelector('.pkl').innerHTML = (c.length ? c.map(v => (st && !del ? '<button type="button" class="pc pst'+(stamped && v===value?' sel':'')+'" data-st="'+esc(v)+'"><img src="'+stampPreview(v)+'" alt="">'+esc(v)+'の印</button>' : '')+'<button type="button" class="pc'+(del && h.includes(v)?' del':v===value && !stamped?' sel':'')+'" data-v="'+esc(v)+'">'+esc(v)+(del && h.includes(v)?'　✕':'')+'</button>').join('') : '<span class="muted">まだ候補がありません。「書く」で入れると、次からここに出ます。</span>')
+    const c = classified ? treeFilter(machineRows(), chosenTags).map(x => x.name) : candidates(kind);
+    /* その日・その現場の機械稼働表にある機械を上に（押すとその名前） */
+    const today = classified ? treeFilter(todayMachines().map(classifyMachine), chosenTags).map(x => x.name) : [];
+    w.body.querySelector('.pkl').innerHTML = (today.length ? '<div class="lsted-cap">この日に機械稼働表にある機械</div><div style="margin-bottom:8px">'+today.map(v => '<button type="button" class="pc'+(v===value?' sel':'')+'" data-v="'+esc(v)+'">'+esc(v)+'</button>').join('')+'</div><div class="lsted-cap">機械の一覧</div>' : '') + (c.length ? c.map(v => (st && !del ? '<button type="button" class="pc pst'+(stamped && v===value?' sel':'')+'" data-st="'+esc(v)+'"><img src="'+stampPreview(v)+'" alt="">'+esc(v)+'の印</button>' : '')+'<button type="button" class="pc'+(del && h.includes(v)?' del':v===value && !stamped?' sel':'')+'" data-v="'+esc(v)+'">'+esc(v)+(del && h.includes(v)?'　✕':'')+'</button>').join('') : '<span class="muted">まだ候補がありません。「書く」で入れると、次からここに出ます。</span>')
       + (value && !del ? '<button type="button" class="pc" data-clr>空欄にする</button>' : '') + (h.length ? '<button type="button" class="btn sm" data-del>'+(del?'整理を終わる':'候補を整理')+'</button>' : '');
   };
   w.body.querySelector('.pkl').onclick = e => {
@@ -2645,10 +2678,13 @@ function pickText(title, kind, value, cb, stamped){   /* stamped：印も選べ�
   w.body.querySelector('[data-wr] input').addEventListener('keydown', e => { if(e.key==='Enter' && !e.isComposing) w.btns[2].click(); });
   if(classified){
     const controls = w.body.querySelector('[data-picker-machine]');
-    const populate = () => { controls.innerHTML = machineTagsHtml(machineRows(), chosenTags); };
+    const populate = () => { controls.innerHTML = machineTreeHtml(machineRows(), chosenTags); };
     controls.onclick = e => {
-      const t = e.target.closest('[data-tagf]'); if(!t) return;
-      chosenTags = toggleTag(chosenTags, t.dataset.tagf); populate(); draw();
+      const a = e.target.closest('[data-mjr]'), b = e.target.closest('[data-mnr]');
+      if(a) chosenTags = a.dataset.mjr ? [a.dataset.mjr] : [];
+      else if(b) chosenTags = b.dataset.mnr ? [chosenTags[0], b.dataset.mnr] : [chosenTags[0]];
+      else return;
+      populate(); draw();
     };
     populate();
   }
@@ -3283,6 +3319,10 @@ function renderHome(){
     if(nd) lines.push('工事日誌：'+nisshiSummary(nd));
     if(!lf.length && linkOf(c.site) && linkFacts(c.site, c.date, c.shift==='昼' ? '夜' : '昼').length) lines.push('工程・機械・配置表は'+(c.shift==='昼' ? '夜' : '昼')+'勤にあります（昼夜を切り替えてください）');
     LINK_SRCS.forEach(src => { const a = lf.filter(x => x.src===src); if(a.length) lines.push((src==='工程' ? '工程表' : src==='機械' ? '機械稼働表' : '配置表')+'：'+a.map(x => x.text).join('・')); });
+    /* 配置表の人（2026-12-29 ユーザー：作業員名が出ていない） */
+    const ppl = linkPeople(c.site, c.date, c.shift);
+    if(ppl) lines.push('現場の人：'+[ppl.boss.length ? '担当 '+ppl.boss.join('・') : '', ppl.staff.length ? '社員 '+ppl.staff.join('・') : '', ppl.workers.length ? '作業員 '+ppl.workers.join('・') : '',
+      ppl.subs.length ? '外注 '+ppl.subs.map(x => x.業者+(x.員数 ? ' '+x.員数+'名' : '')).join('・') : ''].filter(Boolean).join('／'));
     const o = nd ? null : nisshiOtherShift(c.date, c.site, c.shift);
     if(o) lines.push('工事日誌は'+o.shift+'勤の記録があります（昼夜を切り替えてください）');
     if(!np && !nd && !o && !lf.length && !lines.length) lines.push('この日の日報・工事日誌・工程はありません'+(linkOf(c.site) ? '' : '（「工程・配置表と連動」で工程表の現場を選べます）'));
