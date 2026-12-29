@@ -167,6 +167,8 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent-w);border
 /* 一覧 */
 .rlist .r{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid #eceef1;cursor:pointer}
 .rlist .r:first-child{border-top:0}
+.sgcands{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 10px}.sgcands .chip{border:1px solid #c9d3e3;border-radius:16px;background:#fff;padding:5px 12px;font-size:14px;cursor:pointer}.sgcands .chip.on{background:#1f6feb;color:#fff;border-color:#1f6feb}
+.shnote{background:#fff4e5;border:1px solid #f5c27a;border-radius:8px;padding:8px 12px;margin:0 0 10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .rlist .rchk{flex:none;display:flex;align-items:center;padding:6px 2px 6px 0;cursor:pointer}.rlist .rchk input{width:20px;height:20px;margin:0}
 .lbulk{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px 14px}.lbulk label{display:flex;align-items:center;gap:6px;margin:0;font-weight:600}.lbulk input{width:20px;height:20px;margin:0}.lbulk #l-del{margin-left:auto}.lbulk #l-del:disabled{opacity:.4}
 .rlist .d{font-weight:700;width:86px;flex:none;font-size:14px}
@@ -854,7 +856,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 
 <div class="modal" id="signmodal"><div class="box fw">
   <div class="fwh"><b class="fwt" id="sign-title">署名</b><span class="fwb"><button class="btn sm" id="sign-clear">書き直す</button><button class="btn sm" id="sign-cancel">やめる</button><button class="btn sm pri" id="sign-ok">決定</button></span></div>
-  <div class="fwc"><div class="smtabs" id="sign-tabs"><button type="button" data-sm="stamp">印鑑</button><button type="button" data-sm="pen">サイン（手書き）</button><button type="button" data-sm="name">名前（文字）</button></div>
+  <div class="fwc"><div class="sgcands hide" id="sign-cands"></div><div class="smtabs" id="sign-tabs"><button type="button" data-sm="stamp">印鑑</button><button type="button" data-sm="pen">サイン（手書き）</button><button type="button" data-sm="name">名前（文字）</button></div>
   <div id="sign-name" class="hide"><label>名前</label><input id="sign-nametext" lang="ja" style="ime-mode:active" placeholder="氏名" list="dl-worker"><div class="muted" style="margin-top:6px">印もサインも付けず、名前の文字だけを入れます。</div></div>
   <div id="sign-pen"><div class="muted" style="margin-bottom:6px">枠の中に指で書いてください</div><canvas id="signpad"></canvas></div>
   <div id="sign-stamp" class="hide"><div id="stamp-view"></div><label>印の文字</label><input id="stamp-text" lang="ja" style="ime-mode:active" maxlength="8" placeholder="名字など"></div></div>
@@ -880,7 +882,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <script src="vendor/msal-browser-4.30.0.min.js"></script>
 <script>
 'use strict';
-const BUILD = '2026-12-29 16:56:28';   /* build.py が作った日時を入れる */
+const BUILD = '2026-12-29 17:10:42';   /* build.py が作った日時を入れる */
 const APP_VER = 'Vr012';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
 /* build.py が 共通マスタ（現場・作業員・機械）で置き換える。公開用にビルドすると null */
 const EMBED = null;
@@ -2927,7 +2929,8 @@ $$('#tabs button').forEach(b => b.onclick = () => {
   if(view==='form' && dirty && !confirm('保存していない入力があります。破棄して移動しますか？')) return;
   dirty = false;
   if(b.dataset.v==='week'){ weekMode = true; show('month'); return; }   /* 週間表は月間表の画面を週の形で出す */
-  if(b.dataset.v==='month') weekMode = false;
+  /* 週間表から月間表へ：週間表が週の初めの月（11/30〜12/6 なら11月）にしていたのを、選んだ日の月に戻す（2026-12-29 12月の記録が11月の表になって出なかった） */
+  if(b.dataset.v==='month'){ if(weekMode && weekDate) $('#m-month').value = weekDate.slice(0,7); weekMode = false; }
   show(b.dataset.v);
 });
 function ctx(){ return { date:$('#h-date').value, shift:$('#h-shift').value, weather:$('#h-weather').value, site:$('#h-site').value.trim(), insp:$('#h-insp').value.trim() }; }
@@ -4477,8 +4480,21 @@ function openSign(i){
     const f = $('#v-form [data-signname="'+i+'"]'); if(f) f.value = cur.signs[i].name||'';
   });
 }
+/* 署名の窓の名前の候補（2026-12-29 ユーザー：月間表・週間表で印を押すとき、名前の候補が出ないのでひと手間かかる） */
+let signPick = '';
+function signCandsShow(sg, i){
+  const names = sg.role ? candidates(signKind(sg.role, i)).slice(0, 24) : [];
+  $('#sign-cands').innerHTML = names.length ? '<span class="muted">名前：</span>'+names.map(n => '<button type="button" class="chip'+(n===sg.name?' on':'')+'" data-sgname="'+esc(n)+'">'+esc(n)+'</button>').join('') : '';
+  $('#sign-cands').classList.toggle('hide', !names.length);
+}
+$('#sign-cands').addEventListener('click', e => {
+  const b = e.target.closest('[data-sgname]'); if(!b) return; const n = b.dataset.sgname; signPick = n;
+  $$('#sign-cands [data-sgname]').forEach(x => x.classList.toggle('on', x===b));
+  $('#sign-nametext').value = n; $('#stamp-text').value = stampText(n); previewStamp();
+  const sg = signTarget && signTarget.signs[signIdx]; $('#sign-title').textContent = $('#sign-title').textContent.replace(/　[^　]*$/, '　'+n);
+});
 function openSignFor(signs, i, done, title){
-  const sg = signs[i]; signIdx = i; signTarget = { signs, done }; stampSeed = Math.floor(Math.random()*1e6)+1; $('#stamp-text').value = stampText(sg.name||'');
+  const sg = signs[i]; signIdx = i; signPick = ''; signCandsShow(sg, i); signTarget = { signs, done }; stampSeed = Math.floor(Math.random()*1e6)+1; $('#stamp-text').value = stampText(sg.name||'');
   $('#sign-nametext').value = sg.name||'';
   $('#sign-title').textContent = (title ? title+'　' : '')+sg.role + '　' + (sg.name || '');
   $('#signmodal .fw').style.transform = ''; $('#signmodal').classList.add('on');
@@ -4552,6 +4568,7 @@ $('#sign-ok').onclick = () => {
     sg.name = $('#sign-nametext').value.trim(); sg.img = ''; delete sg.kind;
     $('#signmodal').classList.remove('on'); T.done(''); return;
   }
+  if(signPick && signMode!=='name') sg.name = signPick;   /* 候補から選んだ名前（印の文字は名字） */
   if(signMode==='stamp'){
     const tx = $('#stamp-text').value.trim(); if(!tx){ toast('印の文字を入れてください'); return; }
     img = drawStamp(tx, stampSeed);
@@ -4930,7 +4947,8 @@ function renderMonth(){
   if(t && t.target!=='none'){
     const v = $('#m-target').value;
     const site = $('#m-site').value;
-    const ts = [...new Set(db.records.filter(r => r.tplId===t.id && r.site===site && r.date.startsWith($('#m-month').value)).map(r => r.target)
+    const wd = weekMode ? weekDays() : null, inP = r => wd ? r.date>=wd[0] && r.date<=wd[6] : r.date.startsWith($('#m-month').value);
+    const ts = [...new Set(db.records.filter(r => r.tplId===t.id && r.site===site && inP(r)).map(r => r.target)
       .concat((db.targets||[]).filter(r => r.tplId===t.id && r.site===site).map(r => r.target),
         mTargets.filter(x => x.tpl===t.id && x.site===site).map(x => x.name)))].filter(Boolean);
     $('#m-target').innerHTML = ts.length ? ts.map(x => '<option>'+esc(x)+'</option>').join('') : '<option value="">（この月の記録なし）</option>';
@@ -4947,13 +4965,23 @@ function renderMonth(){
     $('#m-variant').innerHTML = vs.map(x => '<option>'+esc(x)+'</option>').join('');
     $('#m-variant').value = vs.includes(v) ? v : vs[0];
   }
-  if(weekMode){ $('#m-preview').innerHTML = weekHtml(); return; }
+  /* 昼夜で絞っていて、この期間の記録がもう片方の昼夜にだけあるとき（2026-12-29 夜の記録が昼の表に出ず、無いように見えた） */
+  let shNote = '';
+  const sh = $('#m-shift').value;
+  if(t && sh){
+    const wd = weekMode ? weekDays() : null, inP = r => wd ? r.date>=wd[0] && r.date<=wd[6] : r.date.startsWith($('#m-month').value);
+    const rs = db.records.filter(r => r.tplId===t.id && r.site===$('#m-site').value && inP(r)), other = sh==='昼' ? '夜' : '昼';
+    const no = rs.filter(r => r.shift===sh).length, ot = rs.filter(r => r.shift===other).length;
+    if(!no && ot) shNote = '<p class="shnote">⚠ この'+(weekMode?'週':'月')+'の'+esc(sh)+'の記録はありません。<b>'+other+'</b>の記録が '+ot+'件 あります。<button type="button" class="btn sm" data-mshift="'+other+'">'+other+'に切り替える</button> <button type="button" class="btn sm" data-mshift="">昼夜ともにする</button></p>';
+  }
+  if(weekMode){ $('#m-preview').innerHTML = shNote + weekHtml(); return; }
   const d = monthData();
-  $('#m-preview').innerHTML = d ? monthHtml(d, false) : '<p class="muted">点検表を選んでください。</p>';
+  $('#m-preview').innerHTML = shNote + (d ? monthHtml(d, false) : '<p class="muted">点検表を選んでください。</p>');
   if(monthEdit) renderMonthEdit(d);
 }
 $('#m-site').addEventListener('change', () => siteChosen($('#m-site').value));
 ['#m-month','#m-site','#m-tpl','#m-shift','#m-target','#m-variant'].forEach(s => $(s).addEventListener('change', renderMonth));
+$('#m-preview').addEventListener('click', e => { const b = e.target.closest('[data-mshift]'); if(!b) return; $('#m-shift').value = b.dataset.mshift; renderMonth(); });
 function surname(n){ return String(n||'').split(/[\s　]/)[0]; }
 /* 月間表：曜日と土日の色、署名の欄（印鑑が押してあれば印影、なければ名前を縦書き・2026-12-22 ユーザー要望） */
 const DOW = '日月火水木金土';
