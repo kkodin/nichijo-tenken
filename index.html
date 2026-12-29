@@ -651,8 +651,11 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
   <div class="card">
     <h2 id="m-title">月間点検表（Excel・PDF）</h2>
     <div class="grid">
-      <div id="m-monthwrap"><label>月</label><input type="month" id="m-month"></div>
-      <div id="m-weekwrap" class="hide"><label>週（月曜から日曜）</label><div class="wkbar"><button type="button" class="btn" id="w-prev" aria-label="前の週">‹</button><input type="date" id="w-date" aria-label="週の中の日"><button type="button" class="btn sm" id="w-today">今週</button><button type="button" class="btn" id="w-next" aria-label="次の週">›</button></div></div>
+      <div class="dwrap" id="m-datewrap"><label id="m-datelabel">月</label><button type="button" class="datebtn" id="m-datebtn" aria-haspopup="dialog" aria-expanded="false"></button>
+        <div class="dpop hide" id="m-dpop" role="dialog" aria-label="日付を選ぶ"><div class="dhead"><button type="button" class="btn sm" data-mdm="-1" aria-label="前の月">◀</button><b id="m-dym"></b><button type="button" class="btn sm" data-mdm="1" aria-label="次の月">▶</button></div>
+          <div class="cal dcal" id="m-dcal"></div><div class="dfoot"><span class="muted" id="m-dnote"></span><button type="button" class="btn sm" data-mdd="today">今日</button></div></div></div>
+      <div id="m-monthwrap" class="hide"><input type="month" id="m-month"></div>   <!-- 月は上のカレンダーで選ぶ（2026-12-29） -->
+      <div id="m-weekwrap" class="hide"><div class="wkbar"><button type="button" class="btn" id="w-prev" aria-label="前の週">‹</button><input type="hidden" id="w-date"><button type="button" class="btn sm" id="w-today">今週</button><button type="button" class="btn" id="w-next" aria-label="次の週">›</button></div></div>
       <div><label>現場</label><select id="m-site"></select></div>
       <div class="hide"><label>点検表</label><select id="m-tpl"></select></div>
       <div><label>昼夜</label><select id="m-shift"><option value="">昼夜とも</option><option>昼</option><option>夜</option></select></div>
@@ -821,7 +824,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <script src="vendor/msal-browser-4.30.0.min.js"></script>
 <script>
 'use strict';
-const BUILD = '2026-12-29 10:07:24';   /* build.py が作った日時を入れる */
+const BUILD = '2026-12-29 10:09:55';   /* build.py が作った日時を入れる */
 const APP_VER = 'Vr012';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
 /* build.py が 共通マスタ（現場・作業員・機械）で置き換える。公開用にビルドすると null */
 const EMBED = null;
@@ -3969,8 +3972,57 @@ function weekDays(){
   const b = new Date(weekDate+'T00:00'); b.setDate(b.getDate() - (b.getDay()+6)%7);   /* その週の月曜 */
   return Array.from({ length:7 }, (_, i) => { const x = new Date(b); x.setDate(b.getDate()+i); return x.getFullYear()+'-'+pad2(x.getMonth()+1)+'-'+pad2(x.getDate()); });
 }
+/* 月間表・週間表の左上のカレンダー：点検画面と同じく、点検した日に印（〇 点検済み・赤い〇 異常あり・● 途中）。
+   いま選んでいる点検表・現場・昼夜・対象・方式の記録で見る（2026-12-29 ユーザー要望） */
+let mdYm = '';
+const mdOpen = () => !$('#m-dpop').classList.contains('hide');
+function mDateBtn(){
+  if(weekMode){
+    const ds = weekDays(), md = x => (+x.slice(5,7))+'/'+(+x.slice(8));
+    $('#m-datebtn').textContent = md(ds[0])+'（月）〜'+md(ds[6])+'（日） ▾'; $('#m-datelabel').textContent = '週（月曜から日曜）';
+  } else {
+    const [y, m] = ($('#m-month').value || ctx().date.slice(0,7)).split('-');
+    $('#m-datebtn').textContent = y+'年'+(+m)+'月 ▾'; $('#m-datelabel').textContent = '月';
+  }
+  if(mdOpen()) renderMCal();
+}
+function mDayRecs(ds, shift){
+  const t = tplById($('#m-tpl').value), site = $('#m-site').value; if(!t || !site) return [];
+  const tg = t.target!=='none' && !$('#m-targetwrap').classList.contains('hide') && $('#m-target').value!=='*' ? $('#m-target').value : '';
+  const v = (t.variants||[]).length ? $('#m-variant').value : '';
+  return db.records.filter(r => r.tplId===t.id && r.site===site && r.date===ds && (!shift || r.shift===shift) && (!tg || r.target===tg) && (!v || recVar(t, r)===v));
+}
+function mDayState(ds){ const ss = mDayRecs(ds, $('#m-shift').value).map(x => recStatus(x)); return !ss.length ? '' : ss.some(x => x.blank) ? 'has' : ss.some(x => x.st==='ng') ? 'finng' : 'fin'; }
+function renderMCal(){
+  const [y, m] = mdYm.split('-').map(Number), days = new Date(y, m, 0).getDate(), today = todayStr(), sh = $('#m-shift').value, ot = sh==='夜' ? '昼' : sh==='昼' ? '夜' : '';
+  const wk = weekMode ? weekDays() : [], ym = $('#m-month').value;
+  $('#m-dym').textContent = y+'年'+m+'月';
+  let h = '日月火水木金土'.split('').map(w => '<div class="w">'+w+'</div>').join('') + '<div></div>'.repeat(new Date(y, m-1, 1).getDay());
+  for(let d=1; d<=days; d++){
+    const ds = mdYm+'-'+pad2(d), st = mDayState(ds), os = !!ot && !!mDayRecs(ds, ot).length;
+    const sel = weekMode ? wk.includes(ds) : false;
+    h += '<button type="button" data-mdd="'+ds+'" class="'+[st, sel?'sel':'', ds===today?'today':''].filter(Boolean).join(' ')+'" aria-label="'+m+'月'+d+'日 '+FD_TXT[st]+(os?' '+ot+'の記録あり':'')+'">'+d+(os?'<i class="ot">'+ot+'</i>':'')+'</button>';
+  }
+  $('#m-dcal').innerHTML = h;
+  const t = tplById($('#m-tpl').value);
+  $('#m-dnote').textContent = (t ? tabName(t)+(sh ? '・'+sh : '')+'　' : '')+'〇 点検済み　赤い〇 異常あり　● 途中'+(ot ? '　小さい「'+ot+'」＝'+ot+'の記録あり' : '')+(weekMode ? '　日を押すとその週' : ym ? '　日を押すとその月' : '');
+}
+function mdShow(on){
+  if(on){ mdYm = (weekMode ? weekDate || weekDays()[0] : $('#m-month').value || todayStr()).slice(0,7); renderMCal(); }
+  $('#m-dpop').classList.toggle('hide', !on); $('#m-datebtn').setAttribute('aria-expanded', on);
+}
+$('#m-datebtn').onclick = () => mdShow(!mdOpen());
+$('#m-dpop').onclick = e => {
+  const mv = e.target.closest('[data-mdm]');
+  if(mv){ const [y, m] = mdYm.split('-').map(Number), x = new Date(y, m-1 + +mv.dataset.mdm, 1); mdYm = x.getFullYear()+'-'+pad2(x.getMonth()+1); renderMCal(); return; }
+  const b = e.target.closest('[data-mdd]'); if(!b) return;
+  const ds = b.dataset.mdd==='today' ? todayStr() : b.dataset.mdd;
+  mdShow(false);
+  if(weekMode) weekDate = ds; else $('#m-month').value = ds.slice(0,7);
+  renderMonth();
+};
+document.addEventListener('pointerdown', e => { if(mdOpen() && !e.target.closest('#m-datewrap')) mdShow(false); }, true);
 function weekUi(){
-  $('#m-monthwrap').classList.toggle('hide', weekMode);
   $('#m-weekwrap').classList.toggle('hide', !weekMode);
   $('#m-title').textContent = weekMode ? '週間点検表（Excel・PDF）' : '月間点検表（Excel・PDF）';
   if(weekMode){ weekDays(); $('#w-date').value = weekDate; }
@@ -4043,6 +4095,7 @@ function renderMonth(){
   weekUi();
   if(weekMode) $('#m-month').value = weekDays()[0].slice(0,7);   /* 週間表：対象・方式の候補は週の初めの月で作る */
   if(!$('#m-month').value) $('#m-month').value = ctx().date.slice(0,7);
+  mDateBtn();
   siteOptions($('#m-site'), false); tplOptions($('#m-tpl'), false);
   const tabs = tplTabs($('#m-tpl').value, null, { site:$('#m-site').value, ym:$('#m-month').value });
   $('#m-tabs').innerHTML = tabs; tabIntoView($('#m-tabs'));
