@@ -883,7 +883,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <script src="vendor/msal-browser-4.30.0.min.js"></script>
 <script>
 'use strict';
-const BUILD = '2026-12-30 00:03:00';   /* build.py が作った日時を入れる */
+const BUILD = '2026-12-30 08:55:13';   /* build.py が作った日時を入れる */
 const APP_VER = 'Vr012';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
 /* build.py が 共通マスタ（現場・作業員・機械）で置き換える。公開用にビルドすると null */
 const EMBED = null;
@@ -2795,9 +2795,9 @@ document.addEventListener('focusin', e => { const i = e.target; if(numIn(i) && !
 document.addEventListener('focusout', e => { const i = e.target; if(i.dataset && i.dataset.ntd){ delete i.dataset.ntd; i.dispatchEvent(new Event('change', { bubbles:true })); } });
 document.addEventListener('keydown', e => {
   const i = e.target; if(!i.dataset || !i.dataset.nt || e.ctrlKey || e.metaKey || e.altKey) return;
-  const k = e.key, ch = k.length===1 ? toHalf(k) : k==='Process' ? ({ Period:'.', NumpadDecimal:'.', Semicolon:':', Minus:'-', NumpadSubtract:'-' }[e.code] || (/^(?:Digit|Numpad)(\d)$/.exec(e.code)||[])[1] || '') : '';
+  const k = e.key, ch = k===' ' || k==='\u3000' ? ' ' : k.length===1 ? toHalf(k) : k==='Process' ? ({ Period:'.', NumpadDecimal:'.', Semicolon:':', Minus:'-', NumpadSubtract:'-', Space:' ' }[e.code] || (/^(?:Digit|Numpad)(\d)$/.exec(e.code)||[])[1] || '') : '';
   const v = i.value, a = i.selectionStart??v.length, b = i.selectionEnd??v.length; let nv = null, at = a;
-  if(ch && /^[0-9.:\-]$/.test(ch)){ nv = v.slice(0, a)+ch+v.slice(b); at = a+1; }
+  if(ch && (/^[0-9.:\-]$/.test(ch) || (ch===' ' && i.dataset.nsp))){ nv = v.slice(0, a)+ch+v.slice(b); at = a+1; }
   else if(k==='Backspace' || k==='Delete'){ if(a!==b) nv = v.slice(0, a)+v.slice(b); else if(k==='Backspace' && a>0){ nv = v.slice(0, a-1)+v.slice(a); at = a-1; } else if(k==='Delete') nv = v.slice(0, a)+v.slice(a+1); else nv = v; }
   else if(k.length===1) { e.preventDefault(); return; }
   if(nv===null) return;
@@ -4225,7 +4225,7 @@ function addTimes(p){
   ['08:00','10:00','13:00','15:00'].forEach(t => cnt.set(t, 1)); db.records.forEach(r => { if(r.site===cur.site) measGroups(r.rows).forEach(x => { if(x.time) cnt.set(x.time, (cnt.get(x.time)||0)+1); }); });
   const base = [...cnt].sort((a, b) => b[1]-a[1]).slice(0, 10).map(x => x[0]);
   const w = openWin({ title:p.place+'の'+timeLabel+'を追加', width:520, body:'<p style="margin-top:0">足す時刻を押して選んでください。いくつでも選べます。</p><div class="pkl" data-ts></div>'
-    + '<div style="margin-top:14px"><label>ほかの時刻（空けて並べると、まとめて入ります）</label><div style="display:flex;gap:8px"><input data-in '+(COARSE ? 'type="time"' : 'placeholder="例 830 1015 1330"')+' style="font-size:20px"><button type="button" class="btn" data-ad>追加</button></div></div>',
+    + '<div style="margin-top:14px"><label>ほかの時刻（空けて並べると、まとめて入ります）</label><div style="display:flex;gap:8px"><input data-in '+(COARSE ? 'type="time"' : 'inputmode="numeric" data-nsp="1" autocomplete="off" placeholder="例 830 1015 1330"')+' style="font-size:20px"><button type="button" class="btn" data-ad>追加</button></div></div>',
     buttons:[{ label:'やめる' }, { label:'決定', pri:true, fn:() => {
       if(I.value.trim() && !take()) return; if(!sel.size){ toast('時刻を選んでください'); return; }
       [...sel].sort().forEach(time => { const g = newId('g'); pos.forEach(q => cur.rows.push({ time, place:p.place, pos:q, vals:{}, g })); });
