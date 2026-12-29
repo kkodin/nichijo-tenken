@@ -882,7 +882,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <script src="vendor/msal-browser-4.30.0.min.js"></script>
 <script>
 'use strict';
-const BUILD = '2026-12-29 17:10:42';   /* build.py が作った日時を入れる */
+const BUILD = '2026-12-29 17:12:50';   /* build.py が作った日時を入れる */
 const APP_VER = 'Vr012';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
 /* build.py が 共通マスタ（現場・作業員・機械）で置き換える。公開用にビルドすると null */
 const EMBED = null;
@@ -4831,10 +4831,20 @@ function weekGas(){
   rows.forEach(x => { x.js = cols.map(c => judgeNum(x.rw.vals[c.key], c)); });
   const recs = all.flatMap(d => d.recs).filter(r => days.includes(r.date));
   const issues = all.flatMap(d => d.issues).filter(x => days.includes(x[0]));
-  return { days, t:d0.t, site:d0.site, shift:d0.shift, cols, rows, recs, issues };
+  /* 月間表と同じ形（測定年月日・測定箇所・時刻・測定結果・測定者）で1週分（2026-12-29 ユーザー：週間表が月間に準じていない）。
+     その月の表の行から、週の日の行だけを取って1列に並べる。月をまたぐ週は日付を d.dateOf で引く（1週に同じ「日」は2つ無い） */
+  let wd = null;
+  if(d0.form){
+    const lines = days.flatMap(x => { const d = data[x.slice(0,7)]; return d && d.form ? d.form.H.flat().filter(l => l.day===+x.slice(8)) : []; });
+    const md = x => (+x.slice(5,7))+'/'+(+x.slice(8));
+    wd = Object.assign({}, d0, { recs, issues, form:Object.assign({}, d0.form, { H:[lines], n:lines.length }),
+      dateOf: day => days.find(x => +x.slice(8)===day), weekTitle: md(days[0])+'（月）〜'+md(days[6])+'（日）' });
+  }
+  return { days, t:d0.t, site:d0.site, shift:d0.shift, cols, rows, recs, issues, wd };
 }
 const GJ = { NG:'ng', '注意':'warn' };
 function weekGasHtml(g, forPrint){
+  if(g.wd) return measFormHtml(g.wd, forPrint ? 'print' : 'view');
   const md = x => (+x.slice(5,7))+'/'+(+x.slice(8)), dw = x => '日月火水木金土'[new Date(x+'T00:00').getDay()], today = todayStr();
   const o2 = g.cols.find(c => c.key==='o2');
   const signs = (date, si) => [...new Set(g.recs.filter(r => r.date===date).map(r => (r.signs||[])[si]).filter(s => s && (s.name||s.img)).map(s => surname(s.name)))].filter(Boolean).join('・');
@@ -4878,6 +4888,7 @@ function weekGasHtml(g, forPrint){
 }
 /* Excel：週の測定結果を1枚に */
 function weekGasXlsx(g){
+  if(g.wd) return buildXlsx([measFormSheet(g.wd)]);
   const md = x => (+x.slice(5,7))+'/'+(+x.slice(8)), W = g.cols.length+6, last = colName(W-1), rows = [], merges = [];
   rows.push([{ v:g.t.name+'　週間表　'+md(g.days[0])+'（月）〜'+md(g.days[6])+'（日）', s:3 }]); merges.push('A1:'+last+'1');
   rows.push([{ v:'現場：'+g.site+(g.shift ? '　　'+g.shift : '') }]); merges.push('A2:'+last+'2');
@@ -5109,11 +5120,11 @@ function measFormHtml(d, mode){
   const ed = mode==='edit', F = formCols(d, ed), nF = d.form.F.length, today = todayStr(), W = '日月火水木金土', cols = F.filter(f => f.col), n = d.form.n;
   const h1 = '<th rowspan="2" class="dy">測定<br>年月日</th><th rowspan="2" class="pc">測定<br>箇所</th><th rowspan="2" class="tm">測定<br>時刻</th><th colspan="'+cols.length+'">測定結果</th>'+(d.form.two ? '<th class="wh">測定者</th>' : '<th rowspan="2" class="wh">測定者</th>'), h2 = cols.map(f => '<th class="vl">'+esc(GAS_SHORT[f.col.key]||f.col.label)+'<br>('+esc(f.col.unit||'')+')</th>').join('')+(d.form.two ? '<th class="wh">確認者</th>' : '');
   const lines = (L, h) => L.map(l => {
-    const ds = d.ym+'-'+pad2(l.day), fut = ed && ds>today, on = ed && !fut, w = new Date(ds+'T00:00').getDay();
+    const ds = d.dateOf ? d.dateOf(l.day) : d.ym+'-'+pad2(l.day), fut = ed && ds>today, on = ed && !fut, w = new Date(ds+'T00:00').getDay();
     const at = k => ' data-ff="1" data-r="'+l.r+'" data-d="'+l.day+'" data-c="'+(h*nF+d.form.F.findIndex(f => f.k===k)+1)+'"';
     const own = l.rw ? ' data-rec="'+esc(l.rec.id)+'" data-ri="'+l.ri+'"' : '', blank = ' data-mk="gas" data-pl="'+esc(l.label)+'"', cl = (c, x) => ' class="'+c+(fut ? ' fut' : '')+(l.r===l.d0 ? ' d1' : '')+(x||'')+'"';
     let x = '';
-    if(l.r===l.d0) x += '<td rowspan="'+l.dn+'"'+cl('dy', w===0 ? ' sun' : w===6 ? ' sat' : '')+(on ? ' data-mk="day" data-d="'+l.day+'"' : mode==='view' ? ' data-vday="'+l.day+'"' : '')+'>'+l.day+'日<br><small>'+W[w]+'</small></td>';
+    if(l.r===l.d0) x += '<td rowspan="'+l.dn+'"'+cl('dy', w===0 ? ' sun' : w===6 ? ' sat' : '')+(on ? ' data-mk="day" data-d="'+l.day+'"' : mode==='view' ? ' data-vday="'+l.day+'"'+(d.dateOf ? ' data-wym="'+ds.slice(0,7)+'"' : '') : '')+'>'+(d.dateOf ? (+ds.slice(5,7))+'/' : '')+l.day+'日<br><small>'+W[w]+'</small></td>';
     if(l.r===l.g0) x += '<td rowspan="'+l.gn+'"'+cl('pc')+(on ? at('place')+(l.rw ? ' data-mk="row"'+own : blank) : '')+'>'+esc(l.label).replace(/（[^（）]+）$/, '<span class="ps">$&</span>')+'</td>';
     x += '<td'+cl('tm')+(on ? at('time')+(l.rw ? ' data-mk="row"'+own : blank) : '')+'>'+esc(l.rw ? (l.rw.time||'').replace(/^0/,'') : '')+'</td>';
     const enabled = on ? new Set(monthMeasureCols(d, l.rec||d.byDay[l.day]).map(c => c.key)) : null;
@@ -5129,10 +5140,11 @@ function measFormHtml(d, mode){
   const LR = d.form.H.map(lines);
   if(ed) return '<div class="mfw ed">'+LR.map(x => '<table class="mf"><thead><tr>'+h1+'</tr><tr>'+h2+'</tr></thead><tbody><tr>'+x.join('</tr><tr>')+'</tr></tbody></table>').join('')+'</div>';
   /* 画面と印刷は左右で1つの表（行の高さがそろう）。短い側の余りは1つの空欄 */
-  const side = (x, r) => r<x.length ? x[r] : r===x.length ? '<td class="nil" colspan="'+(cols.length+4)+'" rowspan="'+(n-r)+'"></td>' : '', tbl = '<table class="mf"><thead><tr>'+h1+h1+'</tr><tr>'+h2+h2+'</tr></thead><tbody>'+Array.from({ length:n }, (_, r) => '<tr>'+side(LR[0], r)+side(LR[1], r)+'</tr>').join('')+'</tbody></table>';
+  const one = LR.length===1;   /* 週間表は1列 */
+  const side = (x, r) => !x ? '' : r<x.length ? x[r] : r===x.length ? '<td class="nil" colspan="'+(cols.length+4)+'" rowspan="'+(n-r)+'"></td>' : '', tbl = '<table class="mf'+(one ? ' one' : '')+'"><thead><tr>'+h1+(one ? '' : h1)+'</tr><tr>'+h2+(one ? '' : h2)+'</tr></thead><tbody>'+Array.from({ length:n }, (_, r) => '<tr>'+side(LR[0], r)+side(LR[1], r)+'</tr>').join('')+'</tbody></table>';
   const conf = {}; d.recs.forEach(r => (r.signs||[]).slice(d.form.two ? 2 : 1).forEach(s => { if(s.name){ const k = s.role+'：'+s.name; (conf[k] = conf[k]||[]).push(+r.date.slice(8)); } }));
   const era = new Date(d.y, d.mo-1, 1).toLocaleDateString('ja-JP-u-ca-japanese', { era:'long', year:'numeric', month:'long' });
-  return '<div class="mfp '+mode+'"'+(mode==='print' ? ' style="--rh:'+Math.max(2.9, Math.min(3.5, 222/n)).toFixed(2)+'mm"' : '')+'><div class="mft"><b>'+esc(d.t.name)+'表</b><span>'+esc(era)+'分'+(d.shift ? '（'+esc(d.shift)+'）' : '')+'</span></div><div class="mfk">工事名：<u>'+esc(d.site)+'</u></div>'
+  return '<div class="mfp '+mode+'"'+(mode==='print' ? ' style="--rh:'+Math.max(2.9, Math.min(3.5, 222/n)).toFixed(2)+'mm"' : '')+'><div class="mft"><b>'+esc(d.t.name)+'表'+(d.weekTitle ? '（週間）' : '')+'</b><span>'+esc(d.weekTitle || era+'分')+(d.shift ? '（'+esc(d.shift)+'）' : '')+'</span></div><div class="mfk">工事名：<u>'+esc(d.site)+'</u></div>'
     + '<div class="mfw">'+tbl+'</div>'
     + '<div class="mfn"><span>基準：'+cols.map(f => esc(f.col.label)+' '+esc(limitText(f.col)||'なし')).join('　')+'　※ 10,000ppm = 1%</span><span>3年間保存</span></div>'
     + (Object.keys(conf).length ? '<div class="mfn"><span>'+Object.entries(conf).map(([k, v]) => esc(k)+'（'+[...new Set(v)].join('・')+'日）').join('　')+'</span></div>' : '')
@@ -5142,11 +5154,11 @@ function measFormHtml(d, mode){
 function measFormSheet(d){
   const cols = formCols(d, false).filter(f => f.col), w = cols.length+4, rows = [], merges = [], at = (r, c) => colName(c)+(r+1), mg = (r1, c1, r2, c2) => { if(r1!==r2 || c1!==c2) merges.push(at(r1, c1)+':'+at(r2, c2)); };
   const HP = 16, heights = { 0:24, 1:18, 2:18, 3:30 }, imgs = [];   /* HP＝1行の高さ（pt）。見出しの行も決めておかないと、印影の位置がずれる */
-  const blank = s => Array.from({ length:w*2 }, () => ({ v:'', s }));
-  rows.push([{ v:d.t.name+'表　　'+d.y+'年'+d.mo+'月分'+(d.shift ? '（'+d.shift+'）' : ''), s:3 }]); mg(0, 0, 0, w*2-1);
-  rows.push([{ v:'工事名：'+d.site }]); mg(1, 0, 1, w*2-1);
+  const hv = d.form.H.length, blank = s => Array.from({ length:w*hv }, () => ({ v:'', s }));   /* hv＝左右の数（週間表は1） */
+  rows.push([{ v:d.t.name+'表　　'+(d.weekTitle ? '週間　'+d.weekTitle : d.y+'年'+d.mo+'月分')+(d.shift ? '（'+d.shift+'）' : ''), s:3 }]); mg(0, 0, 0, w*hv-1);
+  rows.push([{ v:'工事名：'+d.site }]); mg(1, 0, 1, w*hv-1);
   const h1 = blank(2), h2 = blank(2); rows.push(h1, h2);
-  [0, w].forEach(o => {
+  [0, w].slice(0, hv).forEach(o => {
     ['測定年月日','測定箇所','測定時刻'].forEach((x, i) => { h1[o+i].v = x; mg(2, o+i, 3, o+i); });
     h1[o+3].v = '測定結果'; mg(2, o+3, 2, o+2+cols.length);
     cols.forEach((f, i) => { h2[o+3+i].v = (GAS_SHORT[f.col.key]||f.col.label)+'('+(f.col.unit||'')+')'; });
@@ -5157,7 +5169,7 @@ function measFormSheet(d){
     d.form.H.forEach((L, h) => {
       const l = L[r], o = h*w; if(!l) return;
       for(let i=0;i<w;i++) x[o+i].s = i===1 ? 6 : 4;
-      if(l.r===l.d0){ x[o].v = l.day+'日（'+DOW[dowOf(d, l.day)]+'）'; mg(R, o, R+l.dn-1, o); }
+      if(l.r===l.d0){ x[o].v = (d.dateOf ? (+d.dateOf(l.day).slice(5,7))+'/' : '')+l.day+'日（'+DOW[dowOf(d, l.day)]+'）'; mg(R, o, R+l.dn-1, o); }
       if(l.r===l.wh.r0){   /* 測定者・確認者：印影は画像、なければ名前 */
         const g = daySigns(d, l.day, l.wh.si), st = g.filter(isStamp), H1 = l.wh.n*HP*4/3, z = Math.min(H1, 42);
         x[o+w-1].v = [...new Set(g.filter(q => !isStamp(q)).map(q => surname(q.name)).filter(Boolean))].join('・'); mg(R, o+w-1, R+l.wh.n-1, o+w-1);
@@ -5170,7 +5182,7 @@ function measFormSheet(d){
   rows.push([{ v:'※ 10,000ppm = 1%　　3年間保存' }]);
   d.issues.forEach(x => rows.push([{ v:x[0].slice(5).replace('-','/')+'　'+x[1]+'：'+x[2] }]));
   const cw = [9.5, 18, 7].concat(cols.map(() => 8), [10]);
-  return { name:'測定記録', rows, merges, cols:cw.concat(cw), heights, imgs, landscape:false, fit1:true };
+  return { name:'測定記録', rows, merges, cols:hv>1 ? cw.concat(cw) : cw, heights, imgs, landscape:false, fit1:true };
 }
 /* ============================================================
    月間表の編集（Vr006）：全画面の表のマスを押して入れる。押すたびに、その日の記録へ保存する
