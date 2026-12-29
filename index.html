@@ -215,7 +215,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent-w);border
 .sitecheck-actions{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .ttabs i{font-style:normal;font-weight:700;margin-right:4px} .ttabs .s-ok:not(.on) i{color:var(--ok)} .ttabs .s-ng:not(.on) i{color:var(--ng)} .ttabs .s-inc:not(.on) i{color:var(--warn)}
 .ttabs .s-off:not(.on){color:#a8aeb8;text-decoration:line-through}
-@media(min-width:800px){ .ttabs{flex-wrap:wrap} }
+/* タブは折り返さず1行。入りきらないときは左右の矢印（.tscroll。2026-12-29） */
 .tabcard{margin-top:12px} .tabcard .tcard{border-radius:0 0 10px 10px;margin-top:0}
 .tabact{display:grid;gap:10px;margin:12px 0} .tabact .btn{font-size:17px;padding:14px} .tabact .btn small{display:block;font-weight:400;font-size:13px;opacity:.85}
 .tcard .use{flex-direction:column;justify-content:center;gap:2px} .tcard .use small{font-size:10px;white-space:nowrap;color:var(--sub)}
@@ -391,7 +391,8 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--accent);box
 .subtabs button:hover,.targettabs button:hover{background:rgba(255,255,255,.6);color:var(--navy2)}
 .subtabs button.on,.targettabs button.on{background:#fff;color:var(--navy2);border-bottom-color:var(--accent);font-weight:700}
 .targettabs [data-register]{color:var(--accent)}
-.tcard+.targettabs,.tabcard .targettabs{border-radius:10px;margin-top:8px}
+.tcard+.tscroll>.targettabs,.tabcard .targettabs{border-radius:10px}
+.tcard+.tscroll,.tabcard .tscroll:has(>.targettabs){margin-top:8px}
 .tabcard .tcard{border-radius:12px;margin-top:8px}
 .ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;margin-right:7px;flex:none}
 .checktabs>button,.checktab{border-radius:11px}
@@ -452,6 +453,17 @@ nav.tabs button.on::before{content:'';position:absolute;top:0;left:28%;right:28%
 .idel:hover{opacity:1;background:#fdecea}
 .itxt{cursor:text;min-width:8em}
 .iedit{width:100%;font-size:15px;padding:6px 8px;border:2px solid var(--accent);border-radius:8px}
+/* タブの帯の左右の矢印：まだタブがある側にだけ出る */
+.tscroll{position:relative}
+.ttabs,.checktabs{flex-wrap:nowrap;scrollbar-width:none;scroll-behavior:smooth}
+.ttabs::-webkit-scrollbar,.checktabs::-webkit-scrollbar{display:none}
+.tarr{position:absolute;top:50%;z-index:4;width:30px;height:30px;margin-top:-17px;border:1px solid #c9d4e3;border-radius:50%;background:#fff;color:var(--navy2);font-size:16px;font-weight:700;line-height:1;padding:0;cursor:pointer;box-shadow:0 2px 8px rgba(14,26,43,.22);display:none;align-items:center;justify-content:center}
+.tarr:hover{background:var(--accent-w);color:var(--accent)}
+.tarr.l{left:-4px} .tarr.r{right:-4px}
+.tscroll.cl .tarr.l,.tscroll.cr .tarr.r{display:flex}
+.tscroll.cl::before,.tscroll.cr::after{content:'';position:absolute;top:0;bottom:3px;width:42px;z-index:3;pointer-events:none}
+.tscroll.cl::before{left:0;background:linear-gradient(90deg,var(--bg,#eef1f6),rgba(238,241,246,0))}
+.tscroll.cr::after{right:0;background:linear-gradient(270deg,var(--bg,#eef1f6),rgba(238,241,246,0))}
 /* 月間表のマス：押すと ○→×→－→空欄 */
 #m-preview td.mc{cursor:pointer}
 #m-preview td.mc:hover{background:#e8f1fd!important;outline:1px solid #9db9e3;outline-offset:-1px}
@@ -479,7 +491,7 @@ nav.tabs button.on::before{content:'';position:absolute;top:0;left:28%;right:28%
 .iadd{margin-top:8px;width:100%;border-style:dashed;color:var(--accent)}
 /* ---------- PC の広い画面（2026-12-29 ユーザー要望：画面を有効に使ってスクロールを減らす） ---------- */
 @media(min-width:1100px){
-  main{max-width:1360px;padding:14px 20px}
+  main{max-width:none;padding:14px 24px}   /* 画面の幅をいっぱいに使う（2026-12-29） */
   /* 月間表：操作の欄を左の列に縦に並べ、右は表を画面の下まで */
   body.month-view>main{max-width:none}
   #v-month{display:grid;grid-template-columns:240px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:0 14px}
@@ -490,16 +502,26 @@ nav.tabs button.on::before{content:'';position:absolute;top:0;left:28%;right:28%
   #v-month>.card:first-child h2{font-size:14px}
   #m-tabs{grid-column:2;grid-row:1}
   #m-preview{grid-column:2;grid-row:2;margin:0}
-  /* 点検の入力：点検項目を左、基本の欄（日付・機械など）と特記事項・署名を右の列に */
+  /* 区分の点検項目：1つの項目に 440px 以上とれるときだけ2列・3列にする（狭いと文字が縦に並んだため。文字は折り返す：2026-12-29） */
+  #v-form .items{display:grid;grid-template-columns:repeat(auto-fill,minmax(440px,1fr));column-gap:28px}
+  #v-form .items .item.ng{margin:0;padding:9px 8px;border-radius:8px}
+  /* 幅が足りないとき（1100〜1399px）は右の列を作らず、日付などは上、署名は点検項目の下に横並び */
+  #v-form .fside .card:has(.signbox){display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:0 18px}
+  #v-form .fside .card:has(.signbox)>h3{grid-column:1/-1}
+}
+@media(min-width:1400px){
+  /* 幅が十分なとき：点検項目を左、基本の欄（日付・機械など）と署名を右の列に */
   #v-form .flay{display:grid;grid-template-columns:minmax(0,1fr) 380px;grid-template-rows:auto minmax(0,1fr);gap:0 14px;align-items:start}
   #v-form .finfo{grid-column:2;grid-row:1}
   #v-form .fside{grid-column:2;grid-row:2}
   #v-form .fmain{grid-column:1;grid-row:1 / 3;min-width:0}
   #v-form .finfo .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #v-form .fside .card:has(.signbox){display:block}
   #v-form .fside .signbox .nm{min-width:0}
   #v-form .fside .signimg{width:120px}
-  /* 区分の点検項目は今までどおり1列（2列・3列にすると文字が縦に並んで読めなくなった：2026-12-29 ユーザー指摘で戻した） */
 }
+/* 点検項目の文字はふつうに折り返す（縦に1字ずつ並ばない） */
+#v-form .irow .itxt{flex:1 1 12em;min-width:8em;overflow-wrap:anywhere}
 /* ---------- 印刷（PDF） ---------- */
 @media print{
   body{background:#fff;padding:0;font-size:10.5pt}
@@ -777,7 +799,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <script src="vendor/msal-browser-4.30.0.min.js"></script>
 <script>
 'use strict';
-const BUILD = '2026-12-29 09:23:54';   /* build.py が作った日時を入れる */
+const BUILD = '2026-12-29 09:27:41';   /* build.py が作った日時を入れる */
 const APP_VER = 'Vr011';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
 /* build.py が 共通マスタ（現場・作業員・機械）で置き換える。公開用にビルドすると null */
 const EMBED = null;
@@ -2569,6 +2591,31 @@ function tplTabs(on, c, mc){
     (showMinor ? '<div class="ttabs subtabs" role="tablist" aria-label="小分類">'+
       minor.map(t => tabButton(subName(t), 'data-tt', t.id, t.id===on, state(t.id), t.name, '', xBtn('t:'+t.id, subName(t)))).join('')+addBtn(activeGroup||'')+'</div>' : '');
 }
+/* タブの帯（.ttabs・.checktabs）を .tscroll で包み、左右の矢印を付ける。画面が描き直されたら自動で包む（2026-12-29） */
+function tabArrowsUpdate(w){
+  const p = w.parentNode; if(!p || !p.classList.contains('tscroll')) return;
+  p.classList.toggle('cl', w.scrollLeft > 2);
+  p.classList.toggle('cr', w.scrollLeft + w.clientWidth < w.scrollWidth - 2);
+}
+function tabArrowsSetup(){
+  document.querySelectorAll('.ttabs,.checktabs').forEach(w => {
+    if(!w.parentNode.classList.contains('tscroll')){
+      const box = document.createElement('div'); box.className = 'tscroll';
+      w.before(box); box.append(w);
+      box.insertAdjacentHTML('afterbegin', '<button type="button" class="tarr l" aria-label="左のタブを見る" tabindex="-1">‹</button>');
+      box.insertAdjacentHTML('beforeend', '<button type="button" class="tarr r" aria-label="右のタブを見る" tabindex="-1">›</button>');
+      box.querySelector('.tarr.l').onclick = e => { e.stopPropagation(); w.scrollBy({ left:-w.clientWidth*.7 }); };
+      box.querySelector('.tarr.r').onclick = e => { e.stopPropagation(); w.scrollBy({ left:w.clientWidth*.7 }); };
+      w.addEventListener('scroll', () => tabArrowsUpdate(w), { passive:true });
+      /* ホイール（縦）でもタブの帯を横に動かす。Ctrl＋ホイールは文字の大きさ */
+      w.addEventListener('wheel', e => { if(e.ctrlKey || w.scrollWidth <= w.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; e.preventDefault(); w.scrollLeft += e.deltaY; }, { passive:false });
+    }
+    tabArrowsUpdate(w);
+  });
+}
+let tabArrowsQ = 0;
+new MutationObserver(() => { if(tabArrowsQ) return; tabArrowsQ = requestAnimationFrame(() => { tabArrowsQ = 0; tabArrowsSetup(); }); }).observe(document.body, { childList:true, subtree:true });
+window.addEventListener('resize', () => document.querySelectorAll('.ttabs,.checktabs').forEach(tabArrowsUpdate));
 function tabIntoView(root){
   if(!root) return;
   root.querySelectorAll('.ttabs').forEach(w => {
