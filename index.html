@@ -883,7 +883,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <script src="vendor/msal-browser-4.30.0.min.js"></script>
 <script>
 'use strict';
-const BUILD = '2026-12-29 18:17:07';   /* build.py が作った日時を入れる */
+const BUILD = '2026-12-29 21:11:21';   /* build.py が作った日時を入れる */
 const APP_VER = 'Vr012';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
 /* build.py が 共通マスタ（現場・作業員・機械）で置き換える。公開用にビルドすると null */
 const EMBED = null;
@@ -6083,14 +6083,21 @@ function mselGroups(){
   msel.keys.forEach(k => { const [a, day, wym] = k.split('|'); (g[wym||base] = g[wym||base]||[]).push({ a, day:+day }); });
   return g;
 }
-function mselRun(make){   /* make(d, list) → jobs。月ごとに入れて、最後に元の月の表に戻す */
-  const back = $('#m-month').value, g = mselGroups(); let n = 0, skip = 0;
+function mselRun(make, create){   /* make(d, r, list) → fn。月ごとに入れて、最後に元の月の表に戻す。
+     create：記録の無い日は、1マスずつクリックしたときと同じように記録を作って入れる（点検結果のマス。署名のマスは飛ばす） */
+  const back = $('#m-month').value, g = mselGroups(); let n = 0, skip = 0, made = 0, toDay = false;
   Object.entries(g).forEach(([ym, list]) => { $('#m-month').value = ym; const d = monthData(); if(!d) return;
     const days = {}; list.forEach(x => { (days[x.day] = days[x.day]||[]).push(x.a); });
-    const jobs = []; Object.entries(days).forEach(([day, as]) => { const r = monthDayRec(d, +day); if(!r){ skip += as.length; return; } const j = make(d, r, as); if(j) jobs.push({ day:+day, recId:r.id, fn:j }); });
-    if(jobs.length && monthApplyMany(jobs)) n += jobs.length; });
+    const jobs = [], miss = [];
+    Object.entries(days).forEach(([day, as]) => { const r = monthDayRec(d, +day); if(!r){ if(create) miss.push([+day, as]); else skip += as.length; return; } const j = make(d, r, as); if(j) jobs.push({ day:+day, recId:r.id, fn:j }); });
+    if(jobs.length && monthApplyMany(jobs)) n += jobs.length;
+    if(!miss.length) return;
+    if(!d.shift){ $('#m-shift').value = '昼'; toDay = true; }   /* 昼夜とも のときは、1マスずつのときと同じく「昼」で作る */
+    const d2 = monthData(); if(!d2) return;
+    const jobs2 = miss.filter(([day]) => !monthDayRec(d2, day)).map(([day, as]) => ({ day, fn:make(d2, null, as) })).filter(j => j.fn);
+    if(jobs2.length && monthApplyMany(jobs2)){ n += jobs2.length; made += jobs2.length; } });
   $('#m-month').value = back; renderMonth(); mselPaint();
-  toast((n ? n+'日分に入れました' : '変わったところはありません')+(skip ? '（記録の無い日のマス '+skip+'個は飛ばしました）' : ''));
+  toast((n ? n+'日分に入れました' : '変わったところはありません')+(made ? '（記録の無かった '+made+'日は新しく作りました'+(toDay ? '。昼夜を「昼」にしました' : '')+'）' : '')+(skip ? '（記録の無い日のマス '+skip+'個は飛ばしました。署名は点検の記録がある日だけ入れられます）' : ''));
 }
 function mselMenu(e){
   const cnt = msel.keys.size;
@@ -6101,7 +6108,7 @@ function mselMenu(e){
       ids.forEach(id => { const it = allItems(y.snap).find(x => x.id===id); if(!it || it.kind==='num' || isYN(it)!==yn || itemOff(y, it)) return;
         const a = (y.ans||{})[id]; if((a&&a.v||'')===v) return; y.ans = y.ans||{};
         if(v) y.ans[id] = Object.assign({}, a, { v }); else if(a && a.note) y.ans[id] = { note:a.note }; else delete y.ans[id]; ch = true; });
-      return ch; });
+      return ch; }, true);
     const list = [];
     if(anyChk) list.push({ label:'○ 良（'+cnt+'マス）', fn:() => put('良', false) }, { label:'× 否', fn:() => put('否', false) }, { label:'－ 該当なし', fn:() => put('－', false) });
     if(anyYN){ if(list.length) list.push('-'); list.push({ label:'有（あり）', fn:() => put('あり', true) }, { label:'無（なし）', fn:() => put('なし', true) }); }
