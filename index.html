@@ -464,6 +464,19 @@ nav.tabs button.on::before{content:'';position:absolute;top:0;left:28%;right:28%
 .tscroll.cl::before,.tscroll.cr::after{content:'';position:absolute;top:0;bottom:3px;width:42px;z-index:3;pointer-events:none}
 .tscroll.cl::before{left:0;background:linear-gradient(90deg,var(--bg,#eef1f6),rgba(238,241,246,0))}
 .tscroll.cr::after{right:0;background:linear-gradient(270deg,var(--bg,#eef1f6),rgba(238,241,246,0))}
+/* 月間表・週間表：右クリックのメニュー、その場の書き換え（2026-12-29） */
+.ctxm{position:fixed;z-index:400;min-width:220px;background:#fff;border:1px solid #cfd8e5;border-radius:10px;box-shadow:0 10px 30px rgba(14,26,43,.25);padding:5px;display:flex;flex-direction:column}
+.ctxm button{border:0;background:transparent;text-align:left;font:inherit;font-size:14px;padding:8px 12px;border-radius:7px;cursor:pointer;color:var(--ink)}
+.ctxm button:hover,.ctxm button:focus{background:var(--accent-w);color:var(--accent);outline:none}
+.ctxm button.dg{color:var(--ng)} .ctxm button.dg:hover{background:#fdecec;color:var(--ng)}
+.ctxm hr{border:0;border-top:1px solid #e3e8ef;margin:4px 6px}
+#m-preview .mrow .mtx,#m-preview .mrow .mno,#m-preview .msec td{cursor:context-menu}
+#m-preview .mrow:hover .mtx,#m-preview .mrow:hover .mno{background:#eef4fd}
+.mtedit{width:100%;min-width:12em;font:inherit;font-size:14px;padding:3px 6px;border:2px solid var(--accent);border-radius:5px}
+/* 週間表 */
+.wkbar{display:flex;gap:6px;align-items:center} .wkbar input{flex:1;min-width:0} .wkbar .btn{white-space:nowrap;flex:none}
+.wgrid th.dc{min-width:64px} .wgrid td{height:34px;font-size:16px} .wgrid th.today{background:#dbe9fb;color:var(--navy2)}
+.wkhead{margin:0 0 6px;font-weight:700;color:var(--ink)}
 /* 月間表のマス：押すと ○→×→－→空欄 */
 #m-preview td.mc{cursor:pointer}
 #m-preview td.mc:hover{background:#e8f1fd!important;outline:1px solid #9db9e3;outline-offset:-1px}
@@ -627,16 +640,17 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <!-- ========== 月間表 ========== -->
 <section id="v-month" class="hide">
   <div class="card">
-    <h2>月間点検表（Excel・PDF）</h2>
+    <h2 id="m-title">月間点検表（Excel・PDF）</h2>
     <div class="grid">
-      <div><label>月</label><input type="month" id="m-month"></div>
+      <div id="m-monthwrap"><label>月</label><input type="month" id="m-month"></div>
+      <div id="m-weekwrap" class="hide"><label>週（月曜から日曜）</label><div class="wkbar"><button type="button" class="btn" id="w-prev" aria-label="前の週">‹</button><input type="date" id="w-date" aria-label="週の中の日"><button type="button" class="btn" id="w-next" aria-label="次の週">›</button><button type="button" class="btn sm" id="w-today">今週</button></div></div>
       <div><label>現場</label><select id="m-site"></select></div>
       <div class="hide"><label>点検表</label><select id="m-tpl"></select></div>
       <div><label>昼夜</label><select id="m-shift"><option value="">昼夜とも</option><option>昼</option><option>夜</option></select></div>
       <div id="m-targetwrap"><label>対象（機械・場所）</label><select id="m-target"></select></div>
       <div id="m-variantwrap"><label id="m-variantlabel">方式</label><select id="m-variant"></select></div>
     </div>
-    <div class="btns" style="margin-top:10px">
+    <div class="btns" id="m-btns" style="margin-top:10px">
       <button class="btn pri" id="m-edit">✎ 編集</button>
       <button class="btn" id="m-xlsx">Excel出力</button>
       <button class="btn" id="m-pdf">PDF（印刷）</button>
@@ -756,6 +770,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
   <button data-v="home" class="on"><b>✓</b>点検</button>
   <button data-v="list"><b>≡</b>記録</button>
   <button data-v="month"><b>▦</b>月間表</button>
+  <button data-v="week"><b>▥</b>週間表</button>
   <button data-v="tpl"><b>✎</b>点検表</button>
   <button data-v="master"><b>▤</b>マスター</button>
   <button data-v="set"><b>⚙</b>設定</button>
@@ -797,8 +812,8 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <script src="vendor/msal-browser-4.30.0.min.js"></script>
 <script>
 'use strict';
-const BUILD = '2026-12-29 09:32:23';   /* build.py が作った日時を入れる */
-const APP_VER = 'Vr011';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
+const BUILD = '2026-12-29 09:44:09';   /* build.py が作った日時を入れる */
+const APP_VER = 'Vr012';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
 /* build.py が 共通マスタ（現場・作業員・機械）で置き換える。公開用にビルドすると null */
 const EMBED = null;
 /* 公開用ビルドだけ true（ホーム画面に追加・オフライン起動）。build.py --public が置き換える */
@@ -2279,7 +2294,7 @@ function show(v){
   if(v==='month' && monthEdit) $('#m-ed').classList.add('on');
   $$('main>section').forEach(s => s.classList.add('hide'));
   $('#v-'+v).classList.remove('hide');
-  $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v===v || (v==='form' && b.dataset.v==='home')));
+  $$('#tabs button').forEach(b => b.classList.toggle('on', (v==='month' ? b.dataset.v===(weekMode ? 'week' : 'month') : b.dataset.v===v) || (v==='form' && b.dataset.v==='home')));
   if(v==='home') renderHome();
   if(v==='list') renderList();
   if(v==='month') renderMonth();
@@ -2294,7 +2309,10 @@ $$('#tabs button').forEach(b => b.onclick = () => {
     if(!masterCanLeave('移動')) return;
   }
   if(view==='form' && dirty && !confirm('保存していない入力があります。破棄して移動しますか？')) return;
-  dirty = false; show(b.dataset.v);
+  dirty = false;
+  if(b.dataset.v==='week'){ weekMode = true; show('month'); return; }   /* 週間表は月間表の画面を週の形で出す */
+  if(b.dataset.v==='month') weekMode = false;
+  show(b.dataset.v);
 });
 function ctx(){ return { date:$('#h-date').value, shift:$('#h-shift').value, weather:$('#h-weather').value, site:$('#h-site').value.trim(), insp:$('#h-insp').value.trim() }; }
 function renderCtx(){ const c = ctx(); $('#hctx').textContent = (c.site||'現場未選択')+'　'+c.date.slice(5).replace('-','/')+' '+c.shift; }
@@ -2534,6 +2552,7 @@ const ICONS = {
   logo:'<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
   home:'<rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4.5V3h6v1.5"/><path d="m9 13 2.2 2.2L15.5 11"/>',
   list:'<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01" stroke-width="3"/>',
+  week:'<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M6 15.5h12" stroke-width="3"/>',
   month:'<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M7.5 14h2M11 14h2M14.5 14h2M7.5 17.5h2M11 17.5h2" stroke-width="2.2"/>',
   tpl:'<path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
   master:'<ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v13c0 1.7 3.6 3 8 3s8-1.3 8-3v-13"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
@@ -3912,7 +3931,69 @@ function monthData(){
   return d;
 }
 let monthEdit = false, mShiftBack = '', mUndo = [], mTargets = [];   /* mTargets：編集中に足した対象（まだ記録が無いもの） */
+/* ============================================================
+   週間表（2026-12-29 ユーザー要望）：月間表と同じ点検表を、月曜から日曜の7日で出す。
+   マスを押すと ○→×→－→空欄、捺印欄・日付・項目の直し（右クリック・ダブルクリック）も月間表と同じ。
+   月をまたぐ週は、日ごとにその月の記録から引く（data-wym でその日の月を渡す）
+   ============================================================ */
+let weekMode = false, weekDate = '';
+function weekDays(){
+  if(!weekDate) weekDate = ctx().date || todayStr();
+  const b = new Date(weekDate+'T00:00'); b.setDate(b.getDate() - (b.getDay()+6)%7);   /* その週の月曜 */
+  return Array.from({ length:7 }, (_, i) => { const x = new Date(b); x.setDate(b.getDate()+i); return x.getFullYear()+'-'+pad2(x.getMonth()+1)+'-'+pad2(x.getDate()); });
+}
+function weekUi(){
+  $('#m-monthwrap').classList.toggle('hide', weekMode);
+  $('#m-weekwrap').classList.toggle('hide', !weekMode);
+  $('#m-btns').classList.toggle('hide', weekMode);
+  $('#m-title').textContent = weekMode ? '週間点検表' : '月間点検表（Excel・PDF）';
+  if(weekMode){ weekDays(); $('#w-date').value = weekDate; }
+}
+function weekMove(n){ const x = new Date((weekDate || todayStr())+'T00:00'); x.setDate(x.getDate()+n); weekDate = x.getFullYear()+'-'+pad2(x.getMonth()+1)+'-'+pad2(x.getDate()); renderMonth(); }
+$('#w-prev').onclick = () => weekMove(-7);
+$('#w-next').onclick = () => weekMove(7);
+$('#w-today').onclick = () => { weekDate = todayStr(); renderMonth(); };
+$('#w-date').onchange = e => { if(e.target.value){ weekDate = e.target.value; renderMonth(); } };
+function weekHtml(){
+  const days = weekDays(), data = {};
+  days.forEach(x => { const ym = x.slice(0,7); if(!(ym in data)){ $('#m-month').value = ym; data[ym] = monthData(); } });
+  $('#m-month').value = days[0].slice(0,7);   /* 項目の直し（右クリック）は週の初めの月の表で行う */
+  const d0 = data[days[0].slice(0,7)]; if(!d0) return '<p class="muted">点検表を選んでください。</p>';
+  if(d0.form || (d0.t.measure && !d0.items.length)) return '<p class="muted">測定記録は月間表で見てください。</p>';
+  const cols = days.map(x => ({ x, ym:x.slice(0,7), day:+x.slice(8), d:data[x.slice(0,7)] }));
+  const wy = c => ' data-wym="'+c.ym+'"', fut = c => c.x > todayStr() ? ' fut' : '';
+  const live = c => c.d && !c.d.all;
+  let h = '<p class="muted wkhead">'+esc(d0.t.name)+'　'+days[0].slice(5).replace('-','/')+'（月）〜 '+days[6].slice(5).replace('-','/')+'（日）'+(d0.shift ? '　'+d0.shift : '')+'</p>';
+  h += '<table class="mgrid wgrid"><thead><tr><th>No</th><th>点検項目</th>'+cols.map(c => {
+    const has = c.d && (c.d.all ? c.d.dayRecs[c.day] : c.d.byDay[c.day]);
+    return '<th class="dc '+(c.d ? weCls(c.d, c.day) : '')+(has ? ' vday' : '')+(c.x===todayStr() ? ' today' : '')+'" data-vday="'+c.day+'"'+wy(c)+'>'+(+c.x.slice(5,7))+'/'+c.day+'<br><small>'+DOW[new Date(c.x+'T00:00').getDay()]+'</small></th>';
+  }).join('')+'</tr></thead><tbody>';
+  let no = 0;
+  d0.t.sections.forEach(sec => {
+    h += '<tr class="msec" data-msec="'+esc(sec.title)+'" title="右クリックで区分の編集・削除・非表示・追加。ダブルクリックで名前を直す"><td></td><td class="l" colspan="8" style="font-weight:700;background:#f7f7f7">'+esc(sec.title)+'</td></tr>';
+    sec.items.forEach(it => {
+      no++;
+      h += '<tr class="mrow" data-mrow="'+esc(it.id)+'" data-msecof="'+esc(sec.title)+'"><td class="mno">'+no+'</td><td class="l mtx" title="ダブルクリックで文言を直す。右クリックで編集・削除・非表示・点検追加">'+esc(it.text)+(it.unit?'（'+esc(it.unit)+'）':'')+'</td>';
+      cols.forEach(c => {
+        const v = c.d ? c.d.cell(it, c.day) : '', bad = v==='×' || (it.kind==='num' && judgeNum(v, it)==='NG');
+        h += '<td class="'+(c.d ? weCls(c.d, c.day) : '')+fut(c)+(bad ? ' x' : '')+(live(c) ? ' mc' : '')+'"'+(live(c) ? ' data-mci="'+esc(it.id)+'" data-mcd="'+c.day+'"'+wy(c) : '')+'>'+esc(v)+'</td>';
+      });
+      h += '</tr>';
+    });
+  });
+  if(d0.t.target==='machine'){ h += '<tr><td></td><td class="l">アワメーター（h）</td>'+cols.map(c => '<td>'+esc(((c.d && c.d.byDay[c.day])||{}).meter||'')+'</td>').join('')+'</tr>'; }
+  d0.t.signers.forEach((role, si) => {
+    h += '<tr><td></td><td class="l">'+esc(role)+'</td>'+cols.map(c => '<td class="sg '+(c.d ? weCls(c.d, c.day) : '')+fut(c)+(live(c) ? ' mc' : '')+'"'+(live(c) ? ' data-msi="'+si+'" data-mcd="'+c.day+'"'+wy(c) : '')+'>'+(c.d ? c.d.signs(c.day, si).map(signCell).join(' ') : '')+'</td>').join('')+'</tr>';
+  });
+  h += '</tbody></table>';
+  const iss = Object.values(data).filter(Boolean).flatMap(d => d.issues).filter(x => days.includes(x[0]));
+  h += '<h3 style="font-size:13px;margin:10px 0 4px">異常・特記事項（この週）</h3>' + (iss.length ? '<table class="mgrid"><thead><tr><th>日付</th><th>項目</th><th>内容・処置</th></tr></thead><tbody>'
+    + iss.map(x => '<tr><td>'+esc(x[0].slice(5).replace('-','/'))+'</td><td class="l">'+esc(x[1])+'</td><td class="l">'+esc(x[2])+'</td></tr>').join('')+'</tbody></table>' : '<p class="muted" style="margin:0">なし</p>');
+  return h;
+}
 function renderMonth(){
+  weekUi();
+  if(weekMode) $('#m-month').value = weekDays()[0].slice(0,7);   /* 週間表：対象・方式の候補は週の初めの月で作る */
   if(!$('#m-month').value) $('#m-month').value = ctx().date.slice(0,7);
   siteOptions($('#m-site'), false); tplOptions($('#m-tpl'), false);
   const tabs = tplTabs($('#m-tpl').value, null, { site:$('#m-site').value, ym:$('#m-month').value });
@@ -3940,6 +4021,7 @@ function renderMonth(){
     $('#m-variant').innerHTML = vs.map(x => '<option>'+esc(x)+'</option>').join('');
     $('#m-variant').value = vs.includes(v) ? v : vs[0];
   }
+  if(weekMode){ $('#m-preview').innerHTML = weekHtml(); return; }
   const d = monthData();
   $('#m-preview').innerHTML = d ? monthHtml(d, false) : '<p class="muted">点検表を選んでください。</p>';
   if(monthEdit) renderMonthEdit(d);
@@ -3990,11 +4072,12 @@ function monthHtml(d, forPrint){
   for(let i=1;i<=d.days;i++) h += '<th class="dc '+weCls(d, i)+(!forPrint && (d.all ? d.dayRecs[i] : d.byDay[i]) ? ' vday' : '')+'"'+(forPrint ? '' : ' data-vday="'+i+'"')+'>'+i+'<br><small>'+DOW[dowOf(d, i)]+'</small></th>';
   h += '</tr></thead><tbody>';
   let no = 0;
+  const ed = !forPrint;   /* 画面では、文言のダブルクリック・右クリックで点検項目を直せる（mItemMenu） */
   d.t.sections.forEach(sec => {
-    h += '<tr><td></td><td class="l" colspan="'+(d.days+1)+'" style="font-weight:700;background:#f7f7f7">'+esc(sec.title)+'</td></tr>';
+    h += '<tr'+(ed ? ' class="msec" data-msec="'+esc(sec.title)+'" title="右クリックで区分の編集・削除・非表示・追加。ダブルクリックで名前を直す"' : '')+'><td></td><td class="l" colspan="'+(d.days+1)+'" style="font-weight:700;background:#f7f7f7">'+esc(sec.title)+'</td></tr>';
     sec.items.forEach(it => {
       no++;
-      h += '<tr><td>'+no+'</td><td class="l">'+esc(it.text)+(it.unit?'（'+esc(it.unit)+'）':'')+'</td>';
+      h += '<tr'+(ed ? ' class="mrow" data-mrow="'+esc(it.id)+'" data-msecof="'+esc(sec.title)+'"' : '')+'><td class="mno">'+no+'</td><td class="l mtx"'+(ed ? ' title="ダブルクリックで文言を直す。右クリックで編集・削除・非表示・点検追加"' : '')+'>'+esc(it.text)+(it.unit?'（'+esc(it.unit)+'）':'')+'</td>';
       for(let i=1;i<=d.days;i++){ const v = d.cell(it, i); const bad = v==='×' || (it.kind==='num' && judgeNum(v, it)==='NG'); h += '<td class="'+weCls(d, i)+(bad?' x':'')+(forPrint || d.all ? '' : ' mc')+'"'+(forPrint || d.all ? '' : ' data-mci="'+it.id+'" data-mcd="'+i+'"')+'>'+esc(v)+'</td>'; }
       h += '</tr>';
     });
@@ -4720,7 +4803,173 @@ function monthSignClick(c){
   const signs = clone(r.signs); signs[si] = signs[si] || { role:d.t.signers[si], name:'', img:'' };
   openSignFor(signs, si, () => { monthApply(day, x => { x.signs[si] = signs[si]; }, r.id); }, mdText(day));
 }
+/* ============================================================
+   月間表・週間表で点検項目を直す（2026-12-29 ユーザー要望）
+   ・項目の文言、区分の名前はダブルクリックでその場で書き換え
+   ・項目行（No・文言）を右クリック：編集／点検を追加／非表示／削除
+   ・区分の行を右クリック：区分の名前の編集／区分を追加／非表示／削除／点検表で詳しく編集
+   直すのはこの現場の点検項目（db.siteSections。「点検項目を編集」と同じ）。No は表を描き直すと振り直される。
+   付けた記録は、付けたときの点検項目のまま（文言を直しても記録の中身は変わらない）
+   ============================================================ */
+const mSecOk = (s, title, v) => s.title===title && (!s.only?.length || s.only.includes(v));
+function mEditCtx(){
+  const d = monthData(); if(!d) return null;
+  const t = tplById(d.t.id); if(!t) return null;
+  if(!d.site){ toast('現場を選ぶと点検項目を直せます'); return null; }
+  return { d, t, site:d.site, v:d.variant, draft:clone(rawSectionsAtSite(t, d.site)) };
+}
+const mRedraw = () => renderMonth();   /* 週間表のときは週間表を描き直す（renderMonth が振り分ける） */
+/* 点検項目の直し。kind：rename { id, text } / del { id } / hide { id } / show { id } / add { title, after, item } */
+function mItemChange(kind, a){
+  const c = mEditCtx(); if(!c) return false;
+  let ok = false;
+  if(kind==='add'){
+    const s = c.draft.find(s => mSecOk(s, a.title, c.v));
+    if(s){ const i = a.after ? s.items.findIndex(it => it.id===a.after) : -1; s.items.splice(i<0 ? s.items.length : i+1, 0, a.item); ok = true; }
+  } else c.draft.forEach(s => {
+    const i = s.items.findIndex(it => it.id===a.id); if(i<0) return; ok = true;
+    if(kind==='del') s.items.splice(i,1); else if(kind==='hide') s.items[i].off = true; else if(kind==='show') delete s.items[i].off; else s.items[i].text = a.text;
+  });
+  if(!ok){ toast('この点検項目は「点検表で詳しく編集」から直してください'); return false; }
+  return saveSiteSections(c.site, c.t.id, c.draft);
+}
+/* 区分の直し。kind：rename { title, to } / del { title } / hide { title } / show { title } / add { title, after, item } */
+function mSecChange(kind, a){
+  const c = mEditCtx(); if(!c) return false;
+  if(kind==='add'){
+    const i = a.after!=null ? c.draft.findIndex(s => mSecOk(s, a.after, c.v)) : -1;
+    c.draft.splice(i<0 ? c.draft.length : i+1, 0, { title:a.title, items:[a.item], ...((c.t.variants||[]).length && c.v ? { only:[c.v] } : {}) });
+  } else {
+    const ri = c.draft.findIndex(s => mSecOk(s, a.title, c.v));
+    if(ri<0){ toast('この区分は「点検表で詳しく編集」から直してください'); return false; }
+    if(kind==='hide') c.draft[ri].off = true; else if(kind==='show') delete c.draft[ri].off; else if(kind==='rename') c.draft[ri].title = a.to; else c.draft.splice(ri,1);
+  }
+  return saveSiteSections(c.site, c.t.id, c.draft);
+}
+const mRawItem = id => { const c = mEditCtx(); if(!c) return null; for(const s of c.draft) for(const it of s.items) if(it.id===id) return { c, s, it }; return null; };
+/* その場で書き換える（表のマスを入力欄にする） */
+function mInlineEdit(td, val, done, cancel){
+  if(td.querySelector('input')) return;
+  const keep = td.innerHTML; td.innerHTML = '<input class="mtedit" lang="ja" aria-label="文言">';
+  const inp = td.querySelector('input'); inp.value = val; inp.focus(); inp.select();
+  let fin = false;
+  const end = ok => { if(fin) return; fin = true; const v = inp.value.trim(); if(ok && v && v!==val){ if(done(v)) return; } td.innerHTML = keep; if(!ok && cancel) cancel(); };
+  inp.addEventListener('keydown', e => { if(e.key==='Enter' && !e.isComposing){ e.preventDefault(); end(true); } else if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); end(false); } });
+  inp.addEventListener('blur', () => end(true));
+  inp.addEventListener('click', e => e.stopPropagation());
+  inp.addEventListener('dblclick', e => e.stopPropagation());
+}
+function mItemEdit(row, isNew){
+  const id = row.dataset.mrow, f = mRawItem(id); if(!f){ toast('この点検項目は「点検表で詳しく編集」から直してください'); return; }
+  mInlineEdit(row.querySelector('.mtx'), isNew ? '' : f.it.text, v => { if(mItemChange('rename', { id, text:v })){ mRedraw(); toast('点検項目を直しました（この現場の点検項目）'); return true; } return false; },
+    isNew ? () => { mItemChange('del', { id }); mRedraw(); } : null);
+}
+function mSecEdit(row){
+  const title = row.dataset.msec;
+  mInlineEdit(row.querySelector('td.l'), title, v => {
+    const c = mEditCtx(); if(!c) return false;
+    if(c.draft.some(s => mSecOk(s, v, c.v))){ toast('同じ名前の区分があります'); return false; }
+    if(mSecChange('rename', { title, to:v })){ mRedraw(); toast('区分の名前を直しました'); return true; } return false;
+  });
+}
+/* 新しい点検項目・区分を足して、すぐ文言を入れてもらう */
+function mAddItem(title, after){
+  const item = { id:newId('i'), text:'新しい点検項目', kind:'check' };
+  if(!mItemChange('add', { title, after, item })) return;
+  mRedraw(); const row = document.querySelector('[data-mrow="'+item.id+'"]'); if(row){ row.scrollIntoView({ block:'nearest' }); mItemEdit(row, true); }
+}
+function mAddFlow(title, after){
+  const c = mEditCtx(); if(!c) return;
+  const s = c.draft.find(s => mSecOk(s, title, c.v)), hid = s ? s.items.filter(it => it.off) : [];
+  if(!hid.length){ mAddItem(title, after); return; }
+  const w = openWin({ title:'「'+title+'」に点検を追加', body:'<h3 style="font-size:14px;margin:0 0 6px">非表示にした点検項目を戻す</h3><div class="tadd-list">'+hid.map(it => '<button type="button" class="btn sm" data-ishow="'+esc(it.id)+'">＋ '+esc(it.text)+'</button>').join('')+'</div>',
+    buttons:[{ label:'やめる' }, { label:'新しい点検項目を足す', pri:true, fn:w2 => { w2.close(); mAddItem(title, after); } }] });
+  w.body.onclick = e => { const b = e.target.closest('[data-ishow]'); if(!b) return; w.close(); if(mItemChange('show', { id:b.dataset.ishow })){ mRedraw(); toast('点検項目を戻しました'); } };
+}
+function mSecAddFlow(after){
+  const c = mEditCtx(); if(!c) return;
+  const hid = c.draft.filter(s => s.off && (!s.only?.length || s.only.includes(c.v)));
+  const w = openWin({ title:'区分を追加', width:460, body:
+    (hid.length ? '<h3 style="font-size:14px;margin:0 0 6px">非表示にした区分を戻す</h3><div class="tadd-list">'+hid.map(s => '<button type="button" class="btn sm" data-sshow="'+esc(s.title)+'">＋ '+esc(s.title)+'</button>').join('')+'</div>' : '')+
+    '<h3 style="font-size:14px;margin:'+(hid.length?'14px':'0')+' 0 6px">新しい区分を作る</h3><label>区分の名前</label><input data-sname placeholder="例：仮設足場">',
+    buttons:[{ label:'やめる' }, { label:'作る', pri:true, fn:w2 => {
+      const title = w2.body.querySelector('[data-sname]').value.trim(); if(!title){ toast('区分の名前を入れてください'); return; }
+      if(c.draft.some(s => mSecOk(s, title, c.v))){ toast('同じ名前の区分があります'); return; }
+      const item = { id:newId('i'), text:'新しい点検項目', kind:'check' };
+      w2.close(); if(mSecChange('add', { title, after, item })){ mRedraw(); const row = document.querySelector('[data-mrow="'+item.id+'"]'); if(row){ row.scrollIntoView({ block:'nearest' }); mItemEdit(row, true); } }
+    }}] });
+  w.body.onclick = e => { const b = e.target.closest('[data-sshow]'); if(!b) return; w.close(); if(mSecChange('show', { title:b.dataset.sshow })){ mRedraw(); toast('区分を戻しました'); } };
+  setTimeout(() => w.body.querySelector('[data-sname]')?.focus(), 0);
+}
+/* 非表示・削除の確かめ */
+function mItemDel(id){
+  const f = mRawItem(id); if(!f){ toast('この点検項目は「点検表で詳しく編集」から直してください'); return; }
+  openWin({ title:'「'+f.it.text+'」を削除', body:'<p class="muted" style="margin:0">この現場の点検表から点検項目を消します。付けた記録はそのままです（記録がある項目は表の下の「保存済みの点検項目」に残ります）。あとで戻したいときは「非表示」を使ってください。</p>',
+    buttons:[{ label:'やめる' }, { label:'削除する', danger:true, fn:w => { w.close(); if(mItemChange('del', { id })){ mRedraw(); toast('点検項目を削除しました（No を振り直しました）'); } } }] });
+}
+function mSecDel(title){
+  const c = mEditCtx(); if(!c) return; const s = c.draft.find(s => mSecOk(s, title, c.v)); if(!s){ toast('この区分は「点検表で詳しく編集」から直してください'); return; }
+  openWin({ title:'区分「'+title+'」を削除', body:'<p class="muted" style="margin:0">区分と中の点検項目（'+s.items.length+'件）を、この現場の点検表から消します。付けた記録はそのままです。あとで戻したいときは「非表示」を使ってください。</p>',
+    buttons:[{ label:'やめる' }, { label:'削除する', danger:true, fn:w => { w.close(); if(mSecChange('del', { title })){ mRedraw(); toast('区分を削除しました'); } } }] });
+}
+/* 右クリックのメニュー */
+function ctxMenu(x, y, list){
+  document.querySelector('.ctxm')?.remove();
+  const m = document.createElement('div'); m.className = 'ctxm'; m.setAttribute('role','menu');
+  m.innerHTML = list.map((o, i) => o==='-' ? '<hr>' : '<button type="button" role="menuitem" data-i="'+i+'"'+(o.danger?' class="dg"':'')+'>'+esc(o.label)+'</button>').join('');
+  document.body.append(m);
+  const r = m.getBoundingClientRect();
+  m.style.left = Math.max(4, Math.min(x, innerWidth - r.width - 4))+'px'; m.style.top = Math.max(4, Math.min(y, innerHeight - r.height - 4))+'px';
+  const close = () => { m.remove(); document.removeEventListener('pointerdown', out, true); document.removeEventListener('keydown', key, true); window.removeEventListener('scroll', close, true); };
+  const out = e => { if(!m.contains(e.target)) close(); };
+  const key = e => { if(e.key==='Escape'){ e.preventDefault(); close(); } };
+  m.onclick = e => { const b = e.target.closest('[data-i]'); if(!b) return; close(); list[+b.dataset.i].fn(); };
+  setTimeout(() => { document.addEventListener('pointerdown', out, true); document.addEventListener('keydown', key, true); window.addEventListener('scroll', close, true); }, 0);
+  m.querySelector('button')?.focus();
+}
+function mDetailEdit(){
+  const c = mEditCtx(); if(!c) return;
+  editSiteChecklist(c.site, c.t, c.v, mRedraw);   /* 点検表の編集の窓。閉じれば元の表に戻る */
+}
+function mTableContext(e){
+  const row = e.target.closest('[data-mrow]'), sec = !row && e.target.closest('[data-msec]');
+  if(!row && !sec) return;
+  if(e.target.closest('td[data-mci],td[data-msi]') && !e.target.closest('.mno,.mtx')) return;   /* 日付のマスはふつうの右クリック */
+  e.preventDefault();
+  if(row){
+    const id = row.dataset.mrow, title = row.dataset.msecof, f = mRawItem(id);
+    if(f && f.it.off){ ctxMenu(e.clientX, e.clientY, [{ label:'表示に戻す', fn:() => { if(mItemChange('show', { id })){ mRedraw(); toast('点検項目を戻しました'); } } }]); return; }
+    ctxMenu(e.clientX, e.clientY, [
+      { label:'✎ 編集（文言を直す）', fn:() => mItemEdit(row, false) },
+      { label:'＋ 点検を追加（この下に）', fn:() => mAddFlow(title, id) },
+      { label:'非表示にする', fn:() => { if(mItemChange('hide', { id })){ mRedraw(); toast('点検項目を非表示にしました（No を振り直しました）'); } } },
+      { label:'削除する', danger:true, fn:() => mItemDel(id) },
+      '-',
+      { label:'点検表で詳しく編集…', fn:mDetailEdit }
+    ]);
+    return;
+  }
+  const title = sec.dataset.msec;
+  ctxMenu(e.clientX, e.clientY, [
+    { label:'✎ 区分の名前を編集', fn:() => mSecEdit(sec) },
+    { label:'＋ 点検を追加（この区分に）', fn:() => mAddFlow(title, null) },
+    { label:'＋ 区分を追加（この下に）', fn:() => mSecAddFlow(title) },
+    { label:'非表示にする', fn:() => { if(mSecChange('hide', { title })){ mRedraw(); toast('区分を非表示にしました'); } } },
+    { label:'削除する', danger:true, fn:() => mSecDel(title) },
+    '-',
+    { label:'点検表で詳しく編集…', fn:mDetailEdit }
+  ]);
+}
+function mTableDbl(e){
+  if(e.target.closest('input')) return;
+  const tx = e.target.closest('[data-mrow] .mtx'); if(tx){ e.preventDefault(); mItemEdit(tx.closest('[data-mrow]'), false); return; }
+  const sc = e.target.closest('[data-msec] td.l'); if(sc){ e.preventDefault(); mSecEdit(sc.closest('[data-msec]')); }
+}
+$('#m-preview').addEventListener('contextmenu', mTableContext);
+$('#m-preview').addEventListener('dblclick', mTableDbl);
 $('#m-preview').addEventListener('click', e => {
+  if(e.target.closest('.mtedit')) return;
+  const wy = e.target.closest('[data-wym]'); if(wy) $('#m-month').value = wy.dataset.wym;   /* 週間表のマス：その日の月で記録を探す */
   const mc = e.target.closest('[data-mci]'); if(mc){ monthCellCycle(mc); return; }
   const ms = e.target.closest('[data-msi]'); if(ms){ monthSignClick(ms); return; }
   const c = e.target.closest('[data-vday]'); if(!c) return; const d = monthData(), day = +c.dataset.vday, l = d.all ? d.dayRecs[day]||[] : d.byDay[day] ? [d.byDay[day]] : []; if(!l.length){ toast('この日の記録はありません'); return; }
