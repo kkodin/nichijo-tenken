@@ -883,7 +883,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <script src="vendor/msal-browser-4.30.0.min.js"></script>
 <script>
 'use strict';
-const BUILD = '2026-12-29 23:56:10';   /* build.py が作った日時を入れる */
+const BUILD = '2026-12-29 23:57:27';   /* build.py が作った日時を入れる */
 const APP_VER = 'Vr012';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
 /* build.py が 共通マスタ（現場・作業員・機械）で置き換える。公開用にビルドすると null */
 const EMBED = null;
@@ -3668,9 +3668,11 @@ function measGroups(rows){
 }
 const hasVals = rw => Object.values(rw.vals||{}).some(v => v!=='' && v!=null);
 /* 保存の前の整理：値の無い行を外し（場所だけ書いた表は1行残す）、表を時刻の順に並べる */
-function tidyRows(rows){
+/* 夜の点検（21時から）は、0時〜11時台を後ろ（下）に並べる（2026-12-29 ユーザー要望） */
+const tKey = (t, night) => !t ? '99' : night && t<'12' ? '3'+t : '2'+t;
+function tidyRows(rows, night){
   (rows||[]).forEach(w => { delete w.auto; });
-  return measGroups(rows).map(x => { const rs = x.idx.map(i => rows[i]), v = rs.filter(hasVals); return { time:x.time||'99', rs:v.length ? v : x.place ? rs.slice(0, 1) : [] }; })
+  return measGroups(rows).map(x => { const rs = x.idx.map(i => rows[i]), v = rs.filter(hasVals); return { time:tKey(x.time, night), rs:v.length ? v : x.place ? rs.slice(0, 1) : [] }; })
     .sort((a, b) => a.time<b.time ? -1 : a.time>b.time ? 1 : 0).flatMap(x => x.rs);
 }
 const rowJudge = js => js.includes('NG') ? '基準外' : js.includes('注意') ? '注意' : js.some(Boolean) ? '良' : '';
@@ -4173,9 +4175,9 @@ function importWbgtCsv(text, fname){
   return n;
 }
 function judgeBadge(j){ return j==='NG' ? '<span class="badge b-ng">基準外</span>' : j==='注意' ? '<span class="badge b-warn">注意</span>' : j==='OK' ? '<span class="badge b-ok">OK</span>' : ''; }
-function measPlaces(gs){
+function measPlaces(gs, night){
   const m = new Map(); gs.forEach((x, i) => { const k = sameKeyOf(x.place)||'\u0001'+i; if(!m.has(k)) m.set(k, { place:x.place, gs:[] }); m.get(k).gs.push(x); });
-  return [...m.values()].map(p => (p.gs.sort((a, b) => (a.time||'99').localeCompare(b.time||'99')), p));
+  return [...m.values()].map(p => (p.gs.sort((a, b) => tKey(a.time, night).localeCompare(tKey(b.time, night))), p));
 }
 const GAS_ENTRY_TIME = '入坑・入孔前の測定時刻';
 function addMeasurementPlace(){
@@ -4226,7 +4228,7 @@ function renderMeasure(){
   const m = cur.snap.measure; if(!cur.rows.length) cur.rows.push(blankRow(cur.tplId==='gas' ? '' : nowHM()));
   const seen = new Set(); measGroups(cur.rows).forEach(x => { let g = cur.rows[x.idx[0]].g; if(!g || seen.has(g)) g = newId('g'); seen.add(g); x.idx.forEach(i => { cur.rows[i].g = g; }); });
   /* 測定場所ごとに1つの枠。中に時刻をいくつでも並べる（2026-12-22 ユーザー要望） */
-  const gs = measGroups(cur.rows), pl = measPlaces(gs);
+  const gs = measGroups(cur.rows), pl = measPlaces(gs, cur.shift==='夜');
   $('#f-measure').innerHTML = pl.map((p, n) => '<div class="mt"><div class="mth"><b>場所'+(n+1)+'</b><div class="pl'+(p.place ? '' : ' need')+'"><label>測定場所</label>'+pkField('mplace', 'data-gl="'+esc(p.gs.map(x => cur.rows[x.idx[0]].g).join(' '))+'" data-tf="place"', p.place, '立坑名など', '測定場所')+'</div></div>'
     + p.gs.map(x => { const k = gs.indexOf(x); return '<div class="mtt"><div class="mth"><div class="tm"><label>'+(cur.tplId==='gas' ? GAS_ENTRY_TIME : '測定時刻')+'</label>'+timeField('data-tg="'+k+'" data-tf="time"', x.time)+'</div><div class="btns" style="margin-left:auto"><button class="btn sm" data-addrow="'+k+'">＋ 位置</button>'+(gs.length>1 ? '<button class="btn sm danger" data-deltbl="'+k+'">この時刻を消す</button>' : '')+'</div></div>'+measTable(m.cols, x.idx.map(i => cur.rows[i]), x.idx)+'</div>'; }).join('')
     + '<button class="btn" data-addtime="'+n+'" style="width:100%;margin-top:8px">＋ この場所に'+(cur.tplId==='gas' ? GAS_ENTRY_TIME : '測定時刻')+'を追加</button></div>').join('');
@@ -4318,7 +4320,7 @@ $('#v-form').addEventListener('click', e => {
   const dr = t.closest('[data-delrow]'); if(dr){ cur.rows.splice(+dr.dataset.delrow, 1); dirty = true; renderMeasure(); updateProgress(); return; }
   const ag = t.closest('[data-addrow]'); if(ag){ const x = measGroups(cur.rows)[+ag.dataset.addrow], rs = x.idx.map(i => cur.rows[i]); cur.rows.splice(x.idx[x.idx.length-1]+1, 0, { time:x.time, place:x.place, pos:nextPos(rs), vals:{}, g:rs[0].g }); dirty = true; renderMeasure(); return; }
   const dg = t.closest('[data-deltbl]'); if(dg){ const x = measGroups(cur.rows)[+dg.dataset.deltbl]; if(x.idx.some(i => hasVals(cur.rows[i])) && !confirm([x.time, x.place].filter(Boolean).join(' ')+' の測定値を消しますか？')) return; cur.rows = cur.rows.filter((_, i) => !x.idx.includes(i)); dirty = true; renderMeasure(); updateProgress(); return; }
-  const at = t.closest('[data-addtime]'); if(at){ addTimes(measPlaces(measGroups(cur.rows))[+at.dataset.addtime]); return; }
+  const at = t.closest('[data-addtime]'); if(at){ addTimes(measPlaces(measGroups(cur.rows), cur.shift==='夜')[+at.dataset.addtime]); return; }
   if(t.id==='f-addtbl'){ addMeasurementPlace(); return; }
   if(t.id==='f-back'){ if(dirty && !confirm('保存していない入力があります。破棄して戻りますか？')) return; dirty = false; show(formBack); return; }
   if(t.id==='f-save'){ saveRecord(); return; }
@@ -4487,7 +4489,7 @@ function saveRecord(silent){
   if(!r.id){ r.id = newId(); r.created = stamp; }
   r.updated = nextStamp(r.updated); rememberRec(r);
   if(cloudUser()) r.by = cloudUser();
-  r.rows = tidyRows(r.rows||[]);
+  r.rows = tidyRows(r.rows||[], r.shift==='夜');
   const i = db.records.findIndex(x => x.id===r.id);
   const copy = clone(r);
   if(i>=0) db.records[i] = copy; else db.records.push(copy);
@@ -5146,6 +5148,7 @@ function measForm(d){
   for(let day=1; day<=d.days; day++){
     const L = H[day<=16 ? 0 : 1], d0 = L.length, gr = [];
     d.recs.filter(r => +r.date.slice(8)===day).forEach(rec => (rec.rows||[]).forEach((rw, ri) => { const label = rwLabel(rw); let g = gr.find(x => x.label===label); if(!g) gr.push(g = { label, e:[] }); g.e.push({ rec, ri, rw }); }));
+    gr.forEach(g => g.e.sort((a, b) => (a.rec.shift==='夜')-(b.rec.shift==='夜') || tKey(a.rw.time, a.rec.shift==='夜').localeCompare(tKey(b.rw.time, b.rec.shift==='夜'))));   /* 昼→夜、夜は 21時→0時 の順 */
     let n = gr.reduce((a, g) => a+Math.max(2, g.e.length), 0);
     while(n<4){ gr.push({ label:'', e:[] }); n += 2; }
     gr.forEach(g => { const g0 = L.length, gn = Math.max(2, g.e.length); for(let i=0;i<gn;i++) L.push(Object.assign({ r:L.length, day, d0, g0, gn, label:g.label, es:g.e, rec:null, ri:-1, rw:null }, g.e[i])); });
@@ -6282,7 +6285,7 @@ function measureEdit(d, day, rec, ri, pl0){
   const save1 = list => monthApply(day, x => {
     x.rows = x.rows||[];
     if(g0){ if(JSON.stringify(pick(x, g0.k))!==was){ toast('ほかの人がこの表を直しました。もう一度開いてください'); return false; } const del = measGroups(x.rows).find(y => y.k===g0.k).idx; x.rows = x.rows.filter((_, i) => !del.includes(i)); }
-    x.rows = tidyRows(x.rows.concat(list));
+    x.rows = tidyRows(x.rows.concat(list), x.shift==='夜');
   }, rec && rec.id);
   const ok = w => {
     const time = w.body.querySelector('[data-g=time]').value, place = w.body.querySelector('[data-pk]').value.trim(), list = rs.filter(hasVals);
@@ -6892,7 +6895,7 @@ function lostIn(keep, o){
 function keepOne(g, id){
   const keep = g.recs.find(r => r.id===id), rest = g.recs.filter(r => r.id!==id), before = clone(keep), sig = w => JSON.stringify([w.time, w.place, w.pos, w.vals]), y = clone(keep), have = new Set((y.rows||[]).map(sig)); let mv = 0;
   rest.forEach(o => (o.rows||[]).forEach(w => { if(!have.has(sig(w))){ y.rows = (y.rows||[]).concat(clone(w)); have.add(sig(w)); mv++; } }));
-  if(mv){ if(typeof tidyRows==='function') y.rows = tidyRows(y.rows); y.updated = nextStamp(keep.updated); if(cloudUser()) y.by = cloudUser(); db.records[db.records.findIndex(x => x.id===id)] = y; markDirty(id, y.site); }
+  if(mv){ if(typeof tidyRows==='function') y.rows = tidyRows(y.rows, y.shift==='夜'); y.updated = nextStamp(keep.updated); if(cloudUser()) y.by = cloudUser(); db.records[db.records.findIndex(x => x.id===id)] = y; markDirty(id, y.site); }
   const gone = new Set(rest.map(o => o.id)); db.records = db.records.filter(x => !gone.has(x.id));
   rest.forEach(o => { db.deleted[o.id] = nextStamp(o.updated); markDirty(o.id, o.site); });
   const back = () => {
