@@ -883,7 +883,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <script src="vendor/msal-browser-4.30.0.min.js"></script>
 <script>
 'use strict';
-const BUILD = '2026-12-29 21:49:31';   /* build.py が作った日時を入れる */
+const BUILD = '2026-12-29 21:57:42';   /* build.py が作った日時を入れる */
 const APP_VER = 'Vr012';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
 /* build.py が 共通マスタ（現場・作業員・機械）で置き換える。公開用にビルドすると null */
 const EMBED = null;
@@ -2873,6 +2873,9 @@ const ANS_SHOW = { '良':'○', '否':'×', '－':'－', 'あり':'有', 'なし
 const isYN = it => it.kind==='yn';
 const isChk = it => it.kind!=='num' && it.kind!=='yn';
 const gateOff = (r, it) => !!it.when && ((r.ans||{})[it.when]||{}).v!=='あり';
+/* 月間表・週間表では「〜はあるか」の問いを出さないので、下の項目に入れたら問いを「あり」にする */
+const noGate = it => it.when ? Object.assign({}, it, { when:undefined }) : it;
+function openGate(r, it){ if(!it.when || ((r.ans||{})[it.when]||{}).v==='あり') return; r.ans = r.ans||{}; r.ans[it.when] = Object.assign({}, r.ans[it.when], { v:'あり' }); }
 function itemOff(r, it){ return gateOff(r, it) || (isHeat(it) && !heatOn(r)) || !!(r.site && skipScope(r.site, r.date, r.shift, it.id)); }
 function offReason(r, it){
   if(gateOff(r, it)){ const p = allItems(r.snap).find(x => x.id===it.when); return '対象外（「'+(p ? p.text : '')+'」が「あり」のときだけ）'; }
@@ -4679,8 +4682,16 @@ function monthData(){
     }));
     if(saved.length) t.sections.push({ title:'保存済みの点検項目', items:saved });
   }
+  /* 「補強リングはあるか」「支保工はあるか」のような、下の項目を出す・隠すための問い（あり／なし）は、表には出さない。
+     その月の記録がみな「なし」なら、下の項目の行も出さない（2026-12-29 ユーザー要望） */
+  { const gates = new Set(allItems(t).map(it => it.when).filter(Boolean));
+    if(gates.size){
+      const ansOf = (r, id) => ((r.ans||{})[id]||{}).v;
+      const hideRow = it => it.when && !recs.some(r => ansOf(r, it.when)==='あり') && recs.some(r => ansOf(r, it.when)==='なし') && !used(it);
+      t = Object.assign({}, t, { sections:t.sections.map(s => ({ ...s, items:s.items.filter(it => !gates.has(it.id) && !hideRow(it)) })).filter(s => s.items.length) });
+    } }
   const byDay = {};
-  const blankRec = r => !Object.values(r.ans||{}).some(a => a && a.v) && !Object.values(r.nums||{}).some(v => v!=='' && v!=null) && !(r.rows||[]).length;
+  const blankRec = r =>!Object.values(r.ans||{}).some(a => a && a.v) && !Object.values(r.nums||{}).some(v => v!=='' && v!=null) && !(r.rows||[]).length;
   recs.forEach(r => { const k = +r.date.slice(8); const b = byDay[k]; if(b && ((r.extra && !b.extra) || (!(b.extra && !r.extra) && blankRec(r) && !blankRec(b)))) return; byDay[k] = r; });  /* 同じ日は最後に保存したもの */
   const items = allItems(t);
   const recordItems = siteCustom ? new Map(recs.map(r => [r,new Set(allItems(r.snap).map(it => it.id))])) : null;
@@ -5725,16 +5736,14 @@ function cellEdit(d, day, it, r){
   if(r ? !allItems(r.snap).some(x => x.id===it.id) : (d.siteCustom && !d.currentItems.has(it.id))){
     toast('この日の点検表には、この項目がありません'); return;
   }
-  if(r && gateOff(r, it)){ const p = allItems(r.snap).find(x => x.id===it.when); toast('「'+(p ? p.text : '')+'」が「あり」の日だけ入れます'); return; }
-  if(!r && it.when){ toast('先に「'+((d.items.find(x => x.id===it.when)||{}).text||'')+'」を「あり」にしてください'); return; }
-  if(r ? itemOff(r, it) : isHeat(it) && !heatDefault(d.ym+'-'+pad2(day))){
+  if(r ? itemOff(r, noGate(it)) : isHeat(it) && !heatDefault(d.ym+'-'+pad2(day))){
     const w = openWin({ title, body:'<p style="margin-top:0">熱中症対策の期間外なので、この日は「対象外」です。</p><button type="button" class="btn pri" data-on>この日を対象にする</button>', buttons:[{ label:'閉じる' }] });
     w.body.querySelector('[data-on]').onclick = () => { w.close(); if(monthApply(day, x => { x.heatOn = true; x.heatManual = true; const k = cur; cur = x; autoWbgt(); cur = k; })) cellEdit(monthData(), day, it, monthData().byDay[day]); };
     return;
   }
-  if(it.kind==='num'){ pickWheel(title, it, r ? r.nums[it.id] : '', v => monthApply(day, x => { x.nums[it.id] = v; if(x.numSrc) delete x.numSrc[it.id]; })); return; }
+  if(it.kind==='num'){ pickWheel(title, it, r ? r.nums[it.id] : '', v => monthApply(day, x => { x.nums[it.id] = v; if(x.numSrc) delete x.numSrc[it.id]; if(v!=='' && v!=null) openGate(x, it); })); return; }
   const a = (r && r.ans[it.id]) || {}; let v0 = a.v||'', n0 = a.note||'';
-  const setA = (v, note) => monthApply(day, x => { x.ans[it.id] = Object.assign({}, x.ans[it.id], { v }, note==null ? {} : { note }); });
+  const setA = (v, note) => monthApply(day, x => { x.ans[it.id] = Object.assign({}, x.ans[it.id], { v }, note==null ? {} : { note }); if(v) openGate(x, it); });
   if(isYN(it)){
     const w = openWin({ title, body:'<div class="bigseg">'+[['あり','有','あり'],['なし','無','なし'],['','　','空欄']].map(x => '<button type="button" data-v="'+x[0]+'"'+(v0===x[0]&&x[0]?' class="on"':'')+'>'+x[1]+'<small>'+x[2]+'</small></button>').join('')+'</div>', buttons:[{ label:'閉じる' }] });
     w.body.onclick = e => { const b = e.target.closest('[data-v]'); if(!b) return; w.close(); setA(b.dataset.v); };
@@ -5769,9 +5778,9 @@ function monthCellCycle(c){
   const r = monthDayRec(d, day);
   if(!r && !monthNeedShift(d)) return;
   const d2 = monthData(), r2 = monthDayRec(d2, day);
-  if(it.kind==='num' || (r2 ? (!allItems(r2.snap).some(x => x.id===it.id) || itemOff(r2, it)) : (d2.siteCustom && !d2.currentItems.has(it.id)) || (isHeat(it) && !heatDefault(d2.ym+'-'+pad2(day))))){ cellEdit(d2, day, it, r2); return; }
+  if(it.kind==='num' || (r2 ? (!allItems(r2.snap).some(x => x.id===it.id) || itemOff(r2, noGate(it))) : (d2.siteCustom && !d2.currentItems.has(it.id)) || (isHeat(it) && !heatDefault(d2.ym+'-'+pad2(day))))){ cellEdit(d2, day, it, r2); return; }
   const now = ((r2 && r2.ans[it.id]) || {}).v || '', next = isYN(it) ? CYCLE_YN[now] ?? 'あり' : CYCLE[now] ?? '良';
-  monthApply(day, x => { if(next) x.ans[it.id] = Object.assign({}, x.ans[it.id], { v:next }); else { const a = x.ans[it.id]; if(a && a.note){ x.ans[it.id] = { note:a.note }; } else delete x.ans[it.id]; } }, r2 ? r2.id : undefined);
+  monthApply(day, x => { if(next){ x.ans[it.id] = Object.assign({}, x.ans[it.id], { v:next }); openGate(x, it); } else { const a = x.ans[it.id]; if(a && a.note){ x.ans[it.id] = { note:a.note }; } else delete x.ans[it.id]; } }, r2 ? r2.id : undefined);
 }
 function monthSignClick(c){
   const d = monthData(); if(!d) return;
@@ -6105,9 +6114,9 @@ function mselMenu(e){
     const d0 = monthData(), its = [...new Set([...msel.keys].map(k => k.split('|')[0]))].map(id => d0 && d0.items.find(x => x.id===id)).filter(Boolean);
     const anyYN = its.some(isYN), anyChk = its.some(isChk);
     const put = (v, yn) => mselRun((d, r, ids) => y => { let ch = false;
-      ids.forEach(id => { const it = allItems(y.snap).find(x => x.id===id); if(!it || it.kind==='num' || isYN(it)!==yn || itemOff(y, it)) return;
+      ids.forEach(id => { const it = allItems(y.snap).find(x => x.id===id); if(!it || it.kind==='num' || isYN(it)!==yn || itemOff(y, noGate(it))) return;
         const a = (y.ans||{})[id]; if((a&&a.v||'')===v) return; y.ans = y.ans||{};
-        if(v) y.ans[id] = Object.assign({}, a, { v }); else if(a && a.note) y.ans[id] = { note:a.note }; else delete y.ans[id]; ch = true; });
+        if(v){ y.ans[id] = Object.assign({}, a, { v }); openGate(y, it); } else if(a && a.note) y.ans[id] = { note:a.note }; else delete y.ans[id]; ch = true; });
       return ch; }, true);
     const list = [];
     if(anyChk) list.push({ label:'○ 良（'+cnt+'マス）', fn:() => put('良', false) }, { label:'× 否', fn:() => put('否', false) }, { label:'－ 該当なし', fn:() => put('－', false) });
