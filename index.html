@@ -867,7 +867,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <script src="vendor/msal-browser-4.30.0.min.js"></script>
 <script>
 'use strict';
-const BUILD = '2026-12-29 15:16:28';   /* build.py が作った日時を入れる */
+const BUILD = '2026-12-29 15:17:58';   /* build.py が作った日時を入れる */
 const APP_VER = 'Vr012';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
 /* build.py が 共通マスタ（現場・作業員・機械）で置き換える。公開用にビルドすると null */
 const EMBED = null;
@@ -2292,9 +2292,10 @@ function saveMasterValue(key, value){
 }
 function machineMasterHtml(){
   const rows = machineCatalog();
-  masterTags = masterTags.filter(t => rows.some(x => tagsOf(x).includes(t)));
-  const list = filteredMachines(rows, masterTags);
-  return '<div class="card">'+machineTagsHtml(rows, masterTags)+
+  /* 大分類 → 小分類 の順に絞る（2026-12-29 ユーザー：タグを並べた絞り込みは分かりにくい） */
+  if(masterTags[0] && !rows.some(x => (tagsOf(x)[0]||'その他')===masterTags[0])) masterTags = [];
+  const list = treeFilter(rows, masterTags);
+  return '<div class="card">'+machineTreeHtml(rows, masterTags)+
     '<div class="btns" style="margin:12px 0 10px;align-items:center"><button class="btn pri" data-new-machine>＋ 機械名称を追加</button>'+
     '<span class="muted">'+list.length+' 件</span></div>'+
     list.map(x => {
@@ -2582,8 +2583,9 @@ function renderMaster(){
   tabIntoView($('#v-master'));
 }
 $('#v-master').addEventListener('click', e => {
-  const t = e.target.closest('[data-tagf]');
-  if(t){ masterTags = toggleTag(masterTags, t.dataset.tagf); renderMaster(); }
+  const a = e.target.closest('[data-mjr]'), b = e.target.closest('[data-mnr]');
+  if(a){ masterTags = a.dataset.mjr ? [a.dataset.mjr] : []; renderMaster(); }
+  else if(b){ masterTags = b.dataset.mnr ? [masterTags[0], b.dataset.mnr] : [masterTags[0]]; renderMaster(); }
 });
 $('#v-master').addEventListener('change', e => {
   if(e.target.id==='master-site'){
