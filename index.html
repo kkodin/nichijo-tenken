@@ -797,7 +797,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <script src="vendor/msal-browser-4.30.0.min.js"></script>
 <script>
 'use strict';
-const BUILD = '2026-12-29 09:30:48';   /* build.py が作った日時を入れる */
+const BUILD = '2026-12-29 09:32:23';   /* build.py が作った日時を入れる */
 const APP_VER = 'Vr011';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
 /* build.py が 共通マスタ（現場・作業員・機械）で置き換える。公開用にビルドすると null */
 const EMBED = null;
@@ -849,7 +849,7 @@ function T(id, name, opt, secs){
 }
 const KIKAI_GEN = '設備一般（ポンプ・推進・揚重）';
 const STD_TPLS = [
-  T('kaishi', '作業開始前点検（現場）', { law:'作業開始前・毎日', signers:['点検者','職長・確認者'] }, [
+  T('kaishi', '作業開始前点検（現場）', { law:'作業開始前・毎日', signers:['点検者','職長・確認者','元請・確認者'] }, [
     ['全般', ['KY活動・作業手順の周知','作業員の健康状態（体調・飲酒）','保護具の着用（ヘルメット・安全帯・安全靴）','作業主任者・有資格者の配置']],
     ['作業場所', ['足場・作業床の損傷・固定','開口部・端部の手すり・養生','通路・昇降設備の確保','整理整頓・資材の仮置き','照明（夜間・坑内）']],
     ['第三者・交通', ['保安施設（バリケード・カラーコーン・標識）','交通誘導員の配置','歩行者通路の確保','埋設物・架空線の表示']],
@@ -1108,8 +1108,11 @@ function load(){
 /* 版で増やした標準の点検表・方式・区分・項目を、端末に保存済みの点検表へ足す（1回だけ。d.stdRev で覚える）。
    足すのは MERGE に書いた点検表だけ。区分は見出しで、項目は id で突き合わせ、無いものだけ足す（手で直した文言はそのまま） */
 function mergeStd(d){
-  const STD_REV = 10;   /* 関数の中に置く（load() は const の宣言より先に動くため） */
+  const STD_REV = 11;   /* 関数の中に置く（load() は const の宣言より先に動くため） */
   if((d.stdRev||0) >= STD_REV) return;
+  /* 11：作業開始前点検の署名を「点検者・職長・確認者・元請・確認者」の3つにする（手で変えていなければ） */
+  const k11 = (d.stdRev||0) < 11 && d.tpls.find(x => x.id==='kaishi');
+  if(k11 && (k11.signers||[]).join()==='点検者,職長・確認者') k11.signers = ['点検者','職長・確認者','元請・確認者'];
   /* 10：地山（開削）・地山（立坑）の方式ごとの点検表と、覆工板を足した */
   const MERGE = { 3:['jiyama_kaisaku','jiyama_tatekou','hosou'], 4:['jiyama_tatekou'], 7:['sharyo','rafter','kogata','crawler','tamakake'], 8:['ground_open','ground_shaft', ...SHORING_IDS, ...VEHICLES.map(([id]) => id)], 9:['kikai'],
     10:['go_sb','go_yaita','go_sheet','go_panel','go_soldier','gs_liner','gs_sheet','gs_casing','gs_urban','gs_caisson','fukkou','fukkou_round'] };
