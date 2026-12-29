@@ -167,6 +167,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent-w);border
 /* 一覧 */
 .rlist .r{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid #eceef1;cursor:pointer}
 .rlist .r:first-child{border-top:0}
+#m-preview td.msel{background:#cfe2ff !important;box-shadow:inset 0 0 0 2px #1f6feb}
 .sgcands{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 10px}.sgcands .chip{border:1px solid #c9d3e3;border-radius:16px;background:#fff;padding:5px 12px;font-size:14px;cursor:pointer}.sgcands .chip.on{background:#1f6feb;color:#fff;border-color:#1f6feb}
 .shnote{background:#fff4e5;border:1px solid #f5c27a;border-radius:8px;padding:8px 12px;margin:0 0 10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .rlist .rchk{flex:none;display:flex;align-items:center;padding:6px 2px 6px 0;cursor:pointer}.rlist .rchk input{width:20px;height:20px;margin:0}
@@ -882,7 +883,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <script src="vendor/msal-browser-4.30.0.min.js"></script>
 <script>
 'use strict';
-const BUILD = '2026-12-29 18:03:29';   /* build.py が作った日時を入れる */
+const BUILD = '2026-12-29 18:17:07';   /* build.py が作った日時を入れる */
 const APP_VER = 'Vr012';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
 /* build.py が 共通マスタ（現場・作業員・機械）で置き換える。公開用にビルドすると null */
 const EMBED = null;
@@ -6013,6 +6014,7 @@ function mTableContext(e){
   const th = e.target.closest('th[data-vday]'); if(th){ e.preventDefault(); mTimeWin(th); return; }
   const up = e.target.closest('[data-mup]'); if(up){ e.preventDefault(); mUsePlaceMenu(e, up); return; }
   const sl = e.target.closest('[data-msl]'); if(sl){ e.preventDefault(); mSignAllMenu(e, sl); return; }
+  { const td = e.target.closest('td[data-mci],td[data-msi]'); if(td && msel.keys.size && mselKind(td)===msel.kind && msel.keys.has(mselKey(td))){ e.preventDefault(); mselMenu(e); return; } }
   const sc = e.target.closest('td[data-msi]'); if(sc){ e.preventDefault(); mSignCellMenu(e, sc); return; }
   const row = e.target.closest('[data-mrow]'), sec = !row && e.target.closest('[data-msec]');
   if(!row && !sec) return;
@@ -6049,8 +6051,77 @@ function mTableDbl(e){
 }
 $('#m-preview').addEventListener('contextmenu', mTableContext);
 $('#m-preview').addEventListener('dblclick', mTableDbl);
+/* ============================================================
+   月間表・週間表で、マスを何個か選んでまとめて入れる（2026-12-29 ユーザー要望）
+   Ctrl＋クリック＝1つずつ足す・外す、Shift＋クリック＝前に押したマスからの範囲（Ctrl＋Shift で足す）。
+   選べるのは同じ種類のマスだけ（点検結果のマスどうし・署名のマスどうし）。選んだマスを右クリックでまとめて入れる
+   ============================================================ */
+const msel = { kind:'', keys:new Set(), anchor:null };
+const mselKind = td => td.hasAttribute('data-mci') ? 'mci' : td.hasAttribute('data-msi') ? 'msi' : '';
+const mselKey = td => (td.dataset.mci ?? 's'+td.dataset.msi)+'|'+td.dataset.mcd+'|'+(td.dataset.wym||'');
+function mselPaint(){ $$('#m-preview td.msel').forEach(x => x.classList.remove('msel')); if(!msel.keys.size) return;
+  $$('#m-preview td[data-mci],#m-preview td[data-msi]').forEach(x => { if(mselKind(x)===msel.kind && msel.keys.has(mselKey(x))) x.classList.add('msel'); }); }
+function mselClear(){ msel.kind = ''; msel.keys.clear(); msel.anchor = null; mselPaint(); }
+function mselClick(e, td){
+  const k = mselKind(td); if(!k) return false;
+  if(msel.kind!==k){ msel.keys.clear(); msel.kind = k; }
+  if(e.shiftKey && msel.anchor && msel.anchor.kind===k){
+    if(!e.ctrlKey && !e.metaKey) msel.keys.clear();
+    const a = msel.anchor, r0 = Math.min(a.row, td.parentNode.rowIndex), r1 = Math.max(a.row, td.parentNode.rowIndex), c0 = Math.min(a.col, td.cellIndex), c1 = Math.max(a.col, td.cellIndex);
+    $$('#m-preview td[data-mci],#m-preview td[data-msi]').forEach(x => { if(mselKind(x)===k && x.parentNode.rowIndex>=r0 && x.parentNode.rowIndex<=r1 && x.cellIndex>=c0 && x.cellIndex<=c1) msel.keys.add(mselKey(x)); });
+  } else {
+    if(!msel.keys.size && msel.anchor && msel.anchor.td && msel.anchor.kind===k && msel.anchor.td.isConnected && (e.ctrlKey || e.metaKey)) msel.keys.add(mselKey(msel.anchor.td));
+    const key = mselKey(td); msel.keys.has(key) ? msel.keys.delete(key) : msel.keys.add(key);
+    msel.anchor = { kind:k, row:td.parentNode.rowIndex, col:td.cellIndex, td };
+  }
+  if(!msel.keys.size) msel.kind = '';
+  mselPaint(); return true;
+}
+/* 選んだマスを月ごとに分ける：{ ym:[{ id|si, day }] } */
+function mselGroups(){
+  const g = {}, base = $('#m-month').value;
+  msel.keys.forEach(k => { const [a, day, wym] = k.split('|'); (g[wym||base] = g[wym||base]||[]).push({ a, day:+day }); });
+  return g;
+}
+function mselRun(make){   /* make(d, list) → jobs。月ごとに入れて、最後に元の月の表に戻す */
+  const back = $('#m-month').value, g = mselGroups(); let n = 0, skip = 0;
+  Object.entries(g).forEach(([ym, list]) => { $('#m-month').value = ym; const d = monthData(); if(!d) return;
+    const days = {}; list.forEach(x => { (days[x.day] = days[x.day]||[]).push(x.a); });
+    const jobs = []; Object.entries(days).forEach(([day, as]) => { const r = monthDayRec(d, +day); if(!r){ skip += as.length; return; } const j = make(d, r, as); if(j) jobs.push({ day:+day, recId:r.id, fn:j }); });
+    if(jobs.length && monthApplyMany(jobs)) n += jobs.length; });
+  $('#m-month').value = back; renderMonth(); mselPaint();
+  toast((n ? n+'日分に入れました' : '変わったところはありません')+(skip ? '（記録の無い日のマス '+skip+'個は飛ばしました）' : ''));
+}
+function mselMenu(e){
+  const cnt = msel.keys.size;
+  if(msel.kind==='mci'){
+    const d0 = monthData(), its = [...new Set([...msel.keys].map(k => k.split('|')[0]))].map(id => d0 && d0.items.find(x => x.id===id)).filter(Boolean);
+    const anyYN = its.some(isYN), anyChk = its.some(isChk);
+    const put = (v, yn) => mselRun((d, r, ids) => y => { let ch = false;
+      ids.forEach(id => { const it = allItems(y.snap).find(x => x.id===id); if(!it || it.kind==='num' || isYN(it)!==yn || itemOff(y, it)) return;
+        const a = (y.ans||{})[id]; if((a&&a.v||'')===v) return; y.ans = y.ans||{};
+        if(v) y.ans[id] = Object.assign({}, a, { v }); else if(a && a.note) y.ans[id] = { note:a.note }; else delete y.ans[id]; ch = true; });
+      return ch; });
+    const list = [];
+    if(anyChk) list.push({ label:'○ 良（'+cnt+'マス）', fn:() => put('良', false) }, { label:'× 否', fn:() => put('否', false) }, { label:'－ 該当なし', fn:() => put('－', false) });
+    if(anyYN){ if(list.length) list.push('-'); list.push({ label:'有（あり）', fn:() => put('あり', true) }, { label:'無（なし）', fn:() => put('なし', true) }); }
+    list.push('-', { label:'空欄にする', danger:true, fn:() => { put('', false); } }, { label:'選択を外す', fn:mselClear });
+    ctxMenu(e.clientX, e.clientY, list); return;
+  }
+  const d0 = monthData(), si0 = +[...msel.keys][0].split('|')[0].slice(1), role = d0.t.signers[si0];
+  const put = v => mselRun((d, r, sis) => y => { y.signs = y.signs||[]; return sis.map(a => setSign(y.signs, +a.slice(1), d.t.signers[+a.slice(1)], v)).some(Boolean); });
+  const list = candidates(signKind(role, si0)).slice(0, 12).map(n => ({ label:'印を押す：'+n+'（'+cnt+'マス）', fn:() => put(ST+n) }));
+  list.push({ label:'ほかの人の印を押す…', fn:() => pickText(role+'　'+cnt+'マス', signKind(role, si0), '', v => { if(v) put(ST+v); }, false) });
+  list.push('-', { label:'印を消す（空欄にする）', danger:true, fn:() => put('') }, { label:'選択を外す', fn:mselClear });
+  ctxMenu(e.clientX, e.clientY, list);
+}
+['#m-month','#m-site','#m-tpl','#m-shift','#m-target','#m-variant'].forEach(x => $(x).addEventListener('change', mselClear));
+$('#m-preview').addEventListener('mousedown', e => { if(e.shiftKey && e.target.closest('td[data-mci],td[data-msi]')) e.preventDefault(); });   /* Shift で文字が選ばれないように */
 $('#m-preview').addEventListener('click', e => {
   if(e.target.closest('.mtedit')) return;
+  { const td = e.target.closest('td[data-mci],td[data-msi]');
+    if(td && (e.ctrlKey || e.metaKey || e.shiftKey)){ e.preventDefault(); mselClick(e, td); return; }
+    if(td){ msel.anchor = { kind:mselKind(td), row:td.parentNode.rowIndex, col:td.cellIndex, td }; if(msel.keys.size) mselClear(); msel.anchor = { kind:mselKind(td), row:td.parentNode.rowIndex, col:td.cellIndex, td }; } }
   const wy = e.target.closest('[data-wym]'); if(wy) $('#m-month').value = wy.dataset.wym;   /* 週間表のマス：その日の月で記録を探す */
   const mc = e.target.closest('[data-mci]'); if(mc){ monthCellCycle(mc); return; }
   const ms = e.target.closest('[data-msi]'); if(ms){ monthSignClick(ms); return; }
