@@ -621,6 +621,8 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 .lkwhen,.lkdo{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .lkrow select,.lkrow input{width:auto;max-width:100%;padding:4px 6px;min-height:0}
 .lkwhen input{flex:1;min-width:9em}.lkdo select{flex:0 1 auto}.lkdo [data-lkdel]{margin-left:auto}
+.today h3{font-size:14px;margin:0 0 6px}.today .trow{display:grid;grid-template-columns:5.5em 1fr;gap:6px;align-items:start;margin:4px 0}
+.today .trow b{font-size:12px;color:var(--muted,#666);padding-top:5px}.today .chips{margin:0}
 .lkst{font-size:12px;margin:2px 0 6px}.lkst>div{display:flex;gap:8px}.lkst b{min-width:6em}
 .lkfacts>div{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:3px 0}.lkfacts b{font-size:12px;min-width:6em}
 </style>
@@ -865,7 +867,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <script src="vendor/msal-browser-4.30.0.min.js"></script>
 <script>
 'use strict';
-const BUILD = '2026-12-29 14:59:24';   /* build.py が作った日時を入れる */
+const BUILD = '2026-12-29 15:02:30';   /* build.py が作った日時を入れる */
 const APP_VER = 'Vr012';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
 /* build.py が 共通マスタ（現場・作業員・機械）で置き換える。公開用にビルドすると null */
 const EMBED = null;
@@ -1660,6 +1662,46 @@ function linkFacts(site, date, shift){
   }
   return (linkMemo[key] = out);
 }
+/* その日・その昼夜に現場に出ている人（配置表）：{ ver, boss:[担当], staff:[社員], workers:[作業員], subs:[{業者, 員数, 作業}] } */
+function linkPeople(site, date, shift){
+  const L = linkOf(site); if(!L || !L.kotei) return null;
+  const hd = linkCache().haichi[date]; if(!hd) return null;
+  const K = L.kotei, names = [K.abbr, K.name].filter(Boolean), mine = x => sameCode(x.現場コード, K.code) || names.some(n => n && (x.現場名||'').includes(n));
+  const out = { ver:hd.版||'', boss:[], staff:[], workers:[], subs:[], work:[] }, add = (a, v) => { v = String(v||'').trim(); if(v && !a.includes(v)) a.push(v); };
+  (hd.現場||[]).filter(x => mine(x) && (/夜/.test(x.区分||'') ? '夜' : '昼')===shift).forEach(x => {
+    add(out.boss, x.担当); add(out.work, x.作業内容);
+    (x.作業員||[]).forEach(p => { if(p && typeof p==='object' && p.n) add(p.s ? out.staff : out.workers, p.n); });
+  });
+  (hd.外注||[]).filter(x => mine(x) && (/夜/.test(x.昼夜||'') ? '夜' : '昼')===shift).forEach(x => out.subs.push({ 業者:x.業者||'外注', 員数:x.員数||'', 作業:x.作業内容||'' }));
+  return out.boss.length || out.staff.length || out.workers.length || out.subs.length || out.work.length ? out : null;
+}
+/* 点検画面の「この日の現場」：作業内容・使っている機械・現場に出ている人（工程表・配置表・機械稼働表。日報・日誌もあれば足す） */
+function todayCardHtml(r){
+  if(!r.site) return '';
+  const fs = linkFacts(r.site, r.date, r.shift), pp = linkPeople(r.site, r.date, r.shift), np = nippouFor(r.date, r.site, r.shift), nd = nisshiFor(r.date, r.site, r.shift);
+  const work = [], mach = [], add = (a, v, note) => { v = String(v||'').trim(); if(v && !a.some(x => x.v===v)) a.push({ v, note:note||'' }); };
+  fs.filter(x => x.src==='工程').forEach(x => add(work, x.text, '工程'));
+  fs.filter(x => x.src==='配置表').forEach(x => add(work, x.text, '配置表'));
+  if(nd) nd.works.forEach(w => add(work, w, '日誌'));
+  fs.filter(x => x.src==='機械').forEach(x => add(mach, x.text));
+  if(np) (np.equips||[]).forEach(q => add(mach, (q.name+' '+(q.spec||'')).trim()));
+  if(nd) nd.machines.filter(m => m.cls!=='hoan').forEach(m => add(mach, m.label));
+  const staff = pp ? pp.staff.slice() : [], workers = pp ? pp.workers.slice() : [];
+  if(np) (np.workers||[]).forEach(w => { if(w.name && !staff.includes(w.name) && !workers.includes(w.name)) workers.push(w.name); });
+  if(!work.length && !mach.length && !staff.length && !workers.length && !(pp && (pp.boss.length || pp.subs.length))){
+    return linkOf(r.site) ? '<div class="card today" id="f-today"><h3>この日の現場</h3><p class="muted" style="margin:0">'+esc(r.date.slice(5).replace('-','/'))+' '+esc(r.shift)+'勤の工程・配置表・機械はありません。</p></div>' : '';
+  }
+  const chips = (a, cls) => '<div class="chips">'+a.map(x => '<span class="chip'+(cls?' '+cls:'')+'" style="cursor:default">'+esc(typeof x==='string' ? x : x.v)+(x.note ? '<small> '+esc(x.note)+'</small>' : '')+'</span>').join('')+'</div>';
+  const row = (lab, body) => '<div class="trow"><b>'+lab+'</b>'+body+'</div>';
+  let h = '<div class="card today" id="f-today"><h3>この日の現場<small class="muted">　'+esc(r.date.slice(5).replace('-','/'))+' '+esc(r.shift)+'勤'+(pp && pp.ver ? '・配置表は'+esc(pp.ver) : '')+'</small></h3>';
+  if(work.length) h += row('作業内容', chips(work));
+  if(mach.length) h += row('使用機械', chips(mach));
+  if(pp && pp.boss.length) h += row('担当', chips(pp.boss));
+  if(staff.length) h += row('社員', chips(staff));
+  if(workers.length) h += row('作業員', chips(workers));
+  if(pp && pp.subs.length) h += row('外注', chips(pp.subs.map(x => ({ v:x.業者+(x.員数 ? ' '+x.員数+'名' : ''), note:x.作業 }))));
+  return h + '</div>';
+}
 /* 内容を、工事日誌と同じ形にする（日誌が無い日も、点検表の示し・方式・対象の機械を同じ決まりで出す） */
 function factsNisshi(fs){
   if(!fs.length) return null;
@@ -1733,14 +1775,17 @@ async function haichiDay(date, force){
   const r = pick('確定') || pick('予定'), D = r && (r.data || r);
   return D && (D.現場 || D.外注) ? { ...D, 版:pick('確定') ? '確定' : '予定' } : null;
 }
-/* 日常点検に残すのは、現場名・コード・区分・作業内容・人数だけ（名前は残さない） */
-const haichiSlim = h => ({ 版:h.版, 現場:(h.現場||[]).map(x => ({ 現場名:x.現場名, 現場コード:x.現場コード, 区分:x.区分, 作業内容:x.作業内容, 作業員:(x.作業員||[]).map(() => 1) })),
+/* 日常点検に残すのは、現場名・コード・区分・作業内容・担当・作業員（名前と社員の印）。点検画面に「現場に出ている人」として出す（2026-12-29 ユーザー要望） */
+const haichiSlim = h => ({ 版:h.版, 現場:(h.現場||[]).map(x => ({ 現場名:x.現場名, 現場コード:x.現場コード, 区分:x.区分, 作業内容:x.作業内容, 担当:x.担当||'', 担当が行った:!!x.担当が行った,
+    作業員:(x.作業員||[]).map(p => ({ n:String((p && (p.氏名 || p.記載)) || '').trim(), s:!!(p && p.社員) })).filter(p => p.n) })),
   外注:(h.外注||[]).map(x => ({ 現場名:x.現場名, 現場コード:x.現場コード, 昼夜:x.昼夜, 業者:x.業者, 員数:x.員数, 作業内容:x.作業内容 })) });
 /* その現場の工程・機械・配置表（その日の前後）を読む。10分に1回まで（force で今すぐ） */
 async function linkRefresh(site, date, force){
   const L = linkOf(site); if(!L || !L.kotei || !cloudUser() || linkBusy[site]) return false;
   const C = linkCache(), now = Date.now(), at = C.at[site] || 0;
-  if(!force && now - at < 10*60*1000 && C.haichi[date] !== undefined) return false;
+  /* 前の版で読んだ配置表（人数だけで名前が無い）は読み直す */
+  const hv = C.haichi[date], stale = !!hv && (hv.現場||[]).some(x => (x.作業員||[]).some(p => typeof p!=='object'));
+  if(!force && !stale && now - at < 10*60*1000 && C.haichi[date] !== undefined) return false;
   linkBusy[site] = 1;
   try{
     /* 表ごとに、読めたか・読めなかった理由を残す（連動の画面に出す。2026-12-29 何も出ないとき、読めないのか無いのか分からなかった） */
@@ -3592,7 +3637,8 @@ function renderForm(){
   }
   h += '<div><label>使用場所</label>'+pkField('usePlace', 'data-f="usePlace"', r.usePlace, '例：作業ヤード', '使用場所')+'</div>';
   if(!s.multi) h += vh;
-  h += '</div></div></div><div class="fmain">';
+  h += '</div></div>'+todayCardHtml(r)+'</div><div class="fmain">';
+  if(r.site && linkOf(r.site)) linkRefresh(r.site, r.date).then(ok => { const el = $('#f-today'); if(ok && view==='form' && cur===r){ const x = todayCardHtml(r); if(el) el.outerHTML = x || ''; else if(x) $('.finfo')?.insertAdjacentHTML('beforeend', x); } });
   const customized = t && (Object.hasOwn(sectionSettings(r.site),t.id) || s.siteChecklist);
   const different = customized && r.id && JSON.stringify(effectiveSections(t,r.site,r.variant))!==JSON.stringify(s.sections);
   h += siteCheckActions(r.site,t,different);
