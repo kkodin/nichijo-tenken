@@ -621,6 +621,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 .lkwhen,.lkdo{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .lkrow select,.lkrow input{width:auto;max-width:100%;padding:4px 6px;min-height:0}
 .lkwhen input{flex:1;min-width:9em}.lkdo select{flex:0 1 auto}.lkdo [data-lkdel]{margin-left:auto}
+.lkst{font-size:12px;margin:2px 0 6px}.lkst>div{display:flex;gap:8px}.lkst b{min-width:6em}
 .lkfacts>div{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:3px 0}.lkfacts b{font-size:12px;min-width:6em}
 </style>
 <style id="pagestyle">@page{size:A4 portrait;margin:12mm}</style>
@@ -864,7 +865,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <script src="vendor/msal-browser-4.30.0.min.js"></script>
 <script>
 'use strict';
-const BUILD = '2026-12-29 14:53:05';   /* build.py が作った日時を入れる */
+const BUILD = '2026-12-29 14:59:24';   /* build.py が作った日時を入れる */
 const APP_VER = 'Vr012';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
 /* build.py が 共通マスタ（現場・作業員・機械）で置き換える。公開用にビルドすると null */
 const EMBED = null;
@@ -1742,12 +1743,24 @@ async function linkRefresh(site, date, force){
   if(!force && now - at < 10*60*1000 && C.haichi[date] !== undefined) return false;
   linkBusy[site] = 1;
   try{
-    const d = await kReadByName(KOTEI_SRC.kotei, L.kotei.file || ('現場_'+L.kotei.id+'.json')); if(d) C.kotei[L.kotei.id] = d;
-    if(force || now - (C.at.kikai||0) > 10*60*1000){ const k = await kReadByName(KOTEI_SRC.kikai, '稼働データ.json'); if(k && Array.isArray(k.予約)) { C.kikai = { 機械:k.機械||[], 現場:k.現場||[], 予約:k.予約 }; C.at.kikai = now; } }
+    /* 表ごとに、読めたか・読めなかった理由を残す（連動の画面に出す。2026-12-29 何も出ないとき、読めないのか無いのか分からなかった） */
+    const st = C.st = C.st || {}, hm = () => nowHM();
+    try{ const d = await kReadByName(KOTEI_SRC.kotei, L.kotei.file || ('現場_'+L.kotei.id+'.json'));
+      if(d){ C.kotei[L.kotei.id] = d; st.工程 = { ok:1, msg:hm()+' に読みました（工程 '+(d.バー||[]).length+'本）' }; } else st.工程 = { ok:0, msg:'工程表のファイルが見つかりません' }; }
+    catch(e){ st.工程 = { ok:0, msg:'読めません：'+e.message }; }
+    if(force || now - (C.at.kikai||0) > 10*60*1000){
+      try{ const k = await kReadByName(KOTEI_SRC.kikai, '稼働データ.json');
+        if(k && Array.isArray(k.予約)){ C.kikai = { 機械:k.機械||[], 現場:k.現場||[], 予約:k.予約 }; C.at.kikai = now;
+          const K = L.kotei, n = k.予約.filter(r => (k.現場||[]).some(x => x.名前===r.現場 && (sameCode(x.コード, K.code) || x.名前===K.abbr || x.名前===K.name))).length;
+          st.機械 = { ok:1, msg:hm()+' に読みました（この現場の予約 '+n+'件）' }; }
+        else st.機械 = { ok:0, msg:'稼働データ.json が見つかりません' }; }
+      catch(e){ st.機械 = { ok:0, msg:'読めません：'+e.message }; }
+    }
     /* 配置表：OneDrive の 配置表データ には日ごとのファイルは無く、年ごとの 2026.js（配置表データを作る.bat が作る）と
        追加分.js（Excelに出力した日）がある（2026-12-29 試して何も出なかった）。中身は 配置表入力の read_haichi の形 */
-    try{ const h = await haichiDay(date, force); C.haichi[date] = h ? haichiSlim(h) : null; }
-    catch(e){ console.warn('配置表を読めませんでした', e); C.lastErr = '配置表を読めませんでした：'+e.message; }
+    try{ const h = await haichiDay(date, force); C.haichi[date] = h ? haichiSlim(h) : null;
+      C.st.配置表 = { ok:1, msg:nowHM()+' に読みました（'+linkMD(date)+' は'+(h ? h.版+'表あり' : '配置表なし')+'）' }; }
+    catch(e){ console.warn('配置表を読めませんでした', e); C.lastErr = '配置表を読めませんでした：'+e.message; C.st.配置表 = { ok:0, msg:'読めません：'+e.message }; }
     /* 配置表は2週間分だけ残す */
     Object.keys(C.haichi).sort().slice(0, -14).forEach(k => delete C.haichi[k]);
     C.at[site] = now; linkTouch(); save(); return true;
@@ -1789,8 +1802,12 @@ function readLinkRow(row){
   const v = k => { const e = row.querySelector('[data-k="'+k+'"]'); return e ? e.value.trim() : ''; };
   return { word:v('word'), src:v('src')||'all', act:v('act')||'on', tpl:v('tpl'), item:v('item'), val:v('val')||'あり' };
 }
-function factsHtml(fs){
-  if(!fs.length) return '<p class="muted">この日・この昼夜の内容はありません（工程・機械・配置表に、この現場の分が無いか、まだ読んでいません）。</p>';
+function linkStHtml(){
+  const st = linkCache().st || {};
+  return '<div class="lkst">'+LINK_SRCS.map(src => { const x = st[src]; return '<div><b>'+(src==='工程' ? '工程表' : src==='機械' ? '機械稼働表' : '配置表')+'</b><span style="color:'+(x ? (x.ok ? 'var(--ok,#1a7f37)' : 'var(--ng,#c62828)') : 'var(--muted,#888)')+'">'+esc(x ? x.msg : 'まだ読んでいません（「読み直す」）')+'</span></div>'; }).join('')+'</div>';
+}
+function factsHtml(fs, other){
+  if(!fs.length) return '<p class="muted">この日・この昼夜の内容はありません'+(other ? '（'+esc(other)+'勤にはあります。昼夜を切り替えてください）' : '（工程・機械・配置表に、この現場の分がありません）')+'。</p>';
   return '<div class="lkfacts">'+LINK_SRCS.map(src => { const a = fs.filter(x => x.src===src); return a.length ? '<div><b>'+(src==='工程' ? '工程表' : src==='機械' ? '機械稼働表' : '配置表')+'</b>'+a.map(x => '<span class="chip" style="cursor:default">'+esc(x.text)+(x.note ? '<small> '+esc(x.note)+'</small>' : '')+'</span>').join('')+'</div>' : ''; }).join('')+'</div>';
 }
 function linkWin(site, onSave){
@@ -1803,7 +1820,7 @@ function linkWin(site, onSave){
     '<p class="muted">工事総合管理の <b>全体工程表・自社機械稼働表・配置表</b> を読んで（書きません）、その日の点検を決めます。きまりは、その日の「点検する」をまだ選んでいないときだけ効きます。答えは空の所だけに入り、「〜と連動」と出ます。○（良）は自動では入りません。</p>'
     + '<label>工程表の現場<div style="display:flex;gap:6px"><select data-lk-site style="flex:1">'+listOpts()+'</select><button type="button" class="btn sm" data-lk-list>一覧を読む</button></div></label>'
     + '<div class="muted" data-lk-info style="margin:4px 0 10px">'+(kotei ? '工事コード '+esc(kotei.code||'（なし）')+'　機械・配置表はこのコード（無ければ現場名）で合わせます' : (cloudUser() ? '「一覧を読む」で工程表の現場を選んでください' : '会社の OneDrive にサインインすると選べます（設定タブ）'))+'</div>'
-    + '<h2 style="font-size:14px;margin:12px 0 4px">'+esc(c.date.slice(5).replace('-','/'))+' '+esc(c.shift)+'の内容 <button type="button" class="btn sm" data-lk-reload>読み直す</button></h2><div data-lk-facts>'+factsHtml(linkFacts(site, c.date, c.shift))+'</div>'
+    + '<h2 style="font-size:14px;margin:12px 0 4px">'+esc(c.date.slice(5).replace('-','/'))+' '+esc(c.shift)+'の内容 <button type="button" class="btn sm" data-lk-reload>読み直す</button></h2><div data-lk-st>'+linkStHtml()+'</div><div data-lk-facts>'+factsHtml(linkFacts(site, c.date, c.shift), linkFacts(site, c.date, c.shift==='昼' ? '夜' : '昼').length ? (c.shift==='昼' ? '夜' : '昼') : '')+'</div>'
     + '<h2 style="font-size:14px;margin:14px 0 4px">連動のきまり</h2><p class="muted" style="margin:0 0 6px">言葉は「、」で区切ると、どれか1つで当たります。今までの自動の判断（立坑なら地山（立坑）、ラフタならラフタ点検など）は、きまりが無くても工程・配置表・機械から行います。</p>'
     + '<div data-lk-rules>'+(L0.rules||[]).map(r => linkRowHtml(site, r)).join('')+'</div><button type="button" class="btn sm" data-lk-add>＋ きまりを足す</button>',
     width:560, buttons:[{ label:'保存する', pri:true, fn:() => {
@@ -1814,7 +1831,7 @@ function linkWin(site, onSave){
       linkTouch(); save(); cloudSoon(); toast('連動の設定を保存しました（きまり '+rules.length+'件）'); w.close(); if(onSave) onSave();
       if(kotei) linkRefresh(site, c.date, true).then(ok => { if(ok && onSave) onSave(); });
     } }, { label:'閉じる' }] });
-  const facts = () => { w.body.querySelector('[data-lk-facts]').innerHTML = factsHtml(kotei ? (() => { const keep = db.siteLink; db.siteLink = { ...keep, [site]:{ kotei, rules:[] } }; linkTouch(); const f = linkFacts(site, c.date, c.shift); db.siteLink = keep; linkTouch(); return f; })() : []); };
+  const facts = () => { w.body.querySelector('[data-lk-st]').innerHTML = linkStHtml(); w.body.querySelector('[data-lk-facts]').innerHTML = factsHtml(kotei ? (() => { const keep = db.siteLink; db.siteLink = { ...keep, [site]:{ kotei, rules:[] } }; linkTouch(); const f = linkFacts(site, c.date, c.shift); db.siteLink = keep; linkTouch(); return f; })() : []); };
   w.body.onchange = e => {
     const sel = e.target.closest('[data-lk-site]');
     if(sel){ const x = C.list.find(y => y.id===sel.value); kotei = x ? { id:x.id, file:x.file, name:x.name, abbr:x.abbr, code:x.code } : null;
@@ -3219,10 +3236,11 @@ function renderHome(){
   else {
     if(np) lines.push('日報：作業員 '+(np.workers||[]).length+'名・使用機材 '+(np.equips||[]).length+'台');
     if(nd) lines.push('工事日誌：'+nisshiSummary(nd));
+    if(!lf.length && linkOf(c.site) && linkFacts(c.site, c.date, c.shift==='昼' ? '夜' : '昼').length) lines.push('工程・機械・配置表は'+(c.shift==='昼' ? '夜' : '昼')+'勤にあります（昼夜を切り替えてください）');
     LINK_SRCS.forEach(src => { const a = lf.filter(x => x.src===src); if(a.length) lines.push((src==='工程' ? '工程表' : src==='機械' ? '機械稼働表' : '配置表')+'：'+a.map(x => x.text).join('・')); });
     const o = nd ? null : nisshiOtherShift(c.date, c.site, c.shift);
     if(o) lines.push('工事日誌は'+o.shift+'勤の記録があります（昼夜を切り替えてください）');
-    if(!np && !nd && !o && !lf.length) lines.push('この日の日報・工事日誌・工程はありません'+(linkOf(c.site) ? '' : '（「工程・配置表と連動」で工程表の現場を選べます）'));
+    if(!np && !nd && !o && !lf.length && !lines.length) lines.push('この日の日報・工事日誌・工程はありません'+(linkOf(c.site) ? '' : '（「工程・配置表と連動」で工程表の現場を選べます）'));
   }
   $('#h-nippou').innerHTML = lines.map(esc).join('<br>');
   if(nd && nd.crew.length) $('#h-nippou').innerHTML += '<div class="chips">'+nd.crew.map(x => '<span class="chip" style="cursor:default">'+esc(x.role)+' '+x.n+'名</span>').join('')+'</div>';
