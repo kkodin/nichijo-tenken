@@ -117,6 +117,11 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent-w);border
 /* 未記入の項目は赤字・太字 */
 .item.blank .itxt{color:var(--ng);font-weight:700}
 .item.off{opacity:.45}
+.item.sub{margin-left:22px;border-left:3px solid var(--accent-w)}
+.seg button.on[data-v="あり"]{background:var(--accent);color:#fff;border-color:var(--accent)}
+.seg button.on[data-v="なし"]{background:var(--na);color:#fff;border-color:var(--na)}
+.item.yn .seg button{min-width:58px}
+.lsrc{color:var(--accent)!important}
 .heatchk{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:14px;color:var(--ink);margin:0 0 6px;padding:6px 8px;background:var(--warn-w);border-radius:6px}
 .heatchk input{width:20px;height:20px;margin:0}
 .inote{margin-top:6px}
@@ -854,7 +859,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <script src="vendor/msal-browser-4.30.0.min.js"></script>
 <script>
 'use strict';
-const BUILD = '2026-12-29 11:23:35';   /* build.py が作った日時を入れる */
+const BUILD = '2026-12-29 11:49:35';   /* build.py が作った日時を入れる */
 const APP_VER = 'Vr012';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
 /* build.py が 共通マスタ（現場・作業員・機械）で置き換える。公開用にビルドすると null */
 const EMBED = null;
@@ -896,14 +901,19 @@ function readJsonFile(input, cb){
    項目idは通し番号（id-1, id-2…）。あとから足す区分は接頭辞を付けて別の番号にする（id-cs1…）。
    通し番号をずらすと、端末に保存済みの点検表と id がぶつかるため（→ load の mergeStd） */
 function T(id, name, opt, secs){
-  let n = 0;
-  return Object.assign({ id, name, target:'none', law:'', signers:['点検者','確認者'], measure:null }, opt, {
+  let n = 0; const keys = {};
+  const t = Object.assign({ id, name, target:'none', law:'', signers:['点検者','確認者'], measure:null }, opt, {
     sections: secs.map(s => { let k = 0; return Object.assign(s[2] ? { only:s[2] } : {}, { title:s[0], items:s[1].map(x => {
       const it = typeof x==='string' ? {text:x, kind:'check'} : Object.assign({kind:'num'}, x);
-      it.id = s[3] ? id+'-'+s[3]+(++k) : id+'-'+(++n); return it;
+      it.id = s[3] ? id+'-'+s[3]+(++k) : id+'-'+(++n); if(it.key) keys[it.key] = it.id; return it;
     }) }); })
   });
+  /* 分かれる項目（2026-12-29）：kind:'yn'（あり／なし）の項目に key を付け、子の項目は when:key。「あり」のときだけ子が出る */
+  t.sections.forEach(sc => sc.items.forEach(it => { if(it.when && keys[it.when]) it.when = keys[it.when]; delete it.key; }));
+  return t;
 }
+const YN = (text, key) => ({ text, kind:'yn', key });
+const WHEN = (text, key) => ({ text, kind:'check', when:key });
 const KIKAI_GEN = '設備一般（ポンプ・推進・揚重）';
 const STD_TPLS = [
   T('kaishi', '作業開始前点検（現場）', { law:'作業開始前・毎日', signers:['点検者','職長・確認者','元請・確認者'] }, [
@@ -1028,7 +1038,7 @@ const STD_TPLS = [
 ];
 /* 2026-12-29：「地山」を 地山（開削）・地山（立坑） の2つの大分類に分け、土留の方式を小分類のタブに。覆工板を大分類に足した */
 const GROUPS = {
-  kaishi:'作業開始前', ground_open:'地山（開削）', ground_shaft:'地山（立坑）', shoring:'土止め支保工', fukkou:'覆工板', gas:'酸素・ガス',
+  kaishi:'作業開始前', ground_open:'地山（開削・切土）', ground_shaft:'地山（立坑）', shoring:'土止め支保工', suishin:'推進工', fukkou:'覆工板', gas:'酸素・ガス',
   juki:'重機', vehicle:'車両', crane:'クレーン', tamakake:'玉掛用具',
   denki:'電気', kikai:'機械', hosou:'舗装', other:'その他'
 };
@@ -1109,6 +1119,80 @@ STD_TPLS.push(T('fukkou_round', '円形覆工板点検', { target:'place', targe
   ['円形覆工板', ['円形覆工板のがたつき・浮き・段差','受け枠（受け台）へのかかり・ずれ','覆工板・受け枠の損傷・変形・き裂','表面の滑り止めの摩耗','固定ボルト・ずれ止めの緩み・外れ']],
   ['受け枠・周囲', ['受け枠（受け台）の沈下・傾き','受け枠まわりの舗装・すりつけの状態','雨水の流入・排水','表示（耐荷重）・保安施設','開け閉めのとき：吊り具・吊り金具の損傷・開口部の転落防止']]
 ]));
+/* ============================================================
+   地山の点検を作り直した（2026-12-29 ユーザー要望）
+   ・地山の点検に土留めは入れない（土止め支保工の点検が別にある）
+   ・湧水が「あり」のときだけ、地下水の項目が出る
+   ・坑底は地山と分ける。発進・到達設備は推進工の点検へ
+   ・作業開始前点検などと重なる項目（開口部の養生・仮囲い・吊り荷の下）は外し、悪天候・中震の中止基準も外す（別にある）
+   ・雨水対策（シート掛け・排水）は明かり掘り（開削・切土）だけ
+   ============================================================ */
+const groundCore = (k, edge) => ['地山', [
+  '地山は自立しているか（はらみ出し・崩れの兆候がない）',
+  '周辺地盤・道路の沈下・亀裂',
+  '掘削土・資材を'+edge+'付近に置いていないか',
+  '肌落ちはないか（浮石・き裂を含む）',
+  '余掘りしすぎていないか',
+  '土質の変化がある場合、記録しているか',
+  YN('湧水はあるか', k),
+  WHEN('地下水位は設計図書のとおりか', k),
+  WHEN('地下水の処理（水替え・排水）は適切に行われているか', k)
+]];
+STD_TPLS.push(T('gnd_open', '地山点検（開削）', { ...placeOpts, targetPh:'例：開削区間 No.1', group:'ground_open', sub:'開削',
+    law:'安衛則 第355条〜第361条（地山の掘削）　作業開始前' }, [
+  groundCore('wet', '掘削端'),
+  ['素掘り（土留めなし）', [
+    YN('土留めなしで掘削しているか（素掘り）', 'sb'),
+    WHEN('掘削深さが 1.5m 以下か（超えるなら土留めを設ける：建設工事公衆災害防止対策要綱）', 'sb'),
+    WHEN('掘削面の勾配が地山の種類・高さに応じた勾配以下か（安衛則 第356条・第357条）', 'sb'),
+    WHEN('掘削面の上端の浮石・崩れかけた土を取り除いたか', 'sb'),
+    WHEN('掘削面の下で作業する時間を短くしているか', 'sb')
+  ]],
+  ['周辺・安全', ['重機が掘削端に近づきすぎていないか','埋設物（ガス・水道・通信）の防護・吊り防護','掘削箇所周囲の手すり・転落防止','昇降設備（はしご・階段）の固定']],
+  ['雨水対策', ['シート掛けの状態（はがれ・破れ）','排水溝・釜場など雨水の流入対策']]
+]));
+STD_TPLS.push(T('gnd_cut', '地山点検（切土）', { ...placeOpts, targetPh:'例：切土区間 No.1', group:'ground_open', sub:'切土',
+    law:'安衛則 第355条〜第361条（地山の掘削）・斜面崩壊による労働災害の防止対策に関するガイドライン　作業開始前・作業終了時' }, [
+  ['法面・地山', [
+    '地山は自立しているか（法面のはらみ出し・小崩落がない）',
+    '法面のき裂・段差の有無',
+    '浮石・転石・オーバーハングの有無',
+    '切土勾配は計画（地山の種類・高さに応じた勾配）どおりか（安衛則 第356条・第357条）',
+    '余掘りしすぎていないか',
+    '土質・地層の変化がある場合、記録しているか',
+    YN('湧水はあるか', 'wet'),
+    WHEN('湧水の量・濁りが前回から変わっていないか', 'wet'),
+    WHEN('湧水で法面が緩んだり洗掘されたりしていないか', 'wet'),
+    WHEN('地下水の処理（水抜き・排水）は適切に行われているか', 'wet')
+  ]],
+  ['法肩・小段', ['法肩まわりの地盤のき裂・沈下','法肩付近に掘削土・資材・重機を置いていないか','小段の排水・たまり水','落石防護（防護柵・ネット）の状態']],
+  ['雨水対策', ['法肩排水・小段排水の詰まり','シート掛けの状態（はがれ・破れ）','法面の雨裂（ガリ）・洗掘']],
+  ['作業', ['上下作業をしていないか（法面の上と下で同時に作業しない）','重機の作業位置（法肩から離れているか・転落防止）','監視人・合図者の配置']]
+]));
+STD_TPLS.push(T('gnd_shaft', '地山点検（立坑）', { ...placeOpts, targetLabel:'立坑名', targetPh:'例：発進立坑 No.1', group:'ground_shaft', sub:'立坑',
+    law:'安衛則 第355条〜第361条（地山の掘削）　作業開始前' }, [
+  groundCore('wet', '坑口'),
+  ['坑底', ['坑底の盤ぶくれ・ボイリング・ヒービングの兆候','坑底への土砂の流入','床付け面の乱れ・緩み','坑底のたまり水・ぬかるみ（足もとの状態）','坑底の浮石・落下物']],
+  ['立坑まわり', ['昇降設備（はしご・階段・背かご）の固定','換気は確実に行われているか','酸素濃度の測定結果を見やすいところに掲示しているか']]
+]));
+/* 推進工（2026-12-29）：地山（立坑）の「発進・到達設備」をここへ移し、推進工事の一般的な点検で足した */
+STD_TPLS.push(T('suishin', '推進工点検', { ...placeOpts, targetLabel:'立坑・推進区間', targetPh:'例：発進立坑 No.1〜到達立坑 No.2', group:'suishin', sub:'推進工',
+    law:'安衛則（掘削・推進作業）　作業開始前' }, [
+  ['発進設備', ['支圧壁の損傷・変位・き裂','発進架台（推進台）の固定・据付（高さ・方向）','元押しジャッキ・油圧ユニットの作動・油漏れ','押輪・ストラットの損傷・変形','坑口止水器（パッキン）の状態・漏水・滑材の流入','鏡切り部（坑口）の止水・地盤改良の状態']],
+  ['推進中', ['推進力（ジャッキ圧）を記録し、急な変化がないか','方向・高さ（位置）の計測と記録','掘進機の作動・異常音・警報','泥水・滑材プラントの作動・圧力','推進管の継手・損傷','坑内の照明・連絡設備']],
+  ['到達・安全', ['到達坑口の止水・鏡切りの準備','到達立坑の立入規制','非常停止装置の作動']]
+]));
+/* 特殊な土留め工法（2026-12-29）：土止め支保工の大分類に足す。アーバンリング・ケーソンは地山（立坑）から移した */
+const SHORING_SP = [
+  ['urban', 'アーバンリング', ['アーバンリング（セグメント）の変形・損傷・き裂','継手ボルトの緩み・脱落','継目・刃口からの漏水・土砂の流入','圧入装置（ジャッキ・油圧ユニット）の作動・油漏れ','反力（グラウンドアンカー・反力架台）の固定・変位','傾斜計・沈下計の値（立坑の傾き・沈下）の確認','刃口より先に掘り下げていないか（先掘りの禁止）']],
+  ['caisson', 'ケーソン', ['躯体のひび割れ・損傷','傾き（鉛直度）・沈下量の変化（計測値の確認）','刃口まわりの掘削の状態・刃口下の土の状態','湧水・土砂の流入（ボイリングの兆候）','沈下・圧入設備（ジャッキ・反力）の作動']],
+  ['pcaisson', 'ニューマチックケーソン', ['作業室の気圧・送気設備（高圧則）','マンロック・マテリアルロックの状態','作業室・シャフトの照明・連絡設備','刃口まわりの掘削の状態','傾き（鉛直度）・沈下量の変化（計測値の確認）','加圧・減圧の記録・作業時間の管理']],
+  ['smw', 'ソイルセメント壁（SMW）', ['壁面の欠損・はく離・漏水','芯材（H鋼）の変形・露出','腹起し・切梁・火打ちの変形・脱落','ボルト・ブラケットの緩み','切梁の緊圧の状態','壁の背面の沈下・空洞']]
+];
+const SHORING_SP_IDS = SHORING_SP.map(([id]) => 'shoring_'+id);
+for(const [id, label, items] of SHORING_SP) STD_TPLS.push(T('shoring_'+id, '土止め支保工点検（'+label+'）', { ...placeOpts, group:'shoring', sub:label }, [
+  ['支保工の共通点検', ['部材の損傷・変形・腐食','接合部・取付部の緩み・脱落','切梁の緊圧の状態・支柱の沈下']], [label, items]]));
+const NEW_GROUND = ['gnd_open','gnd_cut','gnd_shaft','suishin', ...SHORING_SP_IDS];
 for(const [id, items] of VEHICLES){
   const base = stdTpl('sharyo');
   STD_TPLS.push(T(id, SUB_BY_TPL[id]+' 始業前点検', {
@@ -1127,7 +1211,7 @@ function stdSigners(t){
 }
 STD_TPLS.forEach(t => { t.signers = stdSigners(t); });
 /* 記録があるときだけタブに出す点検表（従来様式・車両共通、方式ごとの点検表ができる前の「地山のみ」） */
-const USED_ONLY = [...LEGACY_GROUND, 'sharyo', 'ground_open', 'ground_shaft'];
+const USED_ONLY = [...LEGACY_GROUND, 'sharyo', 'ground_open', 'ground_shaft', ...GROUND_IDS];   /* 2026-12-29：地山・土留め（方式ごと）も、記録のある現場だけ */
 const subName = t => t.sub || SUB_BY_TPL[t.id] || t.name;
 const groupNames = () => ({ ...GROUPS, ...(db.groups||{}) });
 const isMachine = t => t.target==='machine' || t.id==='kikai' || !!t.equipment;
@@ -1135,7 +1219,7 @@ const isMachine = t => t.target==='machine' || t.id==='kikai' || !!t.equipment;
 const signKind = (role, i) => role.includes('元請') ? 'contractor' : i===0 && !role.includes('確認者') ? 'inspector' : 'reviewer';
 
 /* 使う日だけ付ける点検表。その日に「点検する」にチェックを入れるか、記録を付けるまでは、未点検に数えない（前の日の完了の〇も変わらない） */
-const OPT_TPLS = ['sharyo','rafter','kogata','crawler','tamakake', ...LEGACY_GROUND, ...VEHICLES.map(([id]) => id), ...SHORING_IDS, 'ground_open', 'ground_shaft', ...GROUND_IDS, 'fukkou', 'fukkou_round'];
+const OPT_TPLS = ['sharyo','rafter','kogata','crawler','tamakake', ...LEGACY_GROUND, ...VEHICLES.map(([id]) => id), ...SHORING_IDS, 'ground_open', 'ground_shaft', ...GROUND_IDS, 'fukkou', 'fukkou_round', ...NEW_GROUND];
 const CRANES = ['rafter','kogata','crawler'];
 const TARGET_LABEL = { none:'現場全体', machine:'機械', place:'設備・場所' };
 const targetLabel = t => t.targetLabel || TARGET_LABEL[t.target];
@@ -1175,7 +1259,7 @@ function load(){
 /* 版で増やした標準の点検表・方式・区分・項目を、端末に保存済みの点検表へ足す（1回だけ。d.stdRev で覚える）。
    足すのは MERGE に書いた点検表だけ。区分は見出しで、項目は id で突き合わせ、無いものだけ足す（手で直した文言はそのまま） */
 function mergeStd(d){
-  const STD_REV = 13;   /* 関数の中に置く（load() は const の宣言より先に動くため） */
+  const STD_REV = 14;   /* 関数の中に置く（load() は const の宣言より先に動くため） */
   if((d.stdRev||0) >= STD_REV) return;
   /* 13：どの点検表も署名欄を3つ（stdSigners）。標準の点検表は元請・確認者が無ければ直す。自分で作った点検表は、作ったときの既定（点検者・確認者）のままなら直す */
   if((d.stdRev||0) < 13) d.tpls.forEach(t => {
@@ -1190,7 +1274,8 @@ function mergeStd(d){
   if(k11 && (k11.signers||[]).join()==='点検者,職長・確認者') k11.signers = ['点検者','職長・確認者','元請・確認者'];
   /* 10：地山（開削）・地山（立坑）の方式ごとの点検表と、覆工板を足した */
   const MERGE = { 3:['jiyama_kaisaku','jiyama_tatekou','hosou'], 4:['jiyama_tatekou'], 7:['sharyo','rafter','kogata','crawler','tamakake'], 8:['ground_open','ground_shaft', ...SHORING_IDS, ...VEHICLES.map(([id]) => id)], 9:['kikai'],
-    10:['go_sb','go_yaita','go_sheet','go_panel','go_soldier','gs_liner','gs_sheet','gs_casing','gs_urban','gs_caisson','fukkou','fukkou_round'] };
+    10:['go_sb','go_yaita','go_sheet','go_panel','go_soldier','gs_liner','gs_sheet','gs_casing','gs_urban','gs_caisson','fukkou','fukkou_round'],
+    14:['gnd_open','gnd_cut','gnd_shaft','suishin','shoring_urban','shoring_caisson','shoring_pcaisson','shoring_smw'] };   /* 14：地山の作り直し・推進工・特殊な土留め */
   /* 9：設備一般の「ポンプ・換気」を外し、水中ポンプ・送風機・ボルテックスブロアーに分けた。現場ごとの点検表設定にも新しい区分を足す（記録は保存時の項目のまま） */
   if((d.stdRev||0) < 9){
     const std = STD_TPLS.find(x => x.id==='kikai'), added = ['水中ポンプ','送風機','ボルテックスブロアー'];
@@ -2315,8 +2400,14 @@ function heatDefault(date){
   return a <= b ? (m >= a && m <= b) : (m >= a || m <= b);   /* 11月〜3月のような年またぎにも対応 */
 }
 function heatOn(r){ return r.heatOn != null ? r.heatOn : heatDefault(r.date); }
-function itemOff(r, it){ return (isHeat(it) && !heatOn(r)) || !!(r.site && skipScope(r.site, r.date, r.shift, it.id)); }
+/* あり／なしの項目（kind:'yn'）と、それが「あり」のときだけ出る項目（when） */
+const ANS_SHOW = { '良':'○', '否':'×', '－':'－', 'あり':'有', 'なし':'無' };
+const isYN = it => it.kind==='yn';
+const isChk = it => it.kind!=='num' && it.kind!=='yn';
+const gateOff = (r, it) => !!it.when && ((r.ans||{})[it.when]||{}).v!=='あり';
+function itemOff(r, it){ return gateOff(r, it) || (isHeat(it) && !heatOn(r)) || !!(r.site && skipScope(r.site, r.date, r.shift, it.id)); }
 function offReason(r, it){
+  if(gateOff(r, it)){ const p = allItems(r.snap).find(x => x.id===it.when); return '対象外（「'+(p ? p.text : '')+'」が「あり」のときだけ）'; }
   const sc = r.site ? skipScope(r.site, r.date, r.shift, it.id) : '';
   return sc==='all' ? '不要（この現場）' : sc==='day' ? '不要（この日）' : '対象外（熱中症対策の期間外・チェックなし）';
 }
@@ -3023,8 +3114,27 @@ function makeRecord(tplId, c){
           heatOn: heatDefault(c.date), heatManual:false, ans:{}, nums:{}, numSrc:{}, rows:[], remarks:'', signs:snap.signers.map((role,i) => ({ role, name: i===0 ? (c.insp||'') : '', img:'' })), snap };
   if(fields) Object.assign(r, { machineName:fields.machineName, capacity:fields.capacity, lno:fields.lno||'' });
   r.usePlace = (known && known.usePlace)||'';
+  linkFill(r);
   const keep = cur; cur = r; autoWbgt(); cur = keep;
   return r;
+}
+/* 連動する項目（2026-12-29 ユーザー要望「同じ項目、似た項目は連動してチェック」）。同じ組の項目は、
+   同じ日・同じ現場・同じ昼夜で、先に付けたほかの点検表の答えを、新しく付けるときに入れておく（あとで直せる） */
+const LINKS = [
+  ['昇降設備', ['通路・昇降設備の確保','昇降設備（はしご・階段）の固定','昇降設備（はしご・階段・背かご）の固定']],
+  ['開口部', ['開口部・端部の手すり・養生','掘削箇所周囲の手すり・転落防止']],
+  ['埋設物', ['埋設物・架空線の表示','埋設物（ガス・水道・通信）の防護・吊り防護']]
+];
+const LINK_OF = Object.fromEntries(LINKS.flatMap(([k, l]) => l.map(x => [x.replace(/\s/g,''), k])));
+const linkKey = it => LINK_OF[(it.text||'').replace(/\s/g,'')] || '';
+function linkFill(r){
+  const others = db.records.filter(x => x.date===r.date && x.site===r.site && x.shift===r.shift && x.tplId!==r.tplId);
+  if(!others.length) return;
+  allItems(r.snap).forEach(it => {
+    const k = linkKey(it); if(!k || it.kind==='num' || (r.ans[it.id]||{}).v) return;
+    for(const o of others){ const oi = allItems(o.snap).find(y => y.kind===it.kind && linkKey(y)===k), a = oi && (o.ans||{})[oi.id];
+      if(a && a.v){ r.ans[it.id] = { v:a.v, note:a.note||'', src:tabName(tplById(o.tplId)||o.snap) }; return; } }
+  });
 }
 let formBack = 'home';   /* 点検画面を閉じたときに戻る所（月間表から開いたら月間表） */
 function openRecord(id, back){
@@ -3377,6 +3487,13 @@ $('#v-form').addEventListener('dblclick', e => {
 const numBtn = (attr, v, unit) => '<button type="button" class="numbtn'+(v===''||v==null?' none':'')+'" '+attr+'>'+(v===''||v==null ? '押して選ぶ' : esc(fmtNum(v, unit)))+'</button>';
 function itemHtml(it){
   const r = cur;
+  if(gateOff(r, it)) return '<div class="item hide" data-item="'+it.id+'"></div>';   /* 「あり」になったら出る */
+  const sub = it.when ? ' sub' : '';
+  if(isYN(it)){
+    const a = (r.ans||{})[it.id] || {};
+    return '<div class="item yn'+(!a.v?' blank':'')+'" data-item="'+it.id+'"><div class="irow">'+idelBtn(it)+'<div class="itxt" title="ダブルクリックで文言を直す">'+esc(it.text)+'<small>「あり」なら下に項目が出ます</small></div>'+iskipBtn(it)+'<div class="seg">'
+      + ['あり','なし'].map(v => '<button data-ans="'+it.id+'" data-v="'+v+'"'+(a.v===v?' class="on"':'')+'>'+v+'</button>').join('')+'</div></div></div>';
+  }
   if(itemOff(r, it)){
     const sc = r.site ? skipScope(r.site, r.date, r.shift, it.id) : '';
     return '<div class="item off" data-item="'+it.id+'"><div class="irow"><div class="itxt">'+esc(it.text)+'<small>'+esc(offReason(r, it))+'</small></div>'
@@ -3384,12 +3501,12 @@ function itemHtml(it){
   }
   if(it.kind==='num'){
     const v = (r.nums||{})[it.id] ?? '', j = judgeNum(v, it);
-    return '<div class="item'+(j==='NG'?' ng':'')+(v===''?' blank':'')+'" data-item="'+it.id+'"><div class="irow">'+idelBtn(it)+'<div class="itxt" title="ダブルクリックで文言を直す">'+esc(it.text)+'<small>'+esc(limitText(it))+(it.warnMax!=null&&it.warnMax!==''?'（'+it.warnMax+'超で注意）':'')+(it.warnMin!=null&&it.warnMin!==''?'（'+it.warnMin+'未満で注意）':'')+'</small></div>'
+    return '<div class="item'+sub+(j==='NG'?' ng':'')+(v===''?' blank':'')+'" data-item="'+it.id+'"><div class="irow">'+idelBtn(it)+'<div class="itxt" title="ダブルクリックで文言を直す">'+esc(it.text)+'<small>'+esc(limitText(it))+(it.warnMax!=null&&it.warnMax!==''?'（'+it.warnMax+'超で注意）':'')+(it.warnMin!=null&&it.warnMin!==''?'（'+it.warnMin+'未満で注意）':'')+'</small></div>'
       + iskipBtn(it)+numBtn('data-wnum="'+it.id+'"', v, it.unit)+'</div>'
       + '<div class="muted" data-judge="'+it.id+'">'+judgeBadge(j)+(isWbgt(it) ? wbgtInfoHtml(it) : '')+'</div></div>';
   }
   const a = (r.ans||{})[it.id] || {};
-  return '<div class="item'+(a.v==='否'?' ng':'')+(!a.v?' blank':'')+'" data-item="'+it.id+'"><div class="irow">'+idelBtn(it)+'<div class="itxt" title="ダブルクリックで文言を直す">'+esc(it.text)+'</div>'+iskipBtn(it)+'<div class="seg">'
+  return '<div class="item'+sub+(a.v==='否'?' ng':'')+(!a.v?' blank':'')+'" data-item="'+it.id+'"><div class="irow">'+idelBtn(it)+'<div class="itxt" title="ダブルクリックで文言を直す">'+esc(it.text)+(a.src ? '<small class="lsrc">「'+esc(a.src)+'」と連動</small>' : '')+'</div>'+iskipBtn(it)+'<div class="seg">'
     + ['良','否','－'].map(v => '<button data-ans="'+it.id+'" data-v="'+v+'"'+(a.v===v?' class="on"':'')+'>'+(v==='良'?'○':v==='否'?'×':'－')+'</button>').join('')
     + '</div></div><input class="inote'+(a.v==='否'||a.note?'':' hide')+'" data-note="'+it.id+'" placeholder="不具合の内容・処置" value="'+esc(a.note||'')+'"></div>';
 }
@@ -3538,13 +3655,14 @@ function updateProgress(){
   $('#f-prog').innerHTML = badge(s)+'<div style="margin-top:3px;text-align:right">'+(s.total ? done+' / '+s.total : '測定 '+(cur.rows||[]).filter(hasVals).length+'回')+'</div>';
 }
 function setAns(id, v){
-  const a = cur.ans[id] || {}; a.v = (a.v===v) ? '' : v; cur.ans[id] = a;
+  const a = cur.ans[id] || {}; a.v = (a.v===v) ? '' : v; delete a.src; cur.ans[id] = a;
   const row = $('#v-form [data-item="'+id+'"]');
   row.querySelectorAll('[data-ans]').forEach(b => b.classList.toggle('on', b.dataset.v===a.v));
   row.classList.toggle('ng', a.v==='否');
   row.classList.toggle('blank', !a.v);
-  const n = row.querySelector('[data-note]'); n.classList.toggle('hide', !(a.v==='否' || a.note));
-  if(a.v==='否') n.focus();
+  row.querySelector('.lsrc')?.remove();
+  const n = row.querySelector('[data-note]'); if(n){ n.classList.toggle('hide', !(a.v==='否' || a.note)); if(a.v==='否') n.focus(); }
+  allItems(cur.snap).filter(x => x.when===id).forEach(x => { const el = $('#v-form [data-item="'+x.id+'"]'); if(el) el.outerHTML = itemHtml(x); });   /* あり／なしで、下の項目を出す・隠す */
   dirty = true; updateProgress();
 }
 $('#v-form').addEventListener('click', e => {
@@ -3594,10 +3712,10 @@ $('#v-form').addEventListener('click', e => {
   const t = e.target;
   const ab = t.closest('[data-ans]'); if(ab){ setAns(ab.dataset.ans, ab.dataset.v); return; }
   const ak = t.closest('[data-allok]');
-  if(ak){ cur.snap.sections[+ak.dataset.allok].items.forEach(it => { if(it.kind!=='num' && !itemOff(cur, it) && !(cur.ans[it.id]||{}).v) setAns(it.id, '良'); }); return; }
+  if(ak){ cur.snap.sections[+ak.dataset.allok].items.forEach(it => { if(isChk(it) && !itemOff(cur, it) && !(cur.ans[it.id]||{}).v) setAns(it.id, '良'); }); return; }
   /* その日にやっていない工程（舗装の本復旧など）は区分ごと「－（該当なし）」にする */
   const an = t.closest('[data-allna]');
-  if(an){ cur.snap.sections[+an.dataset.allna].items.forEach(it => { if(it.kind!=='num' && !itemOff(cur, it) && !(cur.ans[it.id]||{}).v) setAns(it.id, '－'); }); return; }
+  if(an){ cur.snap.sections[+an.dataset.allna].items.forEach(it => { if(isChk(it) && !itemOff(cur, it) && !(cur.ans[it.id]||{}).v) setAns(it.id, '－'); }); return; }
   const wn = t.closest('[data-wnum]');
   if(wn){ const it = allItems(cur.snap).find(x => x.id===wn.dataset.wnum);
     pickWheel(it.text, it, cur.nums[it.id], v => { cur.nums[it.id] = v; if(cur.numSrc) delete cur.numSrc[it.id]; dirty = true; $('#v-form [data-item="'+it.id+'"]').outerHTML = itemHtml(it); updateProgress(); }); return; }
@@ -3956,7 +4074,7 @@ function monthData(){
     const r = byDay[d]; if(!r || (recordItems && !recordItems.get(r).has(it.id))) return '';
     if(itemOff(r, it)) return '／';   /* 熱中症対策の対象外 */
     if(it.kind==='num') return (r.nums||{})[it.id] ?? '';
-    const v = ((r.ans||{})[it.id]||{}).v; return v==='良' ? '○' : v==='否' ? '×' : v==='－' ? '－' : '';
+    const v = ((r.ans||{})[it.id]||{}).v; return ANS_SHOW[v]||'';
   };
   /* 「全部まとめて」：その日の対象ごとの記録（同じ対象のダブり・臨時は除く）を1マスにまとめる */
   const all = target==='*', dayRecs = {};
@@ -3964,7 +4082,9 @@ function monthData(){
   const cellAll = (it, d) => {
     const l = (dayRecs[d]||[]).filter(r => allItems(r.snap).some(x => x.id===it.id)); if(!l.length) return ''; if(l.every(r => itemOff(r, it))) return '／';
     if(it.kind==='num') return [...new Set(l.map(r => (r.nums||{})[it.id] ?? '').filter(v => v!==''))].join('/');
-    const vs = l.map(r => ((r.ans||{})[it.id]||{}).v||''); if(vs.includes('否')) return '×'; if(vs.every(v => !v)) return ''; if(vs.includes('')) return '△'; return vs.every(v => v==='－') ? '－' : '○';
+    const vs = l.map(r => ((r.ans||{})[it.id]||{}).v||'');
+    if(isYN(it)) return vs.includes('あり') ? '有' : vs.every(v => !v) ? '' : vs.includes('') ? '△' : '無';
+    if(vs.includes('否')) return '×'; if(vs.every(v => !v)) return ''; if(vs.includes('')) return '△'; return vs.every(v => v==='－') ? '－' : '○';
   };
   const tn = r => all && r.target ? '【'+r.target+'】' : '';
   const issues = [];
@@ -4968,6 +5088,8 @@ function cellEdit(d, day, it, r){
   if(r ? !allItems(r.snap).some(x => x.id===it.id) : (d.siteCustom && !d.currentItems.has(it.id))){
     toast('この日の点検表には、この項目がありません'); return;
   }
+  if(r && gateOff(r, it)){ const p = allItems(r.snap).find(x => x.id===it.when); toast('「'+(p ? p.text : '')+'」が「あり」の日だけ入れます'); return; }
+  if(!r && it.when){ toast('先に「'+((d.items.find(x => x.id===it.when)||{}).text||'')+'」を「あり」にしてください'); return; }
   if(r ? itemOff(r, it) : isHeat(it) && !heatDefault(d.ym+'-'+pad2(day))){
     const w = openWin({ title, body:'<p style="margin-top:0">熱中症対策の期間外なので、この日は「対象外」です。</p><button type="button" class="btn pri" data-on>この日を対象にする</button>', buttons:[{ label:'閉じる' }] });
     w.body.querySelector('[data-on]').onclick = () => { w.close(); if(monthApply(day, x => { x.heatOn = true; x.heatManual = true; const k = cur; cur = x; autoWbgt(); cur = k; })) cellEdit(monthData(), day, it, monthData().byDay[day]); };
@@ -4976,6 +5098,11 @@ function cellEdit(d, day, it, r){
   if(it.kind==='num'){ pickWheel(title, it, r ? r.nums[it.id] : '', v => monthApply(day, x => { x.nums[it.id] = v; if(x.numSrc) delete x.numSrc[it.id]; })); return; }
   const a = (r && r.ans[it.id]) || {}; let v0 = a.v||'', n0 = a.note||'';
   const setA = (v, note) => monthApply(day, x => { x.ans[it.id] = Object.assign({}, x.ans[it.id], { v }, note==null ? {} : { note }); });
+  if(isYN(it)){
+    const w = openWin({ title, body:'<div class="bigseg">'+[['あり','有','あり'],['なし','無','なし'],['','　','空欄']].map(x => '<button type="button" data-v="'+x[0]+'"'+(v0===x[0]&&x[0]?' class="on"':'')+'>'+x[1]+'<small>'+x[2]+'</small></button>').join('')+'</div>', buttons:[{ label:'閉じる' }] });
+    w.body.onclick = e => { const b = e.target.closest('[data-v]'); if(!b) return; w.close(); setA(b.dataset.v); };
+    return;
+  }
   const flush = w => { const n = w.body.querySelector('textarea').value.trim(); if(v0==='否' && n!==n0) setA('否', n); w.close(); };
   const w = openWin({ title, body:'<div class="bigseg">'+[['良','○','良い'],['否','×','不具合あり'],['－','－','該当なし']].map(x => '<button type="button" data-v="'+x[0]+'"'+(v0===x[0]?' class="on"':'')+'>'+x[1]+'<small>'+x[2]+'</small></button>').join('')+'</div>'
       + '<div data-nt class="'+(v0==='否'?'':'hide')+'" style="margin-top:12px"><label>不具合の内容・処置</label><textarea lang="ja" style="ime-mode:active"></textarea></div>'
@@ -4990,7 +5117,7 @@ function cellEdit(d, day, it, r){
 }
 /* 月間表の画面（編集していないとき）：日付を押すと、その日の点検を開く・ほかの日にコピー */
 /* 月間表から点検する（2026-12-29）：○×－のマスを押すと ○→×→－→空欄 の順に変わる。数値・対象外のマスは窓。捺印欄は印鑑・サイン・名前の窓 */
-const CYCLE = { '':'良', '良':'否', '否':'－', '－':'' };
+const CYCLE = { '':'良', '良':'否', '否':'－', '－':'' }, CYCLE_YN = { '':'あり', 'あり':'なし', 'なし':'' };
 function monthDayRec(d, day){
   if(d.byDay[day]) return d.byDay[day];
   return null;
@@ -5006,7 +5133,7 @@ function monthCellCycle(c){
   if(!r && !monthNeedShift(d)) return;
   const d2 = monthData(), r2 = monthDayRec(d2, day);
   if(it.kind==='num' || (r2 ? (!allItems(r2.snap).some(x => x.id===it.id) || itemOff(r2, it)) : (d2.siteCustom && !d2.currentItems.has(it.id)) || (isHeat(it) && !heatDefault(d2.ym+'-'+pad2(day))))){ cellEdit(d2, day, it, r2); return; }
-  const now = ((r2 && r2.ans[it.id]) || {}).v || '', next = CYCLE[now] ?? '良';
+  const now = ((r2 && r2.ans[it.id]) || {}).v || '', next = isYN(it) ? CYCLE_YN[now] ?? 'あり' : CYCLE[now] ?? '良';
   monthApply(day, x => { if(next) x.ans[it.id] = Object.assign({}, x.ans[it.id], { v:next }); else { const a = x.ans[it.id]; if(a && a.note){ x.ans[it.id] = { note:a.note }; } else delete x.ans[it.id]; } }, r2 ? r2.id : undefined);
 }
 function monthSignClick(c){
@@ -5286,7 +5413,7 @@ function dayMenu(d, day){
     const b = e.target.closest('[data-k]'); if(!b) return; w.close();
     if(b.dataset.k==='open'){ openRecord(r.id, 'month'); return; }
     if(b.dataset.k==='copy'){ openCopy([r]); return; }
-    monthApply(day, x => { let n = 0; allItems(x.snap).forEach(it => { if(it.kind!=='num' && !itemOff(x, it) && !(x.ans[it.id]||{}).v){ x.ans[it.id] = Object.assign({}, x.ans[it.id], { v:b.dataset.k }); n++; } }); if(!n){ toast('未記入の項目はありません'); return false; } });
+    monthApply(day, x => { let n = 0; allItems(x.snap).forEach(it => { if(isChk(it) && !itemOff(x, it) && !(x.ans[it.id]||{}).v){ x.ans[it.id] = Object.assign({}, x.ans[it.id], { v:b.dataset.k }); n++; } }); if(!n){ toast('未記入の項目はありません'); return false; } });
   };
 }
 /* 測定値の1行（足す・直す） */
@@ -5372,7 +5499,7 @@ function recordPrintHtml(r){
       let res = '', note = '', bad = false;
       if(itemOff(r, it)){ res = '対象外'; }
       else if(it.kind==='num'){ const v = (r.nums||{})[it.id] ?? ''; const j = judgeNum(v, it); res = v!=='' ? esc(BOUND.test(v) ? fmtNum(v, it.unit) : v+' '+(it.unit||'')) : ''; bad = j==='NG'; note = j==='NG' ? '基準外（'+limitText(it)+'）' : j==='注意' ? '注意' : ''; if(isWbgt(it) && v!==''){ note = [wbgtLevel(v), note, (r.numSrc||{})[it.id]].filter(Boolean).join('　'); } }
-      else { const a = (r.ans||{})[it.id] || {}; res = a.v==='良' ? '○' : a.v==='否' ? '×' : a.v==='－' ? '－' : ''; bad = a.v==='否'; note = a.note || ''; }
+      else { const a = (r.ans||{})[it.id] || {}; res = ANS_SHOW[a.v]||''; bad = a.v==='否'; note = a.note || ''; }
       h += '<tr><td class="c">'+no+'</td><td'+(res===''?' class="blank"':'')+'>'+esc(it.text)+(res===''?'（未記入）':'')+'</td><td class="'+(bad?'x':'c')+'">'+res+'</td><td>'+esc(note)+'</td></tr>';
     });
   });
