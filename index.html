@@ -880,7 +880,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <script src="vendor/msal-browser-4.30.0.min.js"></script>
 <script>
 'use strict';
-const BUILD = '2026-12-29 16:14:08';   /* build.py が作った日時を入れる */
+const BUILD = '2026-12-29 16:56:28';   /* build.py が作った日時を入れる */
 const APP_VER = 'Vr012';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
 /* build.py が 共通マスタ（現場・作業員・機械）で置き換える。公開用にビルドすると null */
 const EMBED = null;
@@ -936,6 +936,9 @@ function T(id, name, opt, secs){
 const YN = (text, key) => ({ text, kind:'yn', key });
 const WHEN = (text, key) => ({ text, kind:'check', when:key });
 const KIKAI_GEN = '設備一般（ポンプ・推進・揚重）';
+/* 要らなくなった標準の項目（2026-12-29 ユーザー：ライナープレートの真円度変化は要らない）。id がずれないよう項目は残し、標準で非表示（off）にする */
+const ROUNDNESS = '立坑の傾き・変形（真円度）の変化';
+const GONE = text => ({ text, kind:'check', off:true });
 /* 2026-12-29：機械稼働表にランマ・プレートがあるのに点検表が無かった（ユーザー）。メーカーの取扱説明書にある日常点検と、現場の安全から作った一般的な項目 */
 const COMPACTOR = '転圧機械（ランマ・プレート）';
 /* 2026-12-29：機械稼働表の小型機械で、点検表の種類が無かったもの（ユーザー：今ある機械の点検表を作って。中身は確かめて直す） */
@@ -962,7 +965,7 @@ const STD_TPLS = [
   T('jiyama_tatekou', '地山・土留め点検（立坑）', { target:'place', targetLabel:'立坑名', targetPh:'例：発進立坑 No.1', law:'安衛則 第358条（地山）・第373条（土止め支保工）　作業開始前／大雨・中震以上の地震の後',
       signers:['地山掘削作業主任者','土止め支保工作業主任者','確認者'], variantLabel:'土留方式', variants:['ライナープレート式','鋼製ケーシング','シートパイル','軽量鋼矢板'] }, [
     ['地山・坑底', ['坑底の湧水・土砂の流入','盤ぶくれ・ボイリング・ヒービングの兆候','坑底・掘削面の浮石・肌落ち','周辺地盤・道路の沈下・亀裂','掘削土・資材を坑口から離して置いているか']],
-    ['土留め（ライナープレート）', ['ライナープレートの変形・損傷','継手ボルトの緩み・脱落','継目からの漏水・土砂の流出','補強リングの変形・取付状態','背面の空洞（裏込め注入の状態）','立坑の傾き・変形（真円度）の変化','1リング分を超えて掘り下げていないか（先掘りの禁止）'], ['ライナープレート式']],
+    ['土留め（ライナープレート）', ['ライナープレートの変形・損傷','継手ボルトの緩み・脱落','継目からの漏水・土砂の流出','補強リングの変形・取付状態','背面の空洞（裏込め注入の状態）',GONE(ROUNDNESS),'1リング分を超えて掘り下げていないか（先掘りの禁止）'], ['ライナープレート式']],
     ['土留め（鋼製ケーシング）', ['ケーシングの変形・損傷・腐食','継手（ボルト・溶接）の緩み・き裂','ケーシングの傾き（鉛直度）の変化','刃先・継手からの漏水・土砂の流入','刃先より先に掘り下げていないか（先掘りの禁止）','天端の固定・坑口まわりの段差や隙間の養生','揺動・全旋回機の据付（水平・敷板・固定）','孔内の水位を保っているか（ボイリング・土砂の吹き上げの防止）'], ['鋼製ケーシング'], 'cs'],
     ['土留め（シートパイル）', ['鋼矢板の変形・傾き・継手の外れ','継手からの漏水・土砂の流出','腹起し・切梁・火打ちの変形・腐食・脱落','ボルト・ブラケットの緩み','切梁の緊圧の度合（ジャッキ・くさび）','矢板背面の沈下・空洞'], ['シートパイル']],
     ['土留め（軽量鋼矢板）', ['軽量鋼矢板の変形・曲がり・継手の外れ','矢板の建込み深さ（坑底より下まで入っているか）','矢板の隙間からの土砂の流出・漏水','腹起し・切梁（水圧サポート）の変形・脱落','切梁の緊圧・水圧サポートの圧力','矢板より先に掘り下げていないか（先掘りの禁止）'], ['軽量鋼矢板']],
@@ -1028,10 +1031,16 @@ const STD_TPLS = [
     ['クランプ・ハッカーなど', ['変形・き裂・歯の摩耗がないか','ロックの作動']],
     ['使い方・置き方', ['使用荷重の表示があるか・つり荷に合っているか','使えない用具を分けて「使用禁止」にしたか','置き場の状態（雨・直射日光・地面への直置き）','玉掛け者の資格の確認']]
   ]),
-  T('denki', '電気設備点検', { target:'place', law:'安衛則 第352条（電気機械器具）ほか　作業開始前' }, [
+  /* 電気は「分電盤」と「発電機」に分けた（2026-12-29 ユーザー要望）。前の「発電機・溶接機」の区分は発電機の点検表へ */
+  T('denki', '電気設備点検（分電盤）', { target:'place', targetLabel:'分電盤・場所', targetPh:'例：分電盤 No.1・発進立坑', law:'安衛則 第352条（電気機械器具）ほか　作業開始前' }, [
     ['受電・分電盤', ['分電盤の施錠・表示・損傷','漏電遮断器の作動（テストボタン）','接地（アース）の接続']],
-    ['配線・器具', ['移動電線・キャブタイヤの被覆の損傷','コンセント・プラグの損傷','電線の養生（車両通過部・水たまり）','投光器・照明器具の損傷']],
-    ['発電機・溶接機', ['発電機の燃料・オイル・漏れ','発電機の接地','交流アーク溶接機の自動電撃防止装置の作動','溶接ホルダー・ケーブルの損傷']]
+    ['配線・器具', ['移動電線・キャブタイヤの被覆の損傷','コンセント・プラグの損傷','電線の養生（車両通過部・水たまり）','投光器・照明器具の損傷']]
+  ]),
+  T('denki_gen', '電気設備点検（発電機）', { target:'place', targetLabel:'発電機・場所', targetPh:'例：発電機 No.1・発進立坑', group:'denki', sub:'発電機',
+      law:'安衛則 第352条（電気機械器具）ほか　作業開始前', signers:['点検者','職長・確認者','元請・確認者'] }, [
+    ['発電機', ['据付け（水平・雨や水たまりの対策）','燃料・オイルの量・漏れ','接地（アース）の接続','漏電遮断器の作動（テストボタン）','出力端子・ケーブル・コンセントの損傷・端子カバー'], null, 'g'],
+    ['配線・器具', ['移動電線・キャブタイヤの被覆の損傷','コンセント・プラグの損傷','電線の養生（車両通過部・水たまり）','投光器・照明器具の損傷'], null, 'w'],
+    ['溶接機', ['交流アーク溶接機の自動電撃防止装置の作動','溶接ホルダー・ケーブルの損傷'], null, 'a']
   ]),
   /* 機械の種類を選ぶと、その機械の項目だけ出る（Vr007）。multi＝同じ日・同じ場所でも、種類ごとに別の記録にする。
      noVariant＝種類を選ぶ前（Vr006 まで）の記録の扱い。はじめの3区分の id（kikai-1〜9）は前からのもの。区分を足すときは id の接頭辞を付ける */
@@ -1089,7 +1098,7 @@ const GROUP_BY_TPL = {
 const SUB_BY_TPL = {
   ground_open:'地山のみ', ground_shaft:'地山のみ', jiyama_kaisaku:'従来様式', jiyama_tatekou:'従来様式',
   sharyo:'車両共通', dump:'ダンプトラック', suction:'吸引車', sprinkler:'散水車',
-  kogata:'積載型クレーン', rafter:'ラフタクレーン', crawler:'クローラークレーン'
+  kogata:'積載型クレーン', rafter:'ラフタクレーン', crawler:'クローラークレーン', denki:'分電盤', denki_gen:'発電機'
 };
 const DEFAULT_MACHINES = { dump:'ダンプトラック', suction:'吸引車', sprinkler:'散水車',
   kogata:'積載型クレーン', rafter:'ラフタクレーン', crawler:'クローラークレーン' };
@@ -1149,7 +1158,7 @@ const SHORING_OWN = {
   panel:   ['wall', ['パネル（土留め板）の変形・損傷','スライドレール・縦梁の変形・損傷','パネルを掘削に遅れず押し込んでいるか（掘削底との隙間）','切梁（ストラット）の変形・損傷','切梁（ストラット）のロックピンの差し込み','吊り込み・引抜きのワイヤ・フックの状態']],
   soldier: ['wall', ['親杭（H鋼）の変形・傾き','横矢板のはめ込み・欠落・隙間からの土砂の流出','横矢板を掘削に遅れず入れているか（素掘り面を長く残さない）','横矢板の背面の空洞への裏込め','くさび・横矢板の抜け止め', ...BRACE('中間杭（支持杭）の沈下・傾き'), ...ANCHOR()]],
   /* ライナープレート：補強リング・支保工は、「あり」のときだけ項目が出る */
-  liner:   ['ring', ['ライナープレートの変形・損傷','継手ボルトの緩み・脱落','背面の空洞（裏込め注入の状態）','立坑の傾き・変形（真円度）の変化',
+  liner:   ['ring', ['ライナープレートの変形・損傷','継手ボルトの緩み・脱落','背面の空洞（裏込め注入の状態）',GONE(ROUNDNESS),
     YN('補強リングはあるか', 'ring'),
     ...['補強リングの変形・損傷','補強リングの継手ボルトの緩み・脱落','補強リングとライナープレートの取付け（ボルト）の状態','補強リングの間隔・位置は計画どおりか'].map(x => WHEN(x, 'ring')),
     ...BRACE()]],
@@ -1175,7 +1184,7 @@ const GROUND_METHODS = [
 const GROUND_IDS = GROUND_METHODS.map(([id]) => id);
 for(const [id, group, sub, oldId, sec] of GROUND_METHODS){
   const old = stdTpl(oldId), common = old.sections.filter(s => !s.only).map(s => [s.title, s.items.map(i => i.text)]);
-  const own = typeof sec==='string' ? (s => [s.title, s.items.map(i => i.text)])(old.sections.find(s => s.title===sec)) : sec;
+  const own = typeof sec==='string' ? (s => [s.title, s.items.map(i => i.off ? GONE(i.text) : i.text)])(old.sections.find(s => s.title===sec)) : sec;
   STD_TPLS.push(T(id, '地山・土留め点検（'+(group==='ground_open' ? '開削' : '立坑')+'・'+sub+'）', {
     ...placeOpts, group, sub, law:old.law,
     signers:id==='go_sb' ? ['地山掘削作業主任者','確認者'] : old.signers
@@ -1294,7 +1303,7 @@ const isMachine = t => t.target==='machine' || t.id==='kikai' || !!t.equipment;
 const signKind = (role, i) => role.includes('元請') ? 'contractor' : i===0 && !role.includes('確認者') ? 'inspector' : 'reviewer';
 
 /* 使う日だけ付ける点検表。その日に「点検する」にチェックを入れるか、記録を付けるまでは、未点検に数えない（前の日の完了の〇も変わらない） */
-const OPT_TPLS = ['sharyo','rafter','kogata','crawler','tamakake', ...LEGACY_GROUND, ...VEHICLES.map(([id]) => id), ...SHORING_IDS, 'ground_open', 'ground_shaft', ...GROUND_IDS, 'fukkou', 'fukkou_round', ...NEW_GROUND];
+const OPT_TPLS = ['denki_gen', 'sharyo','rafter','kogata','crawler','tamakake', ...LEGACY_GROUND, ...VEHICLES.map(([id]) => id), ...SHORING_IDS, 'ground_open', 'ground_shaft', ...GROUND_IDS, 'fukkou', 'fukkou_round', ...NEW_GROUND];
 const CRANES = ['rafter','kogata','crawler'];
 const TARGET_LABEL = { none:'現場全体', machine:'機械', place:'設備・場所' };
 const targetLabel = t => t.targetLabel || TARGET_LABEL[t.target];
@@ -1336,7 +1345,7 @@ function load(){
 /* 版で増やした標準の点検表・方式・区分・項目を、端末に保存済みの点検表へ足す（1回だけ。d.stdRev で覚える）。
    足すのは MERGE に書いた点検表だけ。区分は見出しで、項目は id で突き合わせ、無いものだけ足す（手で直した文言はそのまま） */
 function mergeStd(d){
-  const STD_REV = 19;   /* 関数の中に置く（load() は const の宣言より先に動くため） */
+  const STD_REV = 20;   /* 関数の中に置く（load() は const の宣言より先に動くため） */
   if((d.stdRev||0) >= STD_REV) return;
   /* 15：土止め支保工の点検項目を見直した。その点検表の記録がある現場（運用中）は、今の点検項目のまま（現場ごとの点検項目として写しておく） */
   /* 16：部材の項目から「腐食」を外し、ライナープレートに補強リング・支保工の分岐を足した（同じやり方でもう一度） */
@@ -1362,6 +1371,17 @@ function mergeStd(d){
       [d.siteSections, d.siteProfiles].forEach(m => Object.values(m||{}).forEach(site => { if(site?.kikai?.sections) site.kikai.sections = fix(site.kikai.sections); }));
     }
   }
+  /* 20：ライナープレートの真円度を外し、電気を分電盤と発電機に分けた。その点検表の記録がある現場（運用中）は、今の点検項目のまま写しておく */
+  if((d.stdRev||0) < 20){
+    const freeze = id => { const t = d.tpls.find(x => x.id===id); if(!t) return null; d.siteSections = d.siteSections || {};
+      [...new Set(d.records.filter(r => r.tplId===id).map(r => r.site).filter(Boolean))].forEach(site => {
+        const ss = d.siteSections[site] || {}; if(!Object.hasOwn(ss, id)) d.siteSections[site] = { ...ss, [id]:{ sections:clone(t.sections) } };
+      }); return t; };
+    ['jiyama_tatekou','gs_liner','shoring_liner'].forEach(id => { const t = freeze(id); if(t) t.sections.forEach(x => x.items.forEach(it => { if(it.text===ROUNDNESS) it.off = true; })); });
+    const dk = freeze('denki'), std = STD_TPLS.find(x => x.id==='denki');
+    if(dk){ dk.sections = dk.sections.filter(x => x.title!=='発電機・溶接機');
+      if(dk.name==='電気設備点検'){ dk.name = std.name; dk.targetLabel = std.targetLabel; dk.targetPh = std.targetPh; } }
+  }
   /* 13：どの点検表も署名欄を3つ（stdSigners）。標準の点検表は元請・確認者が無ければ直す。自分で作った点検表は、作ったときの既定（点検者・確認者）のままなら直す */
   if((d.stdRev||0) < 13) d.tpls.forEach(t => {
     const sg = t.signers||[]; if(sg.includes('元請・確認者')) return;
@@ -1376,7 +1396,7 @@ function mergeStd(d){
   /* 10：地山（開削）・地山（立坑）の方式ごとの点検表と、覆工板を足した */
   const MERGE = { 3:['jiyama_kaisaku','jiyama_tatekou','hosou'], 4:['jiyama_tatekou'], 7:['sharyo','rafter','kogata','crawler','tamakake'], 8:['ground_open','ground_shaft', ...SHORING_IDS, ...VEHICLES.map(([id]) => id)], 9:['kikai'],
     10:['go_sb','go_yaita','go_sheet','go_panel','go_soldier','gs_liner','gs_sheet','gs_casing','gs_urban','gs_caisson','fukkou','fukkou_round'],
-    14:['gnd_open','gnd_cut','gnd_shaft','suishin','shoring_urban','shoring_caisson','shoring_pcaisson','shoring_smw'] };   /* 14：地山の作り直し・推進工・特殊な土留め */
+    14:['gnd_open','gnd_cut','gnd_shaft','suishin','shoring_urban','shoring_caisson','shoring_pcaisson','shoring_smw'], 20:['denki_gen'] };   /* 14：地山の作り直し・推進工・特殊な土留め */
   /* 9：設備一般の「ポンプ・換気」を外し、水中ポンプ・送風機・ボルテックスブロアーに分けた。現場ごとの点検表設定にも新しい区分を足す（記録は保存時の項目のまま） */
   if((d.stdRev||0) < 9){
     const std = STD_TPLS.find(x => x.id==='kikai'), added = ['水中ポンプ','送風機','ボルテックスブロアー'];
@@ -1612,7 +1632,7 @@ function nisshiSuggest(t, e){
     case 'sharyo': { const a = ms('sharyo'); return a.length ? a.length+'台' : ''; }
     case 'rafter': case 'kogata': case 'crawler': return ms(t.id).join('・');
     case 'tamakake': { const a = [...new Set(CRANES.flatMap(ms))]; return a.length ? 'クレーン作業（'+a.join('・')+'）' : ''; }
-    case 'denki': { const a = ms('denki'); return a.length ? a.join('・') : ''; }
+    case 'denki_gen': { const a = ms('denki'); return a.length ? a.join('・') : ''; }
     case 'kikai': { const a = ms('kikai'); return a.length ? a.join('・') : ''; }
   }
   return '';
@@ -1637,7 +1657,7 @@ function targetChips(t, np, nd){
     if(np) (np.equips||[]).filter(q => own(q.name||'', true)).forEach(q => push((q.name+' '+(q.spec||'')).trim()));
     if(nd) nd.machines.filter(m => own(m.name, false)).forEach(m => push(m.label));
   } else if(t.target === 'place' && nd){
-    const cls = t.id === 'denki' ? 'denki' : t.id === 'kikai' ? 'kikai' : '';
+    const cls = t.id === 'denki_gen' ? 'denki' : t.id === 'kikai' ? 'kikai' : '';
     if(cls) nd.machines.filter(m => m.cls === cls || (cls==='kikai' && /発電機|溶接機|ウェルダ|ウエルダ/.test(m.label))).forEach(m => push(m.label));   /* 発電機・溶接機は、電気と機械の両方に出す */
   }
   return out;
