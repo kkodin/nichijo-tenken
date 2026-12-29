@@ -883,7 +883,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <script src="vendor/msal-browser-4.30.0.min.js"></script>
 <script>
 'use strict';
-const BUILD = '2026-12-29 21:11:21';   /* build.py が作った日時を入れる */
+const BUILD = '2026-12-29 21:49:31';   /* build.py が作った日時を入れる */
 const APP_VER = 'Vr012';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
 /* build.py が 共通マスタ（現場・作業員・機械）で置き換える。公開用にビルドすると null */
 const EMBED = null;
@@ -6124,8 +6124,37 @@ function mselMenu(e){
 }
 ['#m-month','#m-site','#m-tpl','#m-shift','#m-target','#m-variant'].forEach(x => $(x).addEventListener('change', mselClear));
 $('#m-preview').addEventListener('mousedown', e => { if(e.shiftKey && e.target.closest('td[data-mci],td[data-msi]')) e.preventDefault(); });   /* Shift で文字が選ばれないように */
+/* 表を描き直しても（保存・クラウドの取り込みのあと）、選んだマスの色を付け直す（2026-12-29 選んだ色がすぐ消えた） */
+{ const draw = renderMonth; renderMonth = function(){ const r = draw.apply(this, arguments); mselPaint(); return r; }; }
+/* Excel のように、押したままマウスを動かすと範囲が広がる（2026-12-29 ユーザー要望）。
+   動かさずに離したときは、今までどおり1マスずつ（○→×→… を回す）。動かしたときは値は変えない */
+let mselDrag = null, mselDragJust = false;
+function mselRect(a, td, add){
+  const k = a.kind; if(!add) msel.keys.clear(); msel.kind = k;
+  const r0 = Math.min(a.row, td.parentNode.rowIndex), r1 = Math.max(a.row, td.parentNode.rowIndex), c0 = Math.min(a.col, td.cellIndex), c1 = Math.max(a.col, td.cellIndex);
+  $$('#m-preview td[data-mci],#m-preview td[data-msi]').forEach(x => { if(mselKind(x)===k && x.parentNode.rowIndex>=r0 && x.parentNode.rowIndex<=r1 && x.cellIndex>=c0 && x.cellIndex<=c1) msel.keys.add(mselKey(x)); });
+}
+$('#m-preview').addEventListener('mousedown', e => {
+  if(e.button!==0 || e.shiftKey || e.target.closest('input,select,textarea,.mtedit')) return;
+  const td = e.target.closest('td[data-mci],td[data-msi]'); if(!td) return;
+  e.preventDefault();   /* 動かしたときに文字が選ばれないように */
+  mselDrag = { a:{ kind:mselKind(td), row:td.parentNode.rowIndex, col:td.cellIndex, td }, add:e.ctrlKey || e.metaKey, moved:false, base:new Set(msel.kind===mselKind(td) ? msel.keys : []) };
+});
+$('#m-preview').addEventListener('mouseover', e => {
+  if(!mselDrag) return; if(!(e.buttons & 1)){ mselDrag = null; return; }
+  const td = e.target.closest('td[data-mci],td[data-msi]'); if(!td || mselKind(td)!==mselDrag.a.kind) return;
+  if(!mselDrag.moved && td===mselDrag.a.td) return;
+  mselDrag.moved = true;
+  msel.keys = new Set(mselDrag.add ? mselDrag.base : []); mselRect(mselDrag.a, td, true);
+  msel.anchor = mselDrag.a; mselPaint();
+});
+document.addEventListener('mouseup', () => {
+  if(mselDrag && mselDrag.moved){ mselDragJust = true; setTimeout(() => { mselDragJust = false; }, 0); }
+  mselDrag = null;
+});
 $('#m-preview').addEventListener('click', e => {
   if(e.target.closest('.mtedit')) return;
+  if(mselDragJust){ mselDragJust = false; return; }   /* ドラッグで選んだあと：値は変えない */
   { const td = e.target.closest('td[data-mci],td[data-msi]');
     if(td && (e.ctrlKey || e.metaKey || e.shiftKey)){ e.preventDefault(); mselClick(e, td); return; }
     if(td){ msel.anchor = { kind:mselKind(td), row:td.parentNode.rowIndex, col:td.cellIndex, td }; if(msel.keys.size) mselClear(); msel.anchor = { kind:mselKind(td), row:td.parentNode.rowIndex, col:td.cellIndex, td }; } }
