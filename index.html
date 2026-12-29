@@ -167,6 +167,8 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent-w);border
 /* 一覧 */
 .rlist .r{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid #eceef1;cursor:pointer}
 .rlist .r:first-child{border-top:0}
+.rlist .rchk{flex:none;display:flex;align-items:center;padding:6px 2px 6px 0;cursor:pointer}.rlist .rchk input{width:20px;height:20px;margin:0}
+.lbulk{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px 14px}.lbulk label{display:flex;align-items:center;gap:6px;margin:0;font-weight:600}.lbulk input{width:20px;height:20px;margin:0}.lbulk #l-del{margin-left:auto}.lbulk #l-del:disabled{opacity:.4}
 .rlist .d{font-weight:700;width:86px;flex:none;font-size:14px}
 .rlist .t{flex:1;min-width:0}
 .rlist .t div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -690,6 +692,11 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
       <div><label>状態</label><select id="l-st"><option value="">すべて</option><option value="ng">異常あり</option><option value="inc">未完了</option><option value="ok">異常なし</option></select></div>
     </div>
   </div>
+  <div class="card lbulk" id="l-bulk">
+    <label><input type="checkbox" id="l-all"> すべて選ぶ</label>
+    <span class="muted" id="l-cnt">0件を選択</span>
+    <button type="button" class="btn sm danger" id="l-del" disabled>選んだ記録を削除</button>
+  </div>
   <div class="card rlist" id="l-body"></div>
 </section>
 
@@ -873,7 +880,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <script src="vendor/msal-browser-4.30.0.min.js"></script>
 <script>
 'use strict';
-const BUILD = '2026-12-29 15:46:18';   /* build.py が作った日時を入れる */
+const BUILD = '2026-12-29 16:14:08';   /* build.py が作った日時を入れる */
 const APP_VER = 'Vr012';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
 /* build.py が 共通マスタ（現場・作業員・機械）で置き換える。公開用にビルドすると null */
 const EMBED = null;
@@ -4562,12 +4569,35 @@ function renderList(){
   const rs = db.records.filter(r => (!m || r.date.startsWith(m)) && (!site || r.site===site) && (!tp || r.tplId===tp))
     .map(r => ({ r, s:recStatus(r) })).filter(o => !st || o.s.st===st)
     .sort((a,b) => (b.r.date+b.r.shift+b.r.updated).localeCompare(a.r.date+a.r.shift+a.r.updated));
-  $('#l-body').innerHTML = rs.length ? rs.map(({r,s}) => '<div class="r" data-open="'+r.id+'"><div class="d">'+esc(r.date.slice(5).replace('-','/'))+' '+esc(r.shift)+'<br>'+esc(recTime(r))+'</div>'
+  $('#l-body').innerHTML = rs.length ? rs.map(({r,s}) => '<div class="r" data-open="'+r.id+'"><label class="rchk" title="選ぶ"><input type="checkbox" data-pick="'+r.id+'"'+(listPick.has(r.id)?' checked':'')+'></label><div class="d">'+esc(r.date.slice(5).replace('-','/'))+' '+esc(r.shift)+'<br>'+esc(recTime(r))+'</div>'
       + '<div class="t"><div><b>'+esc(r.tplName)+'</b>'+(r.target?'　'+esc(recTarget(r)):'')+'</div><div class="muted">'+esc(r.site)+'　'+esc((r.signs[0]||{}).name||'')+'</div></div>'+badge(s)+'</div>').join('')
     : '<p class="muted">この条件の記録はありません。</p>';
+  /* 見えなくなった記録の選択は外す */
+  const shown = new Set(rs.map(o => o.r.id)); [...listPick].forEach(id => { if(!shown.has(id)) listPick.delete(id); });
+  $('#l-bulk').classList.toggle('hide', !rs.length); listPickShow();
+}
+/* 記録の一括削除（2026-12-29 ユーザー要望）：チェックボックスで選んで「選んだ記録を削除」 */
+const listPick = new Set();
+function listPickShow(){
+  const boxes = $$('#l-body [data-pick]'), n = listPick.size;
+  $('#l-cnt').textContent = n+'件を選択'; $('#l-del').disabled = !n;
+  $('#l-all').checked = !!boxes.length && boxes.every(b => b.checked); $('#l-all').indeterminate = !!n && !$('#l-all').checked;
 }
 ['#l-month','#l-site','#l-tpl','#l-st'].forEach(s => $(s).addEventListener('change', renderList));
-$('#l-body').onclick = e => { const o = e.target.closest('[data-open]'); if(o) openRecord(o.dataset.open); };
+$('#l-body').onclick = e => {
+  const c = e.target.closest('.rchk'); if(c){ e.stopPropagation(); return; }
+  const o = e.target.closest('[data-open]'); if(o) openRecord(o.dataset.open);
+};
+$('#l-body').onchange = e => { const b = e.target.closest('[data-pick]'); if(!b) return; b.checked ? listPick.add(b.dataset.pick) : listPick.delete(b.dataset.pick); listPickShow(); };
+$('#l-all').onchange = () => { const on = $('#l-all').checked; $$('#l-body [data-pick]').forEach(b => { b.checked = on; on ? listPick.add(b.dataset.pick) : listPick.delete(b.dataset.pick); }); listPickShow(); };
+$('#l-del').onclick = () => {
+  const rs = db.records.filter(r => listPick.has(r.id)); if(!rs.length) return;
+  const shared = rs.some(r => cloudCfg().sites[r.site]);
+  const lines = rs.slice(0, 8).map(r => r.date.slice(5).replace('-','/')+' '+r.shift+'　'+r.tplName+(r.target?'（'+r.target+'）':'')).join('\n') + (rs.length>8 ? '\n…ほか '+(rs.length-8)+'件' : '');
+  if(!confirm('選んだ記録 '+rs.length+'件を削除します。元に戻せません。'+(shared ? '\n（共有している人の端末からも消えます）' : '')+'\n\n'+lines+'\n\nよろしいですか？')) return;
+  if(view==='form' && cur && rs.some(r => r.id===cur.id)) dirty = false;
+  deleteRecords(rs); listPick.clear(); renderList(); toast(rs.length+'件の記録を削除しました');
+};
 
 /* ============================================================
    月間表（日ごとに1列）
