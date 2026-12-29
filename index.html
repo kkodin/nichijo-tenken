@@ -457,6 +457,12 @@ nav.tabs button.on::before{content:'';position:absolute;top:0;left:28%;right:28%
 /* 点検画面での点検項目の直し：左の × ・文言の書き換え欄・カードの下の追加ボタン */
 .idel{flex:0 0 auto;width:24px;height:24px;margin-right:8px;border:1px solid #e3c9c9;border-radius:50%;background:#fff;color:#c0392b;font-size:14px;line-height:1;padding:0;cursor:pointer;opacity:.55}
 .idel:hover{opacity:1;background:#fdecea}
+.idrag{flex:0 0 auto;width:22px;margin-right:6px;color:#9aa5b5;font-size:15px;letter-spacing:-3px;line-height:1;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;text-align:center;padding:6px 0}
+.idrag:hover{color:#4a5a73}.item.dragging{opacity:.75;background:#eef4ff;box-shadow:0 4px 14px rgba(0,0,0,.15);position:relative;z-index:2}
+.skr label{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid #d3dbe7;border-radius:8px;margin:0 0 6px;cursor:pointer}
+.skr label:has(input:checked){border-color:var(--pri,#2563eb);background:#eef4ff}.skr input{width:auto;margin:0}
+.skr-note{font-size:12px;color:var(--sub,#666);min-height:3.2em}.skr-note div{margin:3px 0}
+[data-skr-act]:disabled{opacity:.4;cursor:not-allowed}
 .itxt{cursor:text;min-width:8em}
 .iedit{width:100%;font-size:15px;padding:6px 8px;border:2px solid var(--accent);border-radius:8px}
 /* タブの帯の左右の矢印：まだタブがある側にだけ出る */
@@ -867,7 +873,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <script src="vendor/msal-browser-4.30.0.min.js"></script>
 <script>
 'use strict';
-const BUILD = '2026-12-29 15:39:54';   /* build.py が作った日時を入れる */
+const BUILD = '2026-12-29 15:46:18';   /* build.py が作った日時を入れる */
 const APP_VER = 'Vr012';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
 /* build.py が 共通マスタ（現場・作業員・機械）で置き換える。公開用にビルドすると null */
 const EMBED = null;
@@ -3775,19 +3781,92 @@ function renderForm(){
    文言をダブルクリックで書き換え、左の × で削除、区分のカードの下の「＋ 点検項目を追加」で追加。
    直した内容はこの現場の点検項目（「点検項目を編集」と同じ db.siteSections）と、開いている記録の両方に入る。
    ============================================================ */
-const idelBtn = it => '<button type="button" class="idel" data-idel="'+it.id+'" title="この点検項目を非表示・消す" aria-label="'+esc(it.text)+'を非表示・消す">×</button>';
+/* 左は並べ替えのハンドル（2026-12-29 ユーザー：× は右の「不要」で十分。つかんで上下に動かすと順番が変わる）。非表示・削除は「不要」から */
+const idelBtn = it => cur && cur.site ? '<span class="idrag" data-idrag="'+it.id+'" title="つかんで上下に動かすと、順番を入れ替えます" aria-label="'+esc(it.text)+'の順番を入れ替える">⋮⋮</span>' : '';
 /* 項目ごとの「不要」（この日だけ／この現場では以降の日も）。印は日付カレンダーの内訳と同じ db.skip（2026-12-29） */
-const iskipBtn = it => cur && cur.site ? '<button type="button" class="iskip" data-iskip="'+it.id+'" title="この日・この現場で不要にする">不要</button>' : '';
+const iskipBtn = it => cur && cur.site ? '<button type="button" class="iskip" data-iskip="'+it.id+'" title="非表示・削除（この日だけ／この日以降／この現場）">不要</button>' : '';
+/* ハンドルをつかんで上下に動かす（指でもマウスでも）。離したら、この現場の点検表と開いている記録の並びを変える */
+let idrag = null;
+document.addEventListener('pointerdown', e => {
+  const h = e.target.closest('#v-form [data-idrag]'); if(!h) return;
+  const el = h.closest('.item'), box = el && el.parentNode; if(!box) return;
+  e.preventDefault(); try{ h.setPointerCapture(e.pointerId); }catch(x){}
+  idrag = { el, box, moved:false }; el.classList.add('dragging');
+});
+document.addEventListener('pointermove', e => {
+  if(!idrag) return; e.preventDefault(); idrag.moved = true;
+  const sibs = [...idrag.box.children].filter(x => x!==idrag.el && !x.classList.contains('hide'));
+  const after = sibs.find(x => { const b = x.getBoundingClientRect(); return e.clientY < b.top + b.height/2; });
+  if(after){ if(after!==idrag.el.nextSibling) idrag.box.insertBefore(idrag.el, after); } else if(idrag.box.lastElementChild!==idrag.el) idrag.box.appendChild(idrag.el);
+}, { passive:false });
+const idragEnd = () => {
+  if(!idrag) return; const d = idrag; idrag = null; d.el.classList.remove('dragging'); if(!d.moved) return;
+  const panel = d.box.closest('[data-form-panel]'), sec = panel && cur.snap.sections[+panel.dataset.formPanel]; if(!sec) return;
+  const ids = [...d.box.children].map(x => x.dataset.item).filter(Boolean);
+  if(ids.join()===sec.items.map(x => x.id).filter(x => ids.includes(x)).join()) return;
+  if(formItemChange('order', { title:sec.title, ids })){ toast('順番を入れ替えました'); }
+  else renderForm();
+};
+document.addEventListener('pointerup', idragEnd); document.addEventListener('pointercancel', idragEnd);
 function refreshFormItem(id){ const el = $('#v-form [data-item="'+id+'"]'), it = formItemById(id); if(el && it) el.outerHTML = itemHtml(it); updateProgress(); }
+/* 不要の窓（2026-12-29 ユーザー要望）：範囲（この日だけ／この日以降／この現場）を選んでから、非表示か削除。範囲を選ぶまでボタンは押せない
+   非表示：この日だけ＝その日の不要の印・この日以降＝この現場の点検表で隠す（＋から戻せる）・この現場＝この現場はずっと不要の印
+   削除　：この日だけ＝この記録からだけ消す・この日以降＝この現場の点検表から消す・この現場＝それに加えて、ほかの日の記録で入力の無いものからも消す */
+const SKIP_NOTE = {
+  day:  ['この日の点検で「不要」にします。未記入に数えません（あとで「不要を外す」で戻せます）。', 'この日の記録からだけ、この項目を消します。ほかの日・これからの点検には出ます。'],
+  from: ['この現場の点検表で隠します。今日からの点検に出ません（区分の下の ＋ から戻せます）。前の日の記録はそのままです。', 'この現場の点検表から消します。今日からの点検に出ません。前の日の記録はそのままです。'],
+  all:  ['この現場では、前の日も含めてすべての日で「不要」にします（あとで「不要を外す」で戻せます）。', 'この現場の点検表から消し、ほかの日の記録からも消します（入力のある記録は残します）。']
+};
 function itemSkipWin(id){
   const it = formItemById(id); if(!it || !cur.site) return;
-  const set = scope => w2 => { setSkip(cur.site, cur.date, cur.shift, id, scope, true); w2.close(); refreshFormItem(id);
-    toast(scope==='all' ? '「'+it.text+'」をこの現場では不要にしました（以降の日も）' : '「'+it.text+'」をこの日は不要にしました'); };
-  openWin({ title:'不要にする', body:'<p style="margin:0 0 6px"><b>'+esc(it.text)+'</b></p><p class="muted" style="margin:0">不要にした項目は未記入に数えません。月間表・PDF は「－」（対象外）になります。あとで「不要を外す」で戻せます。</p>', buttons:[
-    { label:'やめる' },
-    { label:'この日は不要', fn:set('day') },
-    { label:'この現場では不要（以降の日も）', pri:true, fn:set('all') }
-  ] });
+  const md = cur.date.slice(5).replace('-','/');
+  const w = openWin({ title:'「'+it.text+'」', width:460, body:
+    '<p class="muted" style="margin:0 0 8px">範囲を選んでから、非表示か削除を押してください。</p>'
+    + '<div class="skr">'+[['day', 'この日だけ（'+md+' '+cur.shift+'）'], ['from', 'この日以降'], ['all', 'この現場（すべての日）']].map(([v, l]) => '<label><input type="radio" name="skr" value="'+v+'"> '+esc(l)+'</label>').join('')+'</div>'
+    + '<div class="skr-note" data-skr-note></div>'
+    + '<div class="btns" style="margin-top:10px"><button type="button" class="btn" data-skr-act="hide" disabled>非表示</button><button type="button" class="btn danger" data-skr-act="del" disabled>削除</button></div>',
+    buttons:[{ label:'やめる' }] });
+  const scope = () => (w.body.querySelector('[name=skr]:checked')||{}).value || '';
+  w.body.onchange = () => { const sc = scope(); w.body.querySelectorAll('[data-skr-act]').forEach(b => b.disabled = !sc);
+    w.body.querySelector('[data-skr-note]').innerHTML = sc ? '<div><b>非表示</b>：'+esc(SKIP_NOTE[sc][0])+'</div><div><b>削除</b>：'+esc(SKIP_NOTE[sc][1])+'</div>' : ''; };
+  w.body.onclick = e => {
+    const b = e.target.closest('[data-skr-act]'); if(!b || b.disabled) return;
+    const sc = scope(), act = b.dataset.skrAct; if(!sc) return;
+    if(act==='hide'){
+      if(sc==='from'){ w.close(); if(formItemChange('hide', { id })){ renderForm(); toast('「'+it.text+'」をこの日以降は非表示にしました'); } return; }
+      setSkip(cur.site, cur.date, cur.shift, id, sc, true); w.close(); refreshFormItem(id);
+      toast(sc==='all' ? '「'+it.text+'」をこの現場では不要にしました' : '「'+it.text+'」をこの日は不要にしました'); return;
+    }
+    if(sc==='day'){ w.close(); itemDropHere(id); renderForm(); toast('「'+it.text+'」をこの日の記録から消しました（保存すると残ります）'); return; }
+    if(sc==='all' && !confirm('「'+it.text+'」をこの現場の点検表と、ほかの日の記録から消しますか？（入力のある記録は残します）')) return;
+    w.close();
+    if(!formItemChange('del', { id })) return;
+    let n = 0;
+    if(sc==='all'){
+      db.records.filter(x => x.site===cur.site && x.tplId===cur.tplId && x.id!==cur.id).forEach(x => {
+        const a = (x.ans||{})[id], has = !!(a && (a.v || a.note)) || ((x.nums||{})[id]!=null && (x.nums||{})[id]!=='');
+        if(has) return;
+        let hit = false;
+        [x.snap.sections, x.snap.sectionsAll].forEach(secs => (secs||[]).forEach(sec => { const k = sec.items.findIndex(y => y.id===id); if(k>=0){ sec.items.splice(k, 1); hit = true; } }));
+        if(hit){ x.updated = nextStamp(x.updated); markDirty(x.id, x.site); n++; }
+      });
+      if(n){ save(); cloudSoon(); }
+    }
+    renderForm(); toast('「'+it.text+'」を消しました'+(n ? '（ほかの日の記録 '+n+'件からも）' : ''));
+  };
+}
+/* この記録からだけ項目を消す（この現場の点検表は変えない） */
+function itemDropHere(id){
+  [cur.snap.sections, cur.snap.sectionsAll].forEach(secs => (secs||[]).forEach(sec => { const k = sec.items.findIndex(y => y.id===id); if(k>=0) sec.items.splice(k, 1); }));
+  if(cur.ans) delete cur.ans[id]; if(cur.nums) delete cur.nums[id];
+  dirty = true;
+}
+/* 並びを ids の順にする（ids に無い項目は、もとの場所のまま） */
+function reorderItems(items, ids){
+  const slots = [], mem = [];
+  items.forEach((it, k) => { if(ids.includes(it.id)){ slots.push(k); mem.push(it); } });
+  mem.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+  slots.forEach((k, n) => { items[k] = mem[n]; });
 }
 /* 点検項目の直し。kind：rename { id, text } / del { id }（消す） / hide { id }（非表示：現場の設定で off） / show { id }（非表示を戻す） / add { title, item } */
 const secMatch = (s, title) => s.title===title && (!s.only?.length || s.only.includes(cur.variant));
@@ -3799,6 +3878,7 @@ function formItemChange(kind, a){
   let rawSec = null, rawItem = null;
   draft.forEach(s => {
     if(kind==='add'){ if(!rawSec && secMatch(s, a.title)){ s.items.push({ ...a.item }); rawSec = s; } return; }
+    if(kind==='order'){ if(!rawSec && secMatch(s, a.title) && s.items.some(it => a.ids.includes(it.id))){ reorderItems(s.items, a.ids); rawSec = s; } return; }
     const i = s.items.findIndex(it => it.id===a.id); if(i<0) return; rawSec = s; rawItem = s.items[i];
     if(kind==='del') s.items.splice(i,1); else if(kind==='hide') s.items[i].off = true; else if(kind==='show') delete s.items[i].off; else s.items[i].text = a.text;
   });
@@ -3806,6 +3886,7 @@ function formItemChange(kind, a){
   if(!saveSiteSections(cur.site, t.id, draft)) return false;
   /* 開いている記録：hide・del は外す、show は元の並びの位置に入れる */
   const apply = secs => secs && secs.forEach(s => {
+    if(kind==='order'){ if(s.title===rawSec.title) reorderItems(s.items, a.ids); return; }
     if(kind==='add'){ if(s.title===rawSec.title && !s.items.some(it => it.id===a.item.id) && secMatch(s, a.title)) s.items.push({ ...a.item }); return; }
     if(kind==='show'){
       if(s.title!==rawSec.title || s.items.some(it => it.id===a.id)) return;
