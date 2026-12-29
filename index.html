@@ -714,11 +714,6 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
     <p id="s-cloud" class="muted"></p>
     <div class="btns"><button class="btn" id="s-cl-in">サインイン</button><button class="btn" id="s-cl-out">サインアウト</button><button class="btn pri" id="s-cl-sync">今すぐ送る・受け取る</button></div>
     <div id="s-cl-sites" style="margin-top:8px"></div>
-    <details style="margin-top:8px"><summary><b>LINE・メールで届いたURLから共有に参加する</b></summary>
-      <div style="margin-top:8px"><label>届いたURLを貼り付け（社員用・協力業者用のどちらでも）</label><input id="s-cl-url" placeholder="https://〜/nichijo-tenken/#〜"></div>
-      <div class="btns" style="margin-top:8px"><button class="btn pri" id="s-cl-join">参加する</button></div>
-      <p class="muted">ふつうは、届いた URL を押して開くだけで参加できます。iPhone でホーム画面に置いたアプリを使うときだけ、アプリを開いてここに貼り付けてください。</p>
-    </details>
     <details style="margin-top:6px"><summary><b>共有を始める（管理する人だけ）</b></summary>
       <p style="margin:10px 0 4px"><b>① 社員みんなで使う：会社のフォルダを登録する</b></p>
       <label>会社のフォルダのリンク（OneDrive の「リンクをコピー」で取ったもの。中に現場ごとのフォルダができます）</label><input id="s-cl-rootlink" placeholder="https://〜.sharepoint.com/〜">
@@ -733,6 +728,11 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
       <p class="muted">協力業者には、先に OneDrive でその現場のフォルダだけを「編集可能」で共有し、そのあと上の一覧の「協力業者に送るURLをコピー」で取った URL を送ります。</p>
     </details>
     <label class="sitecheck-use" style="margin-top:10px"><input type="checkbox" id="s-admin"> この端末は管理する人（点検項目の直しを、全部の現場に反映できる）</label>
+    <details style="margin-top:6px" class="muted"><summary>届いたURLを押してもうまく開けなかったとき</summary>
+      <div style="margin-top:8px"><label>届いたURLを貼り付け（社員用・協力業者用のどちらでも）</label><input id="s-cl-url" placeholder="https://〜/nichijo-tenken/#〜"></div>
+      <div class="btns" style="margin-top:8px"><button class="btn pri" id="s-cl-join">参加する</button></div>
+      <p class="muted">ふつうは使いません。社員はいつものサインインで、協力業者は届いた URL を押すだけで参加できます。URL が別のブラウザで開いてしまったとき（iPhone でホーム画面に置いたアプリなど）だけ、ここに貼り付けてください。</p>
+    </details>
     <details style="margin-top:6px"><summary>詳しい設定（ふつうは触りません：テナントID・クライアントID）</summary>
       <div class="grid" style="margin-top:8px"><div style="grid-column:1/-1"><label>テナントID</label><input id="s-cl-tenant"></div><div style="grid-column:1/-1"><label>クライアントID</label><input id="s-cl-client"></div></div>
       <div class="btns" style="margin-top:8px"><button class="btn" id="s-cl-ids">保存</button></div>
@@ -854,7 +854,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <script src="vendor/msal-browser-4.30.0.min.js"></script>
 <script>
 'use strict';
-const BUILD = '2026-12-29 10:17:36';   /* build.py が作った日時を入れる */
+const BUILD = '2026-12-29 11:23:35';   /* build.py が作った日時を入れる */
 const APP_VER = 'Vr012';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
 /* build.py が 共通マスタ（現場・作業員・機械）で置き換える。公開用にビルドすると null */
 const EMBED = null;
