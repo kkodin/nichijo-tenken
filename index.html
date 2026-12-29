@@ -599,7 +599,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
   <a id="gate-ext" class="btn hide">いつものブラウザ（Safari・Chrome）で開く</a>
   <button type="button" class="btn pri" id="gate-in">サインイン</button>
   <p id="gate-err" class="cl-err"></p>
-  <p id="gate-guest" class="muted">協力業者の方は、受け取ったゲスト用URLから開いてください。</p>
+  <p id="gate-guest" class="muted">協力業者の方は、LINE・メールで届いた協力業者用のURLから開いてください。</p>
   <button type="button" class="btn sm" id="gate-skip">電波が無いので、サインインせずに使う</button>
 </div></div>
 <main>
@@ -678,34 +678,34 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <!-- ========== 設定・入出力 ========== -->
 <section id="v-set" class="hide">
   <div class="card">
-    <h2>共有（OneDrive）</h2>
+    <h2>記録をみんなで共有する（OneDrive）</h2>
     <p id="s-cloud" class="muted"></p>
-    <div class="btns"><button class="btn" id="s-cl-in">サインイン</button><button class="btn" id="s-cl-out">サインアウト</button><button class="btn pri" id="s-cl-sync">今すぐ同期</button></div>
+    <div class="btns"><button class="btn" id="s-cl-in">サインイン</button><button class="btn" id="s-cl-out">サインアウト</button><button class="btn pri" id="s-cl-sync">今すぐ送る・受け取る</button></div>
     <div id="s-cl-sites" style="margin-top:8px"></div>
-    <details style="margin-top:8px"><summary><b>受け取ったURLでつなぐ</b></summary>
-      <div style="margin-top:8px"><label>共有用URL（社員用・現場用のどちらでも）</label><input id="s-cl-url" placeholder="https://〜/nichijo-tenken/#〜"></div>
-      <div class="btns" style="margin-top:8px"><button class="btn pri" id="s-cl-join">つなぐ</button></div>
-      <p class="muted">LINE やメールで届いた URL を開くだけでもつながります。iPhone でホーム画面に置いたアプリを使うときは、アプリを開いてここに貼り付けてください。</p>
+    <details style="margin-top:8px"><summary><b>LINE・メールで届いたURLから共有に参加する</b></summary>
+      <div style="margin-top:8px"><label>届いたURLを貼り付け（社員用・協力業者用のどちらでも）</label><input id="s-cl-url" placeholder="https://〜/nichijo-tenken/#〜"></div>
+      <div class="btns" style="margin-top:8px"><button class="btn pri" id="s-cl-join">参加する</button></div>
+      <p class="muted">ふつうは、届いた URL を押して開くだけで参加できます。iPhone でホーム画面に置いたアプリを使うときだけ、アプリを開いてここに貼り付けてください。</p>
     </details>
-    <details style="margin-top:6px"><summary><b>共有の準備（管理する人）</b></summary>
-      <p style="margin:10px 0 4px"><b>社員用：会社のフォルダをつなぐ</b></p>
-      <label>会社のフォルダの共有リンク（中に現場ごとのフォルダを置く）</label><input id="s-cl-rootlink" placeholder="https://〜.sharepoint.com/〜">
-      <div class="btns" style="margin-top:8px"><button class="btn pri" id="s-cl-rootadd">会社のフォルダをつなぐ</button></div>
-      <p class="muted">会社のフォルダは社員だけに「編集可能」で共有します。協力業者（ゲスト）には共有しないでください（全部の現場が見えます）。</p>
-      <p style="margin:14px 0 4px"><b>現場を1つだけつなぐ</b></p>
+    <details style="margin-top:6px"><summary><b>共有を始める（管理する人だけ）</b></summary>
+      <p style="margin:10px 0 4px"><b>① 社員みんなで使う：会社のフォルダを登録する</b></p>
+      <label>会社のフォルダのリンク（OneDrive の「リンクをコピー」で取ったもの。中に現場ごとのフォルダができます）</label><input id="s-cl-rootlink" placeholder="https://〜.sharepoint.com/〜">
+      <div class="btns" style="margin-top:8px"><button class="btn pri" id="s-cl-rootadd">会社のフォルダを登録</button></div>
+      <p class="muted">会社のフォルダは、OneDrive で社員だけに「編集可能」で共有しておきます。協力業者には共有しないでください（全部の現場が見えてしまいます）。</p>
+      <p style="margin:14px 0 4px"><b>② 協力業者と使う：現場のフォルダを1つだけ登録する</b></p>
       <div class="grid">
         <div><label>現場名</label><input id="s-cl-site" list="dl-site" placeholder="例：○○町一丁目"></div>
-        <div style="grid-column:1/-1"><label>現場のフォルダの共有リンク</label><input id="s-cl-link" placeholder="https://〜.sharepoint.com/〜"></div>
+        <div style="grid-column:1/-1"><label>現場のフォルダのリンク（OneDrive の「リンクをコピー」で取ったもの）</label><input id="s-cl-link" placeholder="https://〜.sharepoint.com/〜"></div>
       </div>
-      <div class="btns" style="margin-top:8px"><button class="btn" id="s-cl-add">この現場をつなぐ</button></div>
-      <p class="muted">協力業者には、OneDrive でその現場のフォルダだけを「編集可能」で共有してから、上の一覧の「ゲスト用URL」を送ります。</p>
+      <div class="btns" style="margin-top:8px"><button class="btn" id="s-cl-add">この現場を登録</button></div>
+      <p class="muted">協力業者には、先に OneDrive でその現場のフォルダだけを「編集可能」で共有し、そのあと上の一覧の「協力業者に送るURLをコピー」で取った URL を送ります。</p>
     </details>
-    <details style="margin-top:6px"><summary>接続の設定（テナントID・クライアントID）</summary>
+    <details style="margin-top:6px"><summary>詳しい設定（ふつうは触りません：テナントID・クライアントID）</summary>
       <div class="grid" style="margin-top:8px"><div style="grid-column:1/-1"><label>テナントID</label><input id="s-cl-tenant"></div><div style="grid-column:1/-1"><label>クライアントID</label><input id="s-cl-client"></div></div>
       <div class="btns" style="margin-top:8px"><button class="btn" id="s-cl-ids">保存</button></div>
-      <p class="muted">空欄なら推進管在庫と同じアプリ登録を使います。</p>
+      <p class="muted">空欄のままで使えます（推進管在庫と同じ登録を使います）。</p>
     </details>
-    <p class="muted">共有している現場の記録は、保存すると自動で OneDrive に送られ、アプリを開いたときに他の人の記録を受け取ります。圏外で保存した記録は、つながったときに送ります。
+    <p class="muted">共有している現場の記録は、保存すると自動で OneDrive に送られます。アプリを開くと、ほかの人の記録を受け取ります。電波の無い所で保存した記録は、電波が戻ったときに送ります。
       同じ記録を2人が直したときは、あとから保存した方が残ります。点検表のチェックの選び方（その日に点検するもの）も共有します。点検表のひな形（項目の追加・削除）は共有しません（記録には保存したときの項目が入っています）。</p>
   </div>
   <div class="card">
@@ -713,7 +713,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
     <p id="s-master" class="muted"></p>
     <div class="btns">
       <label class="btn" style="margin:0">data.json を読み込む<input type="file" id="s-master-file" accept=".json" class="hide"></label>
-      <button class="btn" id="s-master-clear">読み込んだマスタを外す</button>
+      <button class="btn" id="s-master-clear">読み込んだマスタを使わない</button>
     </div>
     <p class="muted">工事総合管理の <code>データ\data.json</code> をそのまま読めます。スマホでは、PCから送った data.json をここで読み込んでください。</p>
   </div>
@@ -727,7 +727,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
     <p class="muted" style="margin-top:0">この期間の点検では「熱中症対策・WBGTを点検する」に自動でチェックが入ります。期間外や、チェックを外した点検では、熱中症対策とWBGTの項目は「対象外」になります（未記入に数えない）。</p>
     <div class="btns">
       <label class="btn" style="margin:0">WBGTのCSVを取り込む（複数可）<input type="file" id="s-wbgt-file" accept=".csv" multiple class="hide"></label>
-      <button class="btn" id="s-wbgt-clear">外す</button>
+      <button class="btn" id="s-wbgt-clear">取り込んだWBGTを消す</button>
     </div>
     <p class="muted">環境省 熱中症予防情報サイトの実況値CSV（例 <code>Yokohama_202608.csv</code>）。点検の日付・昼夜を選ぶと、WBGT値が自動で入ります
       （昼 8〜17時／夜 18〜24時 の最大。時刻を選んで入れ直すこともできる）。基準：31以上 危険・28以上 厳重警戒・25以上 警戒・21以上 注意。</p>
@@ -739,7 +739,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
     <div class="grid"><div><label>どの現場の日誌か</label><input id="s-nisshi-site" list="dl-site" placeholder="現場名"></div></div>
     <div class="btns" style="margin-top:8px">
       <label class="btn pri" style="margin:0">工事日誌のExcelを選ぶ<input type="file" id="s-nisshi-file" accept=".xlsx,.xlsm" multiple class="hide"></label>
-      <button class="btn" id="s-nisshi-clear">この現場の日誌を外す</button>
+      <button class="btn" id="s-nisshi-clear">この現場の日誌を使わない</button>
     </div>
     <p id="s-nisshi" class="muted"></p>
     <div id="s-nisshi-log" class="muted" style="max-height:240px;overflow:auto"></div>
@@ -749,7 +749,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
     <p id="s-nippou" class="muted"></p>
     <div class="btns">
       <label class="btn" style="margin:0">日報のJSONバックアップを読み込む<input type="file" id="s-nippou-file" accept=".json" class="hide"></label>
-      <button class="btn" id="s-nippou-clear">外す</button>
+      <button class="btn" id="s-nippou-clear">読み込んだ日報を使わない</button>
     </div>
     <p class="muted">同じ日・同じ現場・同じ昼夜の日報から、使用機材（重機点検の対象）と作業員（点検者）を呼び出します。</p>
   </div>
@@ -821,7 +821,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <script src="vendor/msal-browser-4.30.0.min.js"></script>
 <script>
 'use strict';
-const BUILD = '2026-12-29 10:06:02';   /* build.py が作った日時を入れる */
+const BUILD = '2026-12-29 10:07:24';   /* build.py が作った日時を入れる */
 const APP_VER = 'Vr012';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
 /* build.py が 共通マスタ（現場・作業員・機械）で置き換える。公開用にビルドすると null */
 const EMBED = null;
@@ -2527,13 +2527,13 @@ function siteHelp(){
   const c = cloudCfg(), btn = (act, t) => '<button type="button" class="btn pri sm" data-siteact="'+act+'">'+t+'</button>';
   const err = cloudErr ? '<p class="cl-err">'+esc(cloudErr)+'</p>' : '';
   if(!PWA) return c.root || siteChoices().length ? '' : '<p class="muted">共有の現場がまだありません。</p>';
-  if(shareOffer) return err+'<p>受け取ったURLの現場につなぐと、ここに一覧が出ます。</p>'+btn('join', 'つなぐ（Microsoft にサインイン）');
+  if(shareOffer) return err+'<p>届いたURLの現場の共有に参加すると、ここに一覧が出ます。</p>'+btn('join', '共有に参加する（Microsoft にサインイン）');
   if(cloudOn() && (!msalAcc || needSign)) return err+'<p>現場の一覧を読むには、サインインが必要です。</p>'+btn('sign', 'サインイン');
   if(c.root && !(c.list||[]).length) return err+'<p class="muted">'+(cloudBusy ? '現場の一覧を読んでいます…' : '現場の一覧をまだ読めていません。')+'</p>'+btn('sync', 'もう一度読む');
   if(cloudOn()) return err;
   if(!msalAcc) return err+'<p>サインインすると、現場の一覧が出ます。</p>'+btn('first', 'サインイン');
-  return err+btn('root', '会社の現場の一覧を読む')+'<p>協力業者の方は、受け取ったURLを開くか、下に貼って「つなぐ」を押してください。</p>'
-    + '<input id="h-joinurl" placeholder="受け取ったURLを貼る" autocomplete="off">'+btn('paste', 'つなぐ');
+  return err+btn('root', '会社の現場の一覧を読む')+'<p>協力業者の方は、LINE・メールで届いたURLを開くか、下に貼り付けて「参加する」を押してください。</p>'
+    + '<input id="h-joinurl" placeholder="届いたURLを貼り付け" autocomplete="off">'+btn('paste', '参加する');
 }
 function siteAct(act){
   if(act==='join'){ const ref = shareOffer; spShow(false); joinShare(ref, ''); }
@@ -5935,7 +5935,7 @@ async function connectSite(ref, siteName){
     name = d.site || name;
   } else {
     if(!name) throw Error('このフォルダはまだ現場とつながっていません。先に管理する人が、現場名を入れてつないでください');
-    if(kids.some(k => k.folder)) throw Error('このフォルダの中にはフォルダがあります。会社のフォルダなら「会社のフォルダをつなぐ」の方に入れてください');
+    if(kids.some(k => k.folder)) throw Error('このフォルダの中にはフォルダがあります。会社のフォルダなら「会社のフォルダを登録」の方に入れてください');
     if(!confirm('このフォルダを「'+name+'」の共有フォルダにします。よろしいですか？')) return '';
     name = await writeSiteJson(f, name);
   }
@@ -6063,7 +6063,7 @@ async function syncSite(name){
 async function syncAll(quiet){
   if(!cloudOn()) return;
   if(cloudBusy){ cloudAgain = true; return; }
-  cloudBusy = true; cloudAgain = false; cloudMsg = '同期中…'; renderCloudBar();
+  cloudBusy = true; cloudAgain = false; cloudMsg = '送受信中…'; renderCloudBar();
   let down = 0, up = 0, errs = [];
   if(cloudCfg().root) try{ await refreshRoot(!quiet); await connectWanted(); }catch(e){ errs.push('会社のフォルダ：'+(e instanceof TypeError ? '電波がありません' : e.message)); }
   if(cloudCfg().root) cloudErr = errs[0] || '';
@@ -6071,8 +6071,8 @@ async function syncAll(quiet){
     try{ const r = await syncSite(n); down += r.down; up += r.up; }catch(e){ errs.push(n+'：'+(e instanceof TypeError ? '電波がありません（つながったら送ります）' : e.message)); }
   }
   cloudBusy = false;
-  cloudMsg = errs.length ? '同期できませんでした　'+errs.join('／') : '同期 '+stampNow().slice(11,16)+(down||up ? '（受け取り '+down+'件・送り '+up+'件）' : '');
-  if(!quiet && !errs.length) toast('同期しました'+(down||up ? '（受け取り '+down+'件・送り '+up+'件）' : ''));
+  cloudMsg = errs.length ? '送受信できませんでした　'+errs.join('／') : '送受信 '+stampNow().slice(11,16)+(down||up ? '（受け取り '+down+'件・送り '+up+'件）' : '');
+  if(!quiet && !errs.length) toast('送受信しました'+(down||up ? '（受け取り '+down+'件・送り '+up+'件）' : ''));
   save();
   if(view==='home') renderHome(); else renderCloudBar();
   renderGate();
@@ -6093,17 +6093,17 @@ function renderCloudBar(){
   const el = $('#h-cloud'); if(!el) return;
   const site = ctx().site, cs = cloudCfg().sites;
   let h = '';
-  if(shareOffer) h += '<div class="cloudoffer">'+(shareOffer.kind==='root' ? '社員用の共有URL（会社の現場すべて）' : '現場の共有URL')+'から開きました。「つなぐ」を押してサインインすると、現場を選べます。'
+  if(shareOffer) h += '<div class="cloudoffer">'+(shareOffer.kind==='root' ? '社員用のURL（会社の現場すべて）' : '協力業者用のURL（現場1つ）')+'から開きました。「参加する」を押して会社のアカウントでサインインすると、現場を選べます。'
     + (LINE_APP ? '<br><b>いま LINE の中の画面です。</b>ここでつないでも Safari や Chrome では使えません。 <a class="btn pri sm" href="'+esc(joinUrl(shareOffer.kind, shareOffer))+'">いつものブラウザで開く</a>' : '')
     + (cloudErr ? '<div class="cl-err">'+esc(cloudErr)+'</div>' : '')
-    + ' <button class="btn'+(LINE_APP ? '' : ' pri')+' sm" id="hc-join">つなぐ</button> <button class="btn sm" id="hc-nojoin">やめる</button></div>';
+    + ' <button class="btn'+(LINE_APP ? '' : ' pri')+' sm" id="hc-join">参加する</button> <button class="btn sm" id="hc-nojoin">やめる</button></div>';
   if(cloudCfg().root && (!msalAcc || needSign) && !cs[site]) h += '<div class="cloudbar">☁ 会社の現場の一覧を使うには、サインインしてください。 <button class="btn sm" id="hc-sync">サインイン</button></div>';
-  else if(cloudCfg().want[site]) h += '<div class="cloudbar">☁ 共有の現場につないでいます…　<span class="muted">'+esc(cloudMsg)+'</span> <button class="btn sm" id="hc-sync">同期</button></div>';
+  else if(cloudCfg().want[site]) h += '<div class="cloudbar">☁ 共有の現場に参加しています…　<span class="muted">'+esc(cloudMsg)+'</span> <button class="btn sm" id="hc-sync">同期</button></div>';
   else if(cloudErr && !shareOffer && !cs[site]) h += '<div class="cloudbar"><span class="cl-err">'+esc(cloudErr)+'</span>'+(cloudOn() ? ' <button class="btn sm" id="hc-sync">もう一度</button>' : '')+'</div>';
   if(cs[site]){
     const n = Object.values(db.dirty).filter(v => v===site).length;
     h += '<div class="cloudbar">☁ 共有中'+(msalAcc ? (needSign ? '（サインインの期限切れ）' : '') : '（サインインしていません）')+'　<span class="muted">'+esc(cloudMsg || (cs[site].last ? '同期 '+cs[site].last.slice(5,16).replace('-','/') : '未同期'))+(n ? '　未送信 '+n+'件' : '')+'</span>'
-      + ' <button class="btn sm" id="hc-sync">'+(msalAcc && !needSign ? '同期' : 'サインイン')+'</button></div>';
+      + ' <button class="btn sm" id="hc-sync">'+(msalAcc && !needSign ? '今すぐ送る・受け取る' : 'サインイン')+'</button></div>';
   }
   el.innerHTML = h;
   if(spOpen() && !$('#h-joinurl')) renderSitePop();
@@ -6142,33 +6142,33 @@ async function joinShare(ref, site){
     if(!msalAcc || needSign){ await signIn(!msalAcc, { ref, site }); return; }   /* サインインのあと、戻ってきてから続ける */
     if(ref.kind==='root'){
       await connectRoot(ref); setOffer(null);
-      toast('会社のフォルダにつなぎました（現場 '+cloudCfg().list.length+'件）');
+      toast('会社のフォルダを登録しました（現場 '+cloudCfg().list.length+'件）');
       if(view==='set') renderSet(); else { renderHome(); if(!ctx().site) spShow(true); }
       siteChosen(ctx().site); await syncAll(true); return;
     }
     const name = await connectSite(ref, site);
     if(!name){ renderCloudBar(); return; }
     setOffer(null);
-    toast('「'+name+'」を共有でつなぎました');
+    toast('「'+name+'」の共有に参加しました');
     $('#h-site').value = name; $('#h-site').dispatchEvent(new Event('change'));
     await syncAll();
   }catch(err){ const mine = ref.kind==='root' && !ref.link && (err.status===403 || err.status===404);
-    cloudErr = mine ? '会社のフォルダが、このアカウントに共有されていません（'+(cloudCfg().mail || cloudUser())+'）。社員の方は管理する人に共有を頼んでください。協力業者の方は、受け取ったゲスト用URLから開いてください。' : 'つなげませんでした：'+(err instanceof TypeError ? '電波がありません' : err.message)+(msalAcc ? '（サインイン中：'+(cloudCfg().mail || cloudUser())+'）' : ''); if(ref.link) alert(cloudErr); renderCloudBar(); if(view==='set') renderSet(); }
+    cloudErr = mine ? '会社のフォルダが、このアカウントに共有されていません（'+(cloudCfg().mail || cloudUser())+'）。社員の方は管理する人に共有を頼んでください。協力業者の方は、届いた協力業者用のURLから開いてください。' : '共有に参加できませんでした：'+(err instanceof TypeError ? '電波がありません' : err.message)+(msalAcc ? '（サインイン中：'+(cloudCfg().mail || cloudUser())+'）' : ''); if(ref.link) alert(cloudErr); renderCloudBar(); if(view==='set') renderSet(); }
 }
 /* 設定タブ */
 function renderCloudSet(){
   const c = cloudCfg(), ids = cloudIds();
   $('#s-cloud').innerHTML = (msalAcc ? 'サインイン中：<b>'+esc(c.user||'')+'</b>　'+esc(c.mail||'') : 'サインインしていません') + (cloudMsg ? '<br>'+esc(cloudMsg) : '');
-  $('#s-cl-in').textContent = msalAcc ? '別のアカウントで' : 'サインイン';
-  const root = c.root ? '<div class="cl-site"><div><b>会社のフォルダ（社員用）</b><div class="muted">現場 '+(c.list||[]).length+'件が一覧に出ます</div></div>'
-    + '<div class="btns"><button class="btn sm" data-clroot="url">社員用URLをコピー</button><button class="btn sm danger" data-clroot="off">外す</button></div></div>'
-    + '<div class="cl-site"><input id="s-cl-new" placeholder="新しい現場名" style="flex:1;min-width:150px"><button class="btn sm" data-clroot="new">現場を足す</button></div>' : '';
+  $('#s-cl-in').textContent = msalAcc ? '別のアカウントでサインイン' : '会社のアカウントでサインイン';
+  const root = c.root ? '<div class="cl-site"><div><b>会社のフォルダ（社員みんなで使う）</b><div class="muted">現場 '+(c.list||[]).length+'件を共有しています</div></div>'
+    + '<div class="btns"><button class="btn sm" data-clroot="url">社員に送るURLをコピー</button><button class="btn sm danger" data-clroot="off">登録を外す</button></div></div>'
+    + '<div class="cl-site"><input id="s-cl-new" placeholder="共有する現場を足す（現場名）" style="flex:1;min-width:150px"><button class="btn sm" data-clroot="new">現場を足す</button></div>' : '';
   const typed = ($('#s-cl-new')||{}).value || '';
   $('#s-cl-sites').innerHTML = root + (cloudSites().length ? cloudSites().map(n => {
     const s = c.sites[n], m = Object.values(db.dirty).filter(v => v===n).length;
-    return '<div class="cl-site"><div><b>'+esc(n)+'</b><div class="muted">'+(s.last ? '同期 '+esc(s.last.slice(0,16)) : '未同期')+(m ? '・未送信 '+m+'件' : '')+'</div></div>'
-      + '<div class="btns"><button class="btn sm" data-clurl="'+esc(n)+'">ゲスト用URLをコピー</button><button class="btn sm danger" data-cloff="'+esc(n)+'">外す</button></div></div>';
-  }).join('') : '<p class="muted">'+(c.root ? '点検タブで現場を選ぶと、ここに出ます。' : 'まだつないでいる現場はありません。')+'</p>');
+    return '<div class="cl-site"><div><b>'+esc(n)+'</b><div class="muted">'+(s.last ? '最後に送受信 '+esc(s.last.slice(0,16)) : 'まだ送受信していません')+(m ? '・まだ送っていない記録 '+m+'件' : '')+'</div></div>'
+      + '<div class="btns"><button class="btn sm" data-clurl="'+esc(n)+'">協力業者に送るURLをコピー</button><button class="btn sm danger" data-cloff="'+esc(n)+'">登録を外す</button></div></div>';
+  }).join('') : '<p class="muted">'+(c.root ? '点検タブで現場を選ぶと、ここに出ます。' : 'まだ共有している現場はありません。')+'</p>');
   if(typed && $('#s-cl-new')) $('#s-cl-new').value = typed;
   $('#s-cl-tenant').value = c.tenant || ''; $('#s-cl-client').value = c.client || '';
   $('#s-cl-tenant').placeholder = CLOUD_PRESET.tenant; $('#s-cl-client').placeholder = CLOUD_PRESET.client;
@@ -6196,8 +6196,8 @@ $('#s-cl-join').onclick = () => {
 async function copyUrl(url, msg){ try{ await navigator.clipboard.writeText(url); toast(msg); }catch(err){ prompt('この URL を送ってください', url); } }
 $('#s-cl-sites').onclick = async e => {
   const u = e.target.closest('[data-clurl]'), o = e.target.closest('[data-cloff]'), w = e.target.closest('[data-clroot]');
-  if(u) copyUrl(joinUrl('share', cloudCfg().sites[u.dataset.clurl]), 'ゲスト用URLをコピーしました（先に OneDrive でこの現場のフォルダを相手に共有してください）');
-  if(w && w.dataset.clroot==='url') copyUrl(joinUrl('root', cloudCfg().root), '社員用URLをコピーしました（社員だけに送ってください）');
+  if(u) copyUrl(joinUrl('share', cloudCfg().sites[u.dataset.clurl]), '協力業者に送るURLをコピーしました（先に OneDrive でこの現場のフォルダを相手に共有してください）');
+  if(w && w.dataset.clroot==='url') copyUrl(joinUrl('root', cloudCfg().root), '社員に送るURLをコピーしました（社員だけに送ってください）');
   if(w && w.dataset.clroot==='off'){
     if(!confirm('会社のフォルダを外しますか？（つないだ現場と記録はそのまま残ります。一覧からは選べなくなります）')) return;
     const c = cloudCfg(); delete c.root; c.rootOff = 1; c.list = []; c.want = {}; save(); renderSet(); renderCloudBar(); }
@@ -6208,7 +6208,7 @@ $('#s-cl-sites').onclick = async e => {
     try{ await addRootSite(name); $('#s-cl-new').value = ''; toast('「'+name+'」を足しました。点検タブの一覧に出ます'); }catch(err){ alert('足せませんでした：'+err.message); }
     renderSet(); }
   if(o){ const n = o.dataset.cloff;
-    if(!confirm('「'+n+'」の共有を外しますか？（この端末の記録も、OneDrive の記録も消えません。外したあとは同期しません）')) return;
+    if(!confirm('「'+n+'」の共有の登録を外しますか？（この端末の記録も、OneDrive の記録も消えません。外したあとは送受信しません）')) return;
     delete cloudCfg().sites[n]; Object.keys(db.dirty).forEach(id => { if(db.dirty[id]===n) delete db.dirty[id]; }); save(); renderSet(); renderCloudBar(); }
 };
 $('#s-cl-ids').onclick = () => { cloudCfg().tenant = $('#s-cl-tenant').value.trim(); cloudCfg().client = $('#s-cl-client').value.trim(); msalApp = null; save(); toast('保存しました（サインインし直してください）'); renderSet(); };
