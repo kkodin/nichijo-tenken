@@ -883,7 +883,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <script src="vendor/msal-browser-4.30.0.min.js"></script>
 <script>
 'use strict';
-const BUILD = '2026-12-29 22:29:22';   /* build.py が作った日時を入れる */
+const BUILD = '2026-12-29 23:55:24';   /* build.py が作った日時を入れる */
 const APP_VER = 'Vr012';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
 /* build.py が 共通マスタ（現場・作業員・機械）で置き換える。公開用にビルドすると null */
 const EMBED = null;
@@ -948,6 +948,10 @@ const COMPACTOR = '転圧機械（ランマ・プレート）';
 const K_CUTTER = 'エンジンカッター（コンクリート・舗装）', K_WASH = '高圧洗浄機（ハイウォッシャー）', K_BREAKER = 'ハンドブレーカー・ピック・チッパー',
   K_GRASS = '草刈機', K_ROLLER = 'ハンドガイドローラ（サイドローラ）';
 const KIKAI_NEW = [COMPACTOR, K_CUTTER, K_WASH, K_BREAKER, K_GRASS, K_ROLLER];
+/* 2026-12-29：ガス溶接・溶断（ユーザー：ガス溶接の点検項目を作成する）。安衛則 第262条（ガス溶接等の作業）・第263条（ガス等の容器の取扱い）から */
+const K_GASW = 'ガス溶接・溶断（酸素・アセチレン等）';
+/* 2026-12-29：「酸素・ガス」を「酸素濃度等」に（ユーザー要望・全体で） */
+const GAS_OLD_NAME = '酸素・有害ガス濃度測定記録', GAS_OLD_ITEM = '酸素・有害ガス濃度の測定の実施';
 const STD_TPLS = [
   T('kaishi', '作業開始前点検（現場）', { law:'作業開始前・毎日', signers:['点検者','職長・確認者','元請・確認者'] }, [
     ['全般', ['KY活動・作業手順の周知','作業員の健康状態（体調・飲酒）','保護具の着用（ヘルメット・安全帯・安全靴）','作業主任者・有資格者の配置']],
@@ -987,7 +991,7 @@ const STD_TPLS = [
     ['当日の施工：本復旧工の確認', ['舗装構成に応じた路盤の仕上がり高さになっているか（標準断面図）','乳剤の種類は適正か、また均一にムラなく適正な散布量で散布しているか','舗装は、１層の仕上がり厚さ毎に転圧しているか（瀝青安定処理：10cm、基層：5cm、表層：5cm）','合材の温度管理は適切か（原則、初期転圧110℃以上、開放温度50℃以下）【認定書の現場管理目標温度範囲】']],
     ['過去に発生した不適切施工事例に基づく確認', ['現場で発生した旧路盤材を、再資源化施設に搬出せず、舗装の路盤材として再使用していないか','急な降雨等の現場状況の変化に合わせるため、施工計画書に記載のない作業を行っていないか','近日中に再掘削を行う箇所であるなどの理由で、安易な施工を行っていないか','重交通路線（不適切施工が路面の変状として現れやすく、事故発生のリスクが高い）では特に注意しているか','十分な知識・経験を有する技術者が、施工の適否を確認できる体制の下で作業を行っているか']]
   ]),
-  T('gas', '酸素・有害ガス濃度測定記録', { law:'酸欠則 第3条　作業開始前に測定。記録は3年間保存', signers:['測定者（酸素欠乏危険作業主任者）','確認者'],
+  T('gas', '酸素濃度等測定記録', { law:'酸欠則 第3条　作業開始前に測定。記録は3年間保存', signers:['測定者（酸素欠乏危険作業主任者）','確認者'],
     measure:{ cols:[
       {key:'o2',  label:'酸素',     unit:'%',    min:18,   warnMin:19.5},
       {key:'h2s', label:'硫化水素', unit:'ppm',  max:10,   warnMax:5},
@@ -1048,7 +1052,7 @@ const STD_TPLS = [
   /* 機械の種類を選ぶと、その機械の項目だけ出る（Vr007）。multi＝同じ日・同じ場所でも、種類ごとに別の記録にする。
      noVariant＝種類を選ぶ前（Vr006 まで）の記録の扱い。はじめの3区分の id（kikai-1〜9）は前からのもの。区分を足すときは id の接頭辞を付ける */
   T('kikai', '機械設備点検', { target:'place', targetLabel:'機械・場所', targetPh:'例：発電機 No.1・発進立坑', law:'クレーン則 第36条・安衛則 第352条（溶接機）ほか　作業開始前',
-      variantLabel:'機械の種類', multi:true, noVariant:KIKAI_GEN, variants:[KIKAI_GEN,'エンジンコンプレッサ','発電機','エンジンウェルダ','アーク溶接機','ロータリーポンプ','グラウトミキサー','水中ポンプ','送風機','ボルテックスブロアー',...KIKAI_NEW] }, [
+      variantLabel:'機械の種類', multi:true, noVariant:KIKAI_GEN, variants:[KIKAI_GEN,'エンジンコンプレッサ','発電機','エンジンウェルダ','アーク溶接機',K_GASW,'ロータリーポンプ','グラウトミキサー','水中ポンプ','送風機','ボルテックスブロアー',...KIKAI_NEW] }, [
     /* 「ポンプ・換気」（kikai-1・2）は Vr011 で 水中ポンプ・送風機・ボルテックスブロアー に分けた（mergeStd の 9 で端末からも外す） */
     ['推進設備', ['推進ジャッキ・油圧ユニットの油漏れ','圧力計の表示','泥水・滑材プラントの作動','非常停止ボタンの作動'], [KIKAI_GEN]],
     ['揚重設備', ['クレーン・ホイストのブレーキ・巻過防止装置','玉掛け用具（ワイヤ・スリング・シャックル）の損傷','回転部・駆動部の覆い'], [KIKAI_GEN]],
@@ -1062,6 +1066,9 @@ const STD_TPLS = [
     ['アーク溶接機（本体）', ['自動電撃防止装置の作動（テストボタン）','漏電遮断器の作動（テストボタン）','本体・外箱の接地（アース）の接続','1次側・2次側の端子の緩み・絶縁カバー','本体の損傷・異音・過熱','雨・水たまりの対策'], ['アーク溶接機'], 'aw'],
     ['アーク溶接機（ケーブル・ホルダー）', ['溶接棒ホルダーの絶縁・損傷','溶接ケーブルの被覆の損傷・接続部の緩み','帰線（アースクランプ）の接続'], ['アーク溶接機'], 'awc'],
     ['アーク溶接機（溶接作業）', ['保護具（遮光面・革手袋・防じんマスク）','まわりの可燃物・火花の養生・消火器','換気（坑内・狭い場所）'], ['アーク溶接機'], 'aws'],
+    ['ガス溶接（容器）', ['容器の置き場（40℃以下・直射日光や火気から離す・通風のよい所）','容器の転倒防止（チェーン・架台で固定）・アセチレン容器は立てて置く','容器の表示（使用中・空の区別）・運ぶときはキャップ','容器のバルブ・口金の損傷・ほこりや油の付着'], [K_GASW], 'gw'],
+    ['ガス溶接（器具・始動前）', ['圧力調整器（レギュレータ）の損傷・圧力計の表示','逆火防止器（乾式安全器）の取付け・損傷','ホースの損傷・劣化・ねじれ（酸素は青・アセチレンは赤）','ホース接続部のホースバンドの締付け・ガス漏れ（石けん水で確認）','吹管・火口の損傷・詰まり・締付け'], [K_GASW], 'gwt'],
+    ['ガス溶接（作業中・終了時）', ['ガス溶接技能講習の修了者が作業しているか','まわりの可燃物の除去・火花の養生・消火器','保護具（遮光めがね・革手袋・前掛け）','換気（坑内・狭い場所）・酸素で換気しない','バルブの開閉は静かに・点火は専用ライター','終わったら容器のバルブを閉め、ホースの残圧を抜く'], [K_GASW], 'gwr'],
     ['ロータリーポンプ（始動前）', ['据付け・固定の状態','電源ケーブル・接地・漏電遮断器','回転部・ベルトの覆い','オイル・グリスの量・漏れ','吸込・吐出ホースの損傷・継手の抜け止め','前回の材料の固着・詰まり（洗浄の状態）'], ['ロータリーポンプ'], 'rp'],
     ['ロータリーポンプ（始動後）', ['回転方向・異音・異常振動','圧力計の表示','軸まわり・継手からの漏れ','バルブ・逃し弁の作動','停止スイッチの作動'], ['ロータリーポンプ'], 'rpr'],
     ['グラウトミキサー（始動前）', ['据付け・固定の状態','電源ケーブル・接地・漏電遮断器','投入口のふた・格子（巻き込まれ防止）','回転部・ベルトの覆い','羽根・槽の損傷・材料の固着','排出弁・ホースの損傷・漏れ'], ['グラウトミキサー'], 'gm'],
@@ -1070,7 +1077,7 @@ const STD_TPLS = [
     ['水中ポンプ（据付け・始動前）', ['本体・ストレーナー（吸込口）の損傷・ごみや土砂の詰まり','吊りロープ・チェーンで吊っているか（電源ケーブルで吊らない）','据付けの状態（泥に埋まらない・水位・転倒）','電源ケーブルの被覆の損傷・張りすぎ・接続部の防水','漏電遮断器の作動（テストボタン）・接地（アース）の接続','排水ホースの損傷・折れ・継手の抜け止め・排水先'], ['水中ポンプ'], 'sp'],
     ['水中ポンプ（運転中）', ['排水の状態（吐出量が急に減っていないか）','異音・異常振動','電流値・電流計の振れ（定格内か）','空運転になっていないか','自動運転のフロート（液面スイッチ）の作動'], ['水中ポンプ'], 'spr'],
     ['送風機（始動前）', ['据付け・固定の状態（転倒・落下防止）','吸込口の位置（排気ガス・汚れた空気を吸わない）・吸込口の網','羽根・ケーシングの損傷・異物','電源ケーブルの損傷・接地（アース）・漏電遮断器','風管（ダクト）の破れ・つぶれ・接続部の外れ','吹出口の位置（作業場所まで届いているか）'], ['送風機'], 'fn'],
-    ['送風機（運転中）', ['回転方向・異音・異常振動','吹出口の風量（風が出ているか）','電流値・モーターの過熱','「換気中・停止禁止」の表示・不意に止めない措置','酸素・有害ガス濃度の測定の実施'], ['送風機'], 'fnr'],
+    ['送風機（運転中）', ['回転方向・異音・異常振動','吹出口の風量（風が出ているか）','電流値・モーターの過熱','「換気中・停止禁止」の表示・不意に止めない措置','酸素濃度等の測定の実施'], ['送風機'], 'fnr'],
     ['ボルテックスブロアー（始動前）', ['据付け・固定の状態・雨や水たまりの対策','吸込フィルタの目詰まり・汚れ','吸込口・吐出口のふさがり（吐出側のバルブ・ホースが閉じていないか）','電源ケーブルの損傷・接地（アース）・漏電遮断器','配管・ホースの損傷・継手の緩み・抜け止め'], ['ボルテックスブロアー'], 'vb'],
     ['ボルテックスブロアー（運転中）', ['異音・異常振動','圧力計の表示・安全弁（リリーフ弁）の作動','電流値（定格内か）','本体・モーターの過熱（触れてやけどしない措置）','空気漏れ・吹出口の風量'], ['ボルテックスブロアー'], 'vbr'],
     ['転圧機械（始動前）', ['燃料の量・漏れ（給油はエンジンを止めて冷えてから・火気厳禁）','エンジンオイルの量・漏れ','エアクリーナーの汚れ・詰まり','ボルト・ナットの緩み・脱落（防振ゴム・ハンドル・ガード）','締固め板（プレート）・足（ランマ）の損傷・摩耗','水タンク・散水の状態（水タンク付きのもの）'], [COMPACTOR], 'cp'],
@@ -1089,7 +1096,7 @@ const STD_TPLS = [
 ];
 /* 2026-12-29：「地山」を 地山（開削）・地山（立坑） の2つの大分類に分け、土留の方式を小分類のタブに。覆工板を大分類に足した */
 const GROUPS = {
-  kaishi:'作業開始前', ground_open:'地山（開削・切土）', ground_shaft:'地山（立坑）', shoring:'土止め支保工', suishin:'推進工', fukkou:'覆工板', gas:'酸素・ガス',
+  kaishi:'作業開始前', ground_open:'地山（開削・切土）', ground_shaft:'地山（立坑）', shoring:'土止め支保工', suishin:'推進工', fukkou:'覆工板', gas:'酸素濃度等',
   juki:'重機', vehicle:'車両', crane:'クレーン', tamakake:'玉掛用具',
   denki:'電気', kikai:'機械', hosou:'舗装', other:'その他'
 };
@@ -1348,8 +1355,18 @@ function load(){
 /* 版で増やした標準の点検表・方式・区分・項目を、端末に保存済みの点検表へ足す（1回だけ。d.stdRev で覚える）。
    足すのは MERGE に書いた点検表だけ。区分は見出しで、項目は id で突き合わせ、無いものだけ足す（手で直した文言はそのまま） */
 function mergeStd(d){
-  const STD_REV = 20;   /* 関数の中に置く（load() は const の宣言より先に動くため） */
+  const STD_REV = 21;   /* 関数の中に置く（load() は const の宣言より先に動くため） */
   if((d.stdRev||0) >= STD_REV) return;
+  /* 21：「酸素・有害ガス」を「酸素濃度等」に（名前と送風機の項目の文言。手で直していなければ）。機械設備点検に「ガス溶接・溶断」を足した */
+  if((d.stdRev||0) < 21){
+    const g = d.tpls.find(x => x.id==='gas'), gs0 = STD_TPLS.find(x => x.id==='gas'); if(g && gs0 && g.name===GAS_OLD_NAME) g.name = gs0.name;
+    const ren = secs => { if(Array.isArray(secs)) secs.forEach(s => (s.items||[]).forEach(it => { if(it.text===GAS_OLD_ITEM) it.text = '酸素濃度等の測定の実施'; })); };
+    const t = d.tpls.find(x => x.id==='kikai'), std = STD_TPLS.find(x => x.id==='kikai');
+    const add = std ? std.sections.filter(x => (x.only||[]).includes(K_GASW)) : [];
+    const fix = secs => Array.isArray(secs) ? secs.concat(add.filter(a => !secs.some(x => x.title===a.title)).map(clone)) : secs;
+    if(t){ ren(t.sections); if(!(t.variants||[]).includes(K_GASW)) t.variants = (t.variants||[]).concat(K_GASW); t.sections = fix(t.sections); }
+    [d.siteSections, d.siteProfiles].forEach(m => Object.values(m||{}).forEach(site => { if(site?.kikai?.sections){ ren(site.kikai.sections); site.kikai.sections = fix(site.kikai.sections); } }));
+  }
   /* 15：土止め支保工の点検項目を見直した。その点検表の記録がある現場（運用中）は、今の点検項目のまま（現場ごとの点検項目として写しておく） */
   /* 16：部材の項目から「腐食」を外し、ライナープレートに補強リング・支保工の分岐を足した（同じやり方でもう一度） */
   /* 17：ほかの土留め方式にも、支保工・アンカー・全旋回機・圧入設備の あり／なし を足した（同じやり方でもう一度） */
@@ -2602,7 +2619,7 @@ function gasExtraHtml(c){
 }
 function gasSiteHtml(site){
   const settings = gasSiteSettings(site);
-  return '<div id="site-gas" style="margin-top:14px"><h2 style="font-size:14px">酸素・有害ガスの測定項目</h2>'+
+  return '<div id="site-gas" style="margin-top:14px"><h2 style="font-size:14px">酸素濃度等の測定項目</h2>'+
     '<div class="chips">'+gasBaseCols().map(c => '<label class="chip"><input style="width:auto" type="checkbox" data-gas-standard="'+
       esc(c.key)+'"'+(settings.off.includes(c.key)?'':' checked')+'> '+esc(c.label)+'</label>').join('')+'</div>'+
     '<div id="site-gas-extra">'+settings.extra.map(gasExtraHtml).join('')+'</div>'+
@@ -3169,7 +3186,7 @@ document.addEventListener('keydown', e => { if(e.key==='Escape' && spOpen()) spS
 let weatherAuto = false;   /* 天候を日誌から自動で入れたか */
 $('#h-weather').addEventListener('change', () => { weatherAuto = false; });
 /* 点検表のタブ：下へ送らずに、押して切り替える（2026-12-22 ユーザー要望）。点検・入力・月間表の3つの画面で使う */
-const TAB_SHORT = { kaishi:'作業開始前', jiyama_kaisaku:'地山（開削）', jiyama_tatekou:'地山（立坑）', hosou:'舗装', gas:'酸素・ガス', juki:'重機', sharyo:'車両', rafter:'ラフタクレーン', kogata:'小型クレーン', crawler:'クローラークレーン', tamakake:'玉掛用具', denki:'電気', kikai:'機械' };
+const TAB_SHORT = { kaishi:'作業開始前', jiyama_kaisaku:'地山（開削）', jiyama_tatekou:'地山（立坑）', hosou:'舗装', gas:'酸素濃度等', juki:'重機', sharyo:'車両', rafter:'ラフタクレーン', kogata:'小型クレーン', crawler:'クローラークレーン', tamakake:'玉掛用具', denki:'電気', kikai:'機械' };
 const tabName = t => t.sub || SUB_BY_TPL[t.id] || (TAB_SHORT[t.id] && STD_TPLS.some(x => x.id===t.id && x.name===t.name) ? TAB_SHORT[t.id] : t.name);
 let homeTab = '';
 function tplState(t, c){   /* その日の状態：'ng' 'ok' 'inc' 'none'（未点検）'off'（点検しない） */
@@ -4744,7 +4761,19 @@ function monthData(){
   /* その日の署名（まとめているときは、違う人の分を並べる） */
   d.signs = (i, si) => { if(!all){ const r = byDay[i]; return r && r.signs[si] ? [r.signs[si]] : []; } const m = new Map(); (dayRecs[i]||[]).forEach(r => { const x = r.signs[si]; if(!x || !(x.name||x.img)) return; const k = nameKey(x.name); if(!m.has(k) || (isStamp(x) && !isStamp(m.get(k)))) m.set(k, x); }); return [...m.values()]; };
   if(t.measure && !items.length) d.form = measForm(d);   /* 測定だけの点検表は、月1枚の測定記録の形 */
+  if(d.form && monthEdit && mEditWeek){ const wd = weekDays().filter(x => x.slice(0,7)===ym).map(x => +x.slice(8)); d.form = weekForm(d.form, wd); d.weekDays = wd; }   /* 週間表から開いた入力：その週の日だけ */
   return d;
+}
+function weekEditTitle(d){
+  const days = weekDays(), md = x => (+x.slice(5,7))+'/'+(+x.slice(8)), part = days.some(x => x.slice(0,7)!==d.ym);
+  return '週間　'+md(days[0])+'（月）〜'+md(days[6])+'（日）'+(part ? '<small style="font-weight:normal">　うち'+d.mo+'月の分</small>' : '');
+}
+/* 月の form から、その週の日の行だけを1列に並べ直す（行の番号を詰める）。週間表のまま入れる（2026-12-29 ユーザー要望） */
+function weekForm(f, days){
+  const L = [];
+  days.forEach(day => { const ls = f.H[day<=16 ? 0 : 1].filter(l => l.day===day); if(!ls.length) return; const dl = L.length-ls[0].r;
+    ls.forEach(l => L.push(Object.assign({}, l, { r:l.r+dl, d0:l.d0+dl, g0:l.g0+dl, wh:Object.assign({}, l.wh, { r0:l.wh.r0+dl }) }))); });
+  return Object.assign({}, f, { H:[L, []], n:L.length, week:true });
 }
 let monthEdit = false, mShiftBack = '', mUndo = [], mTargets = [];   /* mTargets：編集中に足した対象（まだ記録が無いもの） */
 /* ============================================================
@@ -5127,9 +5156,9 @@ function measForm(d){
   return { F, H, two, n:Math.max(H[0].length, H[1].length) };
 }
 /* 現場設定があるガス点検は、有効な列と保存済みの値がある列をすべて出す */
-const formCols = (d, all) => d.form.F.filter((f, i) => !f.col || all ||
-  (d.t.id==='gas' && (gasSiteSettings(d.site).off.length || gasSiteSettings(d.site).extra.length)) ||
-  i<4 || d.rows.some(({ rw }) => (rw.vals[f.col.key]??'')!==''));
+/* 2026-12-29：前は「先頭の4つ（箇所・時刻・O2・H2S）＋値のある列」で、週間表で CO・可燃性が消えていた（ユーザー指摘）。いまは点検表の列は値が無くても全部出す */
+const formCols = (d, all) => { const on = new Set((measureForSite(d.t, d.site)?.cols||d.t.measure?.cols||[]).map(c => c.key));
+  return d.form.F.filter(f => !f.col || all || on.has(f.col.key) || d.rows.some(({ rw }) => (rw.vals[f.col.key]??'')!=='')); };
 function monthMeasureCols(d, rec){
   if(d.t.id!=='gas') return d.t.measure.cols;
   return (rec ? rec.snap.measure : measureForSite(tplById('gas'), d.site))?.cols||[];
@@ -5166,7 +5195,7 @@ function measFormHtml(d, mode){
     return x;
   });
   const LR = d.form.H.map(lines);
-  if(ed) return '<div class="mfw ed">'+LR.map(x => '<table class="mf"><thead><tr>'+h1+'</tr><tr>'+h2+'</tr></thead><tbody><tr>'+x.join('</tr><tr>')+'</tr></tbody></table>').join('')+'</div>';
+  if(ed) return '<div class="mfw ed">'+LR.filter(x => x.length).map(x => '<table class="mf"><thead><tr>'+h1+'</tr><tr>'+h2+'</tr></thead><tbody><tr>'+x.join('</tr><tr>')+'</tr></tbody></table>').join('')+'</div>';
   /* 画面と印刷は左右で1つの表（行の高さがそろう）。短い側の余りは1つの空欄 */
   const one = LR.length===1;   /* 週間表は1列 */
   const side = (x, r) => !x ? '' : r<x.length ? x[r] : r===x.length ? '<td class="nil" colspan="'+(cols.length+4)+'" rowspan="'+(n-r)+'"></td>' : '', tbl = '<table class="mf'+(one ? ' one' : '')+'"><thead><tr>'+h1+(one ? '' : h1)+'</tr><tr>'+h2+(one ? '' : h2)+'</tr></thead><tbody>'+Array.from({ length:n }, (_, r) => '<tr>'+side(LR[0], r)+side(LR[1], r)+'</tr>').join('')+'</tbody></table>';
@@ -5248,7 +5277,7 @@ function renderMonthEdit(d){
   if(!d) return;
   const need = d.t.target!=='none', body = $('#m-edbody'), sl = body.scrollLeft, st = body.scrollTop;
   $('#m-edbar').innerHTML = '<div class="et"><b>'+esc(d.t.name)+'</b><br>'+esc(d.site)+(d.variant ? '　'+esc(d.variant) : '')+'</div>'
-    + '<button class="btn sm" data-me="prev">◀</button><b>'+d.y+'年'+d.mo+'月</b><button class="btn sm" data-me="next">▶</button>'
+    + '<button class="btn sm" data-me="prev">◀</button><b>'+(d.form && d.form.week ? weekEditTitle(d) : d.y+'年'+d.mo+'月')+'</b><button class="btn sm" data-me="next">▶</button>'
     + '<button class="btn sm" data-me="shift">'+esc(d.shift)+' ⇄</button>'
     + (need ? '<button class="btn sm" data-me="target">'+esc(d.target || targetLabel(d.t)+'を選ぶ')+' ▾</button>' : '')
     + (d.variant ? '<button class="btn sm" data-me="variant">'+esc(d.t.variantLabel||'方式')+' ▾</button>' : '')
@@ -5341,6 +5370,13 @@ $('#m-edbar').onclick = e => {
   const k = b.dataset.me, d = monthData(), set = (id, v) => { $(id).value = v; $('#m-edbody').dataset.fresh = 1; mUndo = []; renderMonth(); };
   if(k==='end') setMonthEdit(false);
   else if(k==='undo') monthUndo();
+  else if((k==='prev' || k==='next') && d.form && d.form.week){   /* 週間：月をまたぐ週は、まず同じ週のもう一方の月へ。その先は前・次の週 */
+    const days = weekDays(), back = k==='prev', ym = back ? days[0].slice(0,7) : days[6].slice(0,7);
+    if(ym!==d.ym){ set('#m-month', ym); return; }
+    const x = new Date(weekDate+'T00:00'); x.setDate(x.getDate()+(back ? -7 : 7)); weekDate = x.getFullYear()+'-'+pad2(x.getMonth()+1)+'-'+pad2(x.getDate());
+    const nd = weekDays(); if(!back && nd[0] > todayStr()){ weekDate = days[0]; toast('この先の週はまだ入れられません'); return; }
+    set('#m-month', (back ? nd[6] : nd[0]).slice(0,7));
+  }
   else if(k==='prev' || k==='next') set('#m-month', shiftYm(d.ym, k==='prev' ? -1 : 1));
   else if(k==='shift') set('#m-shift', d.shift==='昼' ? '夜' : '昼');
   else if(k==='variant') pickOne(d.t.variantLabel||'方式', d.t.variants, d.variant, v => set('#m-variant', v));
@@ -5537,7 +5573,7 @@ function gSetForm(list){
 /* --- 選択と表示 --- */
 function gStart(d){   /* 開いたとき・月や対象を替えたとき */
   gClose(); const max = gMax(d); if(COARSE || !max){ gs = null; gPaint(); return; }
-  let p = { r:0, c:max }; if(d.form){ const h = max>16 ? 1 : 0, l = d.form.H[h].find(x => x.day===max); p = { r:l.r, c:h*d.form.F.length+1 }; }
+  let p = { r:0, c:max }; if(d.form){ const h = d.form.week ? 0 : max>16 ? 1 : 0, L = d.form.H[h], l = L.find(x => x.day===max) || L.filter(x => x.day<=max).pop(); if(!l){ gs = null; gPaint(); return; } p = { r:l.r, c:h*d.form.F.length+1 }; }
   gs = { a:p, o:p, e:p, ex:[], tab:0 }; gPaint(); gFocus();
 }
 function gPaint(){
@@ -5579,7 +5615,7 @@ function gStep(key, back){
   }
   if(key==='Tab' && gForm && !back && gLn(a)){   /* 測定記録の形：最後の測定値の次は、次の行の頭（同じ箇所なら時刻、次の箇所なら箇所。2026-12-29 ユーザー要望） */
     const n = gForm.F.length, i = (a.c-1)%n, nx = gForm.F[i+1];
-    if(!nx || nx.k==='who'){ const t = gs.tab || (a.c-i+(gFk(a)==='time' ? 1 : 0)); gGo(gLineHead(a, t), false, true); gs.tab = t; return; }
+    if(!nx || nx.k==='who'){ const pc = a.c-i, t = gs.tab===pc ? pc : pc+1; gGo(gLineHead(a, t), false, true); gs.tab = t; return; }   /* どの列から打ち始めても、次の行は時刻から（箇所から始めたときは箇所） */
   }
   if(key==='Tab'){ const t = gs.tab || a.c; gGo({ r:a.r, c:a.c+s }, false, true); gs.tab = t; }
   else gGo(!back && gs.tab ? gLineHead(a, gs.tab) : gNext(a, s, 0));
@@ -5686,7 +5722,7 @@ function mGasEdit(gx, dbl){
   $('#m-month').value = ds.slice(0,7);
   setMonthEdit(true);
   const d = monthData(); if(!d || !d.form || !gForm){ return true; }
-  const h = day<=16 ? 0 : 1, L = gForm.H[h].filter(l => l.day===day), fi = gForm.F.findIndex(f => f.k===k); if(!L.length || fi<0) return true;
+  const h = gForm.week || day<=16 ? 0 : 1, L = gForm.H[h].filter(l => l.day===day), fi = gForm.F.findIndex(f => f.k===k); if(!L.length || fi<0) return true;
   const l = L.find(x => recId && x.rw && x.rec.id===recId && x.ri===+ri) || L.find(x => x.label===label) || L[0];
   const p = gOwn({ r:k==='who' ? (L.find(x => x.wh.si===(l.wh||{}).si)||l).wh.r0 : l.r, c:h*gForm.F.length+fi+1 });
   if(!gOk(d, p)) return true;
