@@ -864,7 +864,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <script src="vendor/msal-browser-4.30.0.min.js"></script>
 <script>
 'use strict';
-const BUILD = '2026-12-29 12:43:34';   /* build.py が作った日時を入れる */
+const BUILD = '2026-12-29 13:19:27';   /* build.py が作った日時を入れる */
 const APP_VER = 'Vr012';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
 /* build.py が 共通マスタ（現場・作業員・機械）で置き換える。公開用にビルドすると null */
 const EMBED = null;
@@ -1697,7 +1697,8 @@ async function linkLoadList(){
   const items = (await listChildren(f)).filter(k => /^現場_.+\.json$/.test(k.name)), list = [];
   for(let i=0; i<items.length; i+=6){
     const got = await Promise.all(items.slice(i, i+6).map(k => readItem(f, k.id).then(d => ({ k, d })).catch(() => null)));
-    got.filter(x => x && x.d && x.d.id && !x.d.消した).forEach(({ k, d }) => { list.push({ id:d.id, file:k.name, name:d.名前||'', abbr:d.略称||'', code:d.コード||'' }); C.kotei[d.id] = d; });
+    /* 同期で増えた「現場_<id>-PC名.json」などの写しは出さない（工程表と同じく、名前が「現場_<中身のid>.json」のものだけ。2026-12-29 同じ現場が2つ出た） */
+    got.filter(x => x && x.d && typeof x.d.id==='string' && x.d.id && x.k.name==='現場_'+x.d.id+'.json' && !x.d.消した).forEach(({ k, d }) => { list.push({ id:d.id, file:k.name, name:d.名前||'', abbr:d.略称||'', code:d.コード||'' }); C.kotei[d.id] = d; });
   }
   C.list = list.sort((a, b) => (a.abbr||a.name).localeCompare(b.abbr||b.name, 'ja')); C.at.list = stampNow();
   linkTouch(); save(); return C.list;
