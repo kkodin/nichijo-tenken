@@ -867,7 +867,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <script src="vendor/msal-browser-4.30.0.min.js"></script>
 <script>
 'use strict';
-const BUILD = '2026-12-29 15:19:39';   /* build.py が作った日時を入れる */
+const BUILD = '2026-12-29 15:39:54';   /* build.py が作った日時を入れる */
 const APP_VER = 'Vr012';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
 /* build.py が 共通マスタ（現場・作業員・機械）で置き換える。公開用にビルドすると null */
 const EMBED = null;
@@ -2659,6 +2659,16 @@ $('#v-master').addEventListener('click', e => {
   renderMaster(); fillDatalists(); toast('候補を保存しました');
 });
 /* 候補の窓。選ぶか「書く」で決める。cb(値) */
+/* 点検日の配置表（閲覧のみ）を別の窓で開く（2026-12-29 ユーザー要望）。工事総合管理の配置表 見るだけ版は ?d=日付&k=確定／予定 でその日を開く。
+   確定があれば確定（読んだ配置表の版。読んでいなければ、今日より前は確定・今日から先は予定） */
+const HAICHI_VIEW = 'https://kkodin.github.io/kotei/haichi/';
+function openHaichi(date){
+  if(!date) return;
+  const h = (linkCache().haichi||{})[date], k = h && h.版 ? h.版 : (date < todayStr() ? '確定' : '予定');
+  const w = window.open(HAICHI_VIEW+'?d='+date+'&k='+encodeURIComponent(k), 'haichi_view', 'popup=yes,width=1200,height=860');
+  if(!w) toast('別の窓を開けませんでした（ブラウザのポップアップの許可を確かめてください）'); else w.focus();
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-haichi]'); if(!b) return; e.preventDefault(); openHaichi(b.dataset.haichi); });
 /* 点検画面・ホームで開いている日・現場の、機械稼働表の機械 */
 function todayMachines(){
   const r = view==='form' && cur ? cur : null, c = r ? { date:r.date, site:r.site, shift:r.shift } : ctx();
@@ -3315,7 +3325,16 @@ function goTab(id){
 function leaveForm(go){
   if(!dirty){ go(); return; }
   const w = openWin({ title:'書きかけの点検があります', body:'<div style="display:grid;gap:10px"><button type="button" class="btn pri" data-a="s">保存して移る</button><button type="button" class="btn" data-a="n">保存しないで移る</button></div>', buttons:[{ label:'やめる' }] });
-  w.body.onclick = e => { const b = e.target.closest('[data-a]'); if(!b) return; w.close(); if(b.dataset.a==='s'){ saveRecord(); if(dirty || view==='form') return; } go(); };
+  w.body.onclick = e => { const b = e.target.closest('[data-a]'); if(!b) return; w.close();
+    if(b.dataset.a==='s'){ saveRecord(); if(dirty || view==='form'){ if(saveStopMsg) leaveStop(saveStopMsg, go); return; } }
+    go(); };
+}
+/* 保存できなかったとき：理由を出して、入れに戻るか、保存しないで移るかを選ぶ */
+function leaveStop(msg, go){
+  const w = openWin({ title:'保存できませんでした', body:'<p style="margin:0 0 10px"><b>'+esc(msg)+'</b></p><div style="display:grid;gap:10px"><button type="button" class="btn pri" data-a="back">入れに戻る</button><button type="button" class="btn" data-a="n">保存しないで移る</button></div>', buttons:[] });
+  w.body.onclick = e => { const b = e.target.closest('[data-a]'); if(!b) return; w.close();
+    if(b.dataset.a==='n'){ dirty = false; go(); return; }
+    const el = $('#v-form [data-f="target"], #v-form [data-f="machineName"], #v-form [data-variant]'); if(el){ el.scrollIntoView({ block:'center' }); el.focus(); } };
 }
 function renderHome(){
   fillDatalists(); nightMark();
@@ -3351,7 +3370,7 @@ function renderHome(){
   const recsToday = db.records.filter(r => r.date===c.date && r.site===c.site && r.shift===c.shift);
   const plan = c.site ? planFor(c.date, c.site, c.shift) : { off:[], opt:[], from:'' };
   let h = '';
-  if(c.site) h += '<p class="planinfo"><button type="button" class="btn sm" data-linkset style="float:right;margin-left:8px">'+(linkOf(c.site) ? '⚙ 工程・配置表と連動中' : '工程・配置表と連動')+'</button>下のタブで点検表を切り替えます。「点検する」のチェックを外すと、その日は未点検に数えません。'
+  if(c.site) h += '<p class="planinfo"><button type="button" class="btn sm" data-linkset style="float:right;margin-left:8px">'+(linkOf(c.site) ? '⚙ 工程・配置表と連動中' : '工程・配置表と連動')+'</button><button type="button" class="btn sm" data-haichi="'+esc(c.date)+'" style="float:right;margin-left:8px" title="この日の配置表（閲覧のみ）を別の窓で開く">📋 配置表を開く</button>下のタブで点検表を切り替えます。「点検する」のチェックを外すと、その日は未点検に数えません。'
     + (plan.from ? '<br>この日はまだ選んでいないので、'+esc(plan.from.slice(5).replace('-','/').replace('|',' '))+' の選び方を引き継いでいます。' : '') + '</p>';
   const dn = c.site ? dupGroups().filter(g => g.recs[0].site===c.site && g.recs[0].date===c.date && g.recs[0].shift===c.shift) : [];
   if(dn.length) h += '<div class="cloudoffer"><b style="color:var(--ng)">この日の点検がダブっています：</b>'+esc(dn.map(g => g.recs[0].tplName+(g.recs[0].target ? ' '+g.recs[0].target : '')+' '+g.recs.length+'件').join('、'))+' <button type="button" class="btn pri sm" data-fixdup>見比べて直す</button></div>';
@@ -3672,7 +3691,7 @@ function renderForm(){
   const c = { date:r.date, shift:r.shift, site:r.site };
   const t = tplById(r.tplId);
   let h = '<div class="ftabs">'+tplTabs(r.tplId, c)+(t ? targetTabs(t, c, r.target) : '')+'</div><div class="formhead"><div style="flex:1"><h2>'+esc(s.name)+'</h2><div class="muted">'+esc(s.law||'')+'</div>'
-    + '<div class="muted">'+esc(r.site)+'　'+esc(r.date)+'　'+esc(r.shift)+(r.weather?'　'+esc(r.weather):'')+'</div>'+(r.by ? '<div class="muted">最終保存 '+esc((r.updated||'').slice(5,16).replace('-','/'))+'　'+esc(r.by)+'</div>' : '')+'</div>'
+    + '<div class="muted">'+esc(r.site)+'　'+esc(r.date)+'　'+esc(r.shift)+(r.weather?'　'+esc(r.weather):'')+'　<button type="button" class="btn sm" data-haichi="'+esc(r.date)+'" title="点検日の配置表（閲覧のみ）を別の窓で開く">📋 配置表を開く</button></div>'+(r.by ? '<div class="muted">最終保存 '+esc((r.updated||'').slice(5,16).replace('-','/'))+'　'+esc(r.by)+'</div>' : '')+'</div>'
     + '<div class="progress" id="f-prog"></div></div>';
   /* .flay：スマホは上から 基本の欄→点検項目→特記事項・署名。PC の広い画面は、点検項目を左、基本の欄と特記事項・署名を右の列に（2026-12-29） */
   h += '<div class="flay"><div class="finfo">';
@@ -4307,11 +4326,14 @@ function askDup(ex, saving){
 }
 /* 新しい点検で、場所・日付・方式を決めたところで知らせる（全部書いたあとで気づかないように） */
 function checkDupNow(){ if(!cur || cur.id || view!=='form') return; const ex = sameDayRec(cur), k = dupKey(cur); if(ex && dupAsked!==k){ dupAsked = k; askDup(ex, false); } }
+/* 保存できなかった理由（別の点検へ移るとき、窓で知らせる。2026-12-29 「保存して移る」を押しても何も起こらなかった） */
+let saveStopMsg = '';
+const saveStop = m => { saveStopMsg = m; toast(m); };
 function saveRecord(silent){
-  const r = cur, s = recStatus(r);
-  if(!silent && isMachine({...r.snap, id:r.tplId}) && !machineFields(r).machineName.trim()){ toast('機械名称を入れてください'); return; }
-  if(!silent && r.snap.target!=='none' && !r.target.trim()){ toast(targetLabel(r.snap)+'を入れてください'); return; }
-  if(!silent && r.snap.variants && r.snap.variants.length && !r.variant){ toast((r.snap.variantLabel||'方式')+'を選んでください'); return; }
+  const r = cur, s = recStatus(r); saveStopMsg = '';
+  if(!silent && isMachine({...r.snap, id:r.tplId}) && !machineFields(r).machineName.trim()){ saveStop('機械名称を入れてください'); return; }
+  if(!silent && r.snap.target!=='none' && !r.target.trim()){ saveStop(targetLabel(r.snap)+'を入れてください'); return; }
+  if(!silent && r.snap.variants && r.snap.variants.length && !r.variant){ saveStop((r.snap.variantLabel||'方式')+'を選んでください'); return; }
   if(!silent && s.ng && !r.remarks.trim() && !Object.values(r.ans).some(a => a.v==='否' && a.note)){
     if(!confirm('異常がありますが、不具合の内容・処置が書かれていません。このまま保存しますか？')) return;
   }
