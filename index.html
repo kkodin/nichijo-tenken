@@ -521,6 +521,9 @@ nav.tabs button.on::before{content:'';position:absolute;top:0;left:28%;right:28%
   #v-month>.card:first-child h2{font-size:14px}
   #m-tabs{grid-column:2;grid-row:1}
   #m-preview{grid-column:2;grid-row:2;margin:0}
+  /* 設定：横に長く伸びて入力欄が読みにくかったので、カードを段組み（2〜3列）で並べる（2026-12-29） */
+  #v-set{column-width:560px;column-gap:16px}
+  #v-set>.card{break-inside:avoid;margin:0 0 14px;display:inline-block;width:100%;box-sizing:border-box}
   /* 区分の点検項目はどの幅でも1列（2列・3列は読みにくいとユーザー指摘。2026-12-29 に2回試して戻した。複数列にしないこと） */
   /* 幅が足りないとき（1100〜1399px）は右の列を作らず、日付などは上、署名は点検項目の下に横並び */
   #v-form .fside .card:has(.signbox){display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:0 18px}
@@ -818,7 +821,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <script src="vendor/msal-browser-4.30.0.min.js"></script>
 <script>
 'use strict';
-const BUILD = '2026-12-29 10:04:47';   /* build.py が作った日時を入れる */
+const BUILD = '2026-12-29 10:06:02';   /* build.py が作った日時を入れる */
 const APP_VER = 'Vr012';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
 /* build.py が 共通マスタ（現場・作業員・機械）で置き換える。公開用にビルドすると null */
 const EMBED = null;
