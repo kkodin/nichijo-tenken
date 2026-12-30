@@ -243,7 +243,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent-w);border
 .fwt{flex:1 1 120px;min-width:0;font-size:15px;line-height:1.35;overflow-wrap:anywhere}
 .fwb{display:flex;gap:6px;flex:none;margin-left:auto}
 .fwc{padding:14px;overflow:auto;overscroll-behavior:contain;flex:1 1 auto;min-height:0}
-body:has(.modal.on),body:has(#m-ed.on){overflow:hidden}
+body:has(.modal.on),body:has(#m-ed.on:not(.inl)){overflow:hidden}
 /* 入力欄＋候補ボタン */
 .pkw{display:flex;gap:4px;align-items:stretch}
 .pkw input{flex:1;min-width:0}
@@ -286,6 +286,12 @@ body:has(.modal.on),body:has(#m-ed.on){overflow:hidden}
 /* 月間表の編集（全画面） */
 #m-ed{position:fixed;inset:0;z-index:40;background:#fff;display:none;flex-direction:column;padding-bottom:env(safe-area-inset-bottom)}
 #m-ed.on{display:flex}
+/* PC：別の画面にせず、月間表・週間表の表のところでそのまま編集する（2026-12-30 ユーザー要望：押すと画面が変わってしまう） */
+#m-ed.inl{position:relative;inset:auto;z-index:auto;flex:1;min-height:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;padding-bottom:0}
+#m-ed.inl .edbar{padding-top:8px}
+#v-month:has(#m-ed.on.inl) #m-tabs,#v-month:has(#m-ed.on.inl) #m-preview{display:none}
+#v-month:has(#m-ed.on.inl)>.card:first-child{opacity:.55;pointer-events:none}
+@media(min-width:1100px){ #m-ed.inl{grid-column:2;grid-row:1 / 3} }
 .edbar{flex:none;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:8px 10px;padding-top:calc(8px + env(safe-area-inset-top));background:#eef2f7;border-bottom:1px solid var(--line)}
 .edbar .et{flex:1 1 170px;min-width:0;font-size:13px;line-height:1.35}
 .edbar .et b{font-size:15px}
@@ -883,7 +889,7 @@ input[type=date],input[type=month],input[type=time],input[type=datetime-local],i
 <script src="vendor/msal-browser-4.30.0.min.js"></script>
 <script>
 'use strict';
-const BUILD = '2026-12-30 08:55:13';   /* build.py が作った日時を入れる */
+const BUILD = '2026-12-30 09:06:01';   /* build.py が作った日時を入れる */
 const APP_VER = 'Vr012';   /* 版フォルダ名と合わせる（版を切る.py が書き換える） */
 /* build.py が 共通マスタ（現場・作業員・機械）で置き換える。公開用にビルドすると null */
 const EMBED = null;
@@ -2964,6 +2970,7 @@ $$('#tabs button').forEach(b => b.onclick = () => {
   }
   if(view==='form' && dirty && !confirm('保存していない入力があります。破棄して移動しますか？')) return;
   dirty = false;
+  if(monthEdit && $('#m-ed').classList.contains('inl')){ if(gEdit && !gCommit()) return; setMonthEdit(false); }   /* 表の上で編集中に下のメニューを押したら、編集を終えてから移る */
   if(b.dataset.v==='week'){ weekMode = true; show('month'); return; }   /* 週間表は月間表の画面を週の形で出す */
   /* 週間表から月間表へ：週間表が週の初めの月（11/30〜12/6 なら11月）にしていたのを、選んだ日の月に戻す（2026-12-29 12月の記録が11月の表になって出なかった） */
   if(b.dataset.v==='month'){ if(weekMode && weekDate) $('#m-month').value = weekDate.slice(0,7); weekMode = false; }
@@ -4809,7 +4816,7 @@ function weekDays(){
 let mdYm = '';
 const mdOpen = () => !$('#m-dpop').classList.contains('hide');
 function mDateBtn(){
-  if(weekMode){
+  if(weekMode || (monthEdit && mEditWeek)){
     const ds = weekDays(), md = x => (+x.slice(5,7))+'/'+(+x.slice(8));
     $('#m-datebtn').textContent = md(ds[0])+'（月）〜'+md(ds[6])+'（日） ▾'; $('#m-datelabel').textContent = '週（月曜から日曜）';
   } else {
@@ -4855,8 +4862,9 @@ $('#m-dpop').onclick = e => {
 };
 document.addEventListener('pointerdown', e => { if(mdOpen() && !e.target.closest('#m-datewrap')) mdShow(false); }, true);
 function weekUi(){
-  $('#m-weekwrap').classList.toggle('hide', !weekMode);
-  $('#m-title').textContent = weekMode ? '週間点検表（Excel・PDF）' : '月間点検表（Excel・PDF）';
+  const wk = weekMode || (monthEdit && mEditWeek);   /* 週間表のマスから編集しているときも、上の欄は週間表のまま */
+  $('#m-weekwrap').classList.toggle('hide', !wk);
+  $('#m-title').textContent = wk ? '週間点検表（Excel・PDF）' : '月間点検表（Excel・PDF）';
   if(weekMode){ weekDays(); $('#w-date').value = weekDate; }
 }
 function weekMove(n){ const x = new Date((weekDate || todayStr())+'T00:00'); x.setDate(x.getDate()+n); weekDate = x.getFullYear()+'-'+pad2(x.getMonth()+1)+'-'+pad2(x.getDate()); renderMonth(); }
@@ -5448,6 +5456,7 @@ let gEdit = '';     /* ''＝選んでいるだけ／'type'＝打って上書き�
 let gDD = null;     /* 開いている候補 { items, i } */
 let gPtr = '', gDrag = false;
 const gIn = $('#m-cin'), gList = $('#m-dd'), gBody = $('#m-edbody');
+if(!COARSE){ $('#v-month').appendChild($('#m-ed')); $('#m-ed').classList.add('inl'); }   /* PC は表のところでそのまま編集（画面を切り替えない・2026-12-30） */
 const gRows = d => d.items.map(it => 'i:'+it.id).concat(d.t.measure ? ['gas'] : [], d.t.target==='machine' ? ['meter'] : [], ['time'], d.t.signers.map((_, i) => 's:'+i), ['rem']);
 const gMax = d => { const t = todayStr(); return d.ym < t.slice(0,7) ? d.days : d.ym===t.slice(0,7) ? +t.slice(8) : 0; };   /* 明日より先は選べない */
 let gForm = null;   /* 測定記録の形で編集しているときの form。マスは { r:行, c:左右を通した列番号 }。つながったマスは先頭の行で表す */
